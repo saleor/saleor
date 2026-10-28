@@ -17,6 +17,7 @@ from ...attribute.shared_filters import (
 from ...channel.filters import get_channel_slug_from_filter_data
 from ...core.descriptions import (
     ADDED_IN_322,
+    ADDED_IN_323,
     ADDED_IN_324,
 )
 from ...core.doc_category import DOC_CATEGORY_PRODUCTS
@@ -108,6 +109,11 @@ class ProductVariantWhere(MetadataWhereFilterBase):
         method="filter_product_sku",
         help_text="Filter by product SKU.",
     )
+    external_reference = ObjectTypeWhereFilter(
+        input_class=StringFilterInput,
+        method="filter_external_reference",
+        help_text="Filter by external reference." + ADDED_IN_323,
+    )
     updated_at = ObjectTypeWhereFilter(
         input_class=DateTimeRangeInput,
         method="filter_updated_at",
@@ -139,6 +145,10 @@ class ProductVariantWhere(MetadataWhereFilterBase):
     @staticmethod
     def filter_product_sku(qs, _, value):
         return filter_where_by_value_field(qs, "sku", value)
+
+    @staticmethod
+    def filter_external_reference(qs, _, value):
+        return filter_where_by_value_field(qs, "external_reference", value)
 
     @staticmethod
     def filter_updated_at(qs, _, value):
