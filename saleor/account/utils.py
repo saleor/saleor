@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.db.models import Exists, F, OuterRef
+from django.utils.crypto import get_random_string
 
 from ..app.models import App
 from ..checkout import AddressType
@@ -204,3 +205,22 @@ def update_user_orders_count(user_orders_count: dict[int, int]):
 
         if users_to_update:
             User.objects.bulk_update(users_to_update, ["number_of_orders"])
+
+
+def require_password_change(user: User) -> None:
+    """Log the user out of all sessions and invalidate their password.
+
+    Rotating `jwt_token_key` invalidates every issued Saleor JWT; the unusable
+    password blocks password login until the user sets a new one with a reset token.
+    """
+    user.set_unusable_password()
+    user.jwt_token_key = get_random_string(length=12)
+    user.is_password_change_required = True
+    user.save(
+        update_fields=[
+            "password",
+            "jwt_token_key",
+            "is_password_change_required",
+            "updated_at",
+        ]
+    )

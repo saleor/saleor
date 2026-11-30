@@ -113,3 +113,12 @@ class SendConfirmationEmailErrorCode(Enum):
     ACCOUNT_CONFIRMED = "account_confirmed"
     CONFIRMATION_ALREADY_REQUESTED = "confirmation_already_requested"
     MISSING_CHANNEL_SLUG = "missing_channel_slug"
+
+
+class StaffForcePasswordResetErrorCode(Enum):
+    GRAPHQL_ERROR = "graphql_error"
+    INVALID = "invalid"
+    NO_PASSWORD = "no_password"
+    NOT_FOUND = "not_found"
+    NOT_STAFF_USER = "not_staff_user"
+    OUT_OF_SCOPE_USER = "out_of_scope_user"

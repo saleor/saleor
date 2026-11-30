@@ -86,6 +86,7 @@ from .mutations.staff import (
     CustomerUpdate,
     StaffCreate,
     StaffDelete,
+    StaffForcePasswordReset,
     StaffUpdate,
     UserAvatarDelete,
     UserAvatarUpdate,
@@ -408,6 +409,7 @@ class AccountMutations(graphene.ObjectType):
     staff_create = StaffCreate.Field()
     staff_update = StaffUpdate.Field()
     staff_delete = StaffDelete.Field()
+    staff_force_password_reset = StaffForcePasswordReset.Field()
     staff_bulk_delete = StaffBulkDelete.Field()
 
     user_avatar_update = UserAvatarUpdate.Field()
