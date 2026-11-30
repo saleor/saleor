@@ -50,9 +50,11 @@ class StaffForcePasswordReset(BaseMutation):
         description = (
             "Logs a staff user out of all sessions and invalidates their password. "
             "The user receives an email with a link to set a new password and can't "
-            "log in with a password until they do. Only users with a password can "
-            "be targeted; users signing in through an external identity provider "
-            "(OIDC) must be signed out at the provider." + ADDED_IN_323
+            "log in with a password until they do. Calling it again for a user with "
+            "a pending reset logs them out again and sends a new email, e.g. when "
+            "the previous link expired. Only users with a password can be targeted; "
+            "users signing in through an external identity provider (OIDC) must be "
+            "signed out at the provider." + ADDED_IN_323
         )
         doc_category = DOC_CATEGORY_USERS
         permissions = (AccountPermissions.MANAGE_STAFF,)
@@ -79,7 +81,9 @@ class StaffForcePasswordReset(BaseMutation):
                     )
                 }
             )
-        if not user.has_usable_password():
+        # A pending forced reset also leaves the password unusable; running the
+        # mutation again must re-send the email (e.g. after the link expired).
+        if not user.has_usable_password() and not user.is_password_change_required:
             raise ValidationError(
                 {
                     "id": ValidationError(

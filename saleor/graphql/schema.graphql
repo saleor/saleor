@@ -23383,7 +23383,7 @@ type Mutation {
   ): StaffDelete @doc(category: "Users") @webhookEventsInfo(asyncEvents: [STAFF_DELETED], syncEvents: [])
 
   """
-  Logs a staff user out of all sessions and invalidates their password. The user receives an email with a link to set a new password and can't log in with a password until they do. Only users with a password can be targeted; users signing in through an external identity provider (OIDC) must be signed out at the provider.
+  Logs a staff user out of all sessions and invalidates their password. The user receives an email with a link to set a new password and can't log in with a password until they do. Calling it again for a user with a pending reset logs them out again and sends a new email, e.g. when the previous link expired. Only users with a password can be targeted; users signing in through an external identity provider (OIDC) must be signed out at the provider.
   
   Added in Saleor 3.23. 
   
@@ -35676,7 +35676,7 @@ type StaffDelete @doc(category: "Users") @webhookEventsInfo(asyncEvents: [STAFF_
 }
 
 """
-Logs a staff user out of all sessions and invalidates their password. The user receives an email with a link to set a new password and can't log in with a password until they do. Only users with a password can be targeted; users signing in through an external identity provider (OIDC) must be signed out at the provider.
+Logs a staff user out of all sessions and invalidates their password. The user receives an email with a link to set a new password and can't log in with a password until they do. Calling it again for a user with a pending reset logs them out again and sends a new email, e.g. when the previous link expired. Only users with a password can be targeted; users signing in through an external identity provider (OIDC) must be signed out at the provider.
 
 Added in Saleor 3.23. 
 

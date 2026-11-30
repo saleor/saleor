@@ -247,6 +247,37 @@ def test_existing_session_is_logged_out(
 
 
 @patch(TASK_PATH)
+def test_retrigger_for_pending_reset_sends_email_again(
+    mocked_task, staff_api_client, permission_manage_staff, target_staff_user
+):
+    # given
+    staff_api_client.user.user_permissions.add(permission_manage_staff)
+    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
+    variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
+    staff_api_client.post_graphql(STAFF_FORCE_PASSWORD_RESET_MUTATION, variables)
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.has_usable_password() is False
+    first_jwt_token_key = target_staff_user.jwt_token_key
+    mocked_task.reset_mock()
+
+    # when
+    response = staff_api_client.post_graphql(
+        STAFF_FORCE_PASSWORD_RESET_MUTATION, variables
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["staffForcePasswordReset"]
+    assert data["errors"] == []
+    assert data["user"]["id"] == user_id
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.jwt_token_key != first_jwt_token_key
+    mocked_task.assert_called_once()
+    assert mocked_task.call_args.kwargs["user_pk"] == target_staff_user.pk
+
+
+@patch(TASK_PATH)
 def test_target_without_password(
     mocked_task, staff_api_client, permission_manage_staff, target_staff_user
 ):
