@@ -636,6 +636,81 @@ def test_recalculate_with_plugin_prices_entered_with_taxes(
         assert tax_rate == line.tax_rate
 
 
+@pytest.mark.parametrize("shipping_discount", [Decimal(0), Decimal(5)])
+def test_recalculate_with_plugin_undiscounted_shipping_prices_entered_without_taxes(
+    shipping_discount, order_with_lines
+):
+    # given
+    order = order_with_lines
+    currency = order.currency
+    tax_rate = Decimal("0.23")
+
+    # base prices are net
+    undiscounted_shipping_net = order.undiscounted_base_shipping_price
+    shipping_net = undiscounted_shipping_net - Money(shipping_discount, currency)
+    shipping = quantize_price(
+        TaxedMoney(net=shipping_net, gross=shipping_net * (1 + tax_rate)), currency
+    )
+
+    manager = Mock(
+        get_order_shipping_tax_rate=Mock(return_value=tax_rate),
+        calculate_order_shipping=Mock(return_value=shipping),
+        calculate_order_total=Mock(return_value=shipping),
+    )
+
+    # when
+    # no lines, so the undiscounted total is the undiscounted shipping price
+    calculations._recalculate_with_plugins(manager, order, [], False)
+
+    # then
+    assert order.shipping_price == shipping
+    assert order.undiscounted_total == quantize_price(
+        TaxedMoney(
+            net=undiscounted_shipping_net,
+            gross=undiscounted_shipping_net * (1 + tax_rate),
+        ),
+        currency,
+    )
+
+
+@pytest.mark.parametrize("shipping_discount", [Decimal(0), Decimal(5)])
+def test_recalculate_with_plugin_undiscounted_shipping_prices_entered_with_taxes(
+    shipping_discount, order_with_lines
+):
+    # given
+    order = order_with_lines
+    currency = order.currency
+    tax_rate = Decimal("0.23")
+
+    # base prices are gross
+    undiscounted_shipping_gross = order.undiscounted_base_shipping_price
+    shipping_gross = undiscounted_shipping_gross - Money(shipping_discount, currency)
+    shipping = quantize_price(
+        TaxedMoney(net=shipping_gross / (1 + tax_rate), gross=shipping_gross),
+        currency,
+    )
+
+    manager = Mock(
+        get_order_shipping_tax_rate=Mock(return_value=tax_rate),
+        calculate_order_shipping=Mock(return_value=shipping),
+        calculate_order_total=Mock(return_value=shipping),
+    )
+
+    # when
+    # no lines, so the undiscounted total is the undiscounted shipping price
+    calculations._recalculate_with_plugins(manager, order, [], True)
+
+    # then
+    assert order.shipping_price == shipping
+    assert order.undiscounted_total == quantize_price(
+        TaxedMoney(
+            net=undiscounted_shipping_gross / (1 + tax_rate),
+            gross=undiscounted_shipping_gross,
+        ),
+        currency,
+    )
+
+
 def test_calculate_prices_total_shipping_price_changed(
     draft_order, order_lines, shipping_method_weight_based
 ):
