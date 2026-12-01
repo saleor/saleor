@@ -1509,12 +1509,18 @@ def _create_order_from_checkout(
     )
 
     # update undiscounted order total
+    undiscounted_shipping_price = get_taxed_undiscounted_price(
+        undiscounted_base_shipping_price,
+        shipping_total,
+        shipping_tax_rate,
+        prices_entered_with_tax,
+    )
     undiscounted_total = (
         sum(
             [line_info.line.undiscounted_total_price for line_info in order_lines_info],
             start=zero_taxed_money(taxed_total.currency),
         )
-        + undiscounted_base_shipping_price
+        + undiscounted_shipping_price
     )
     order.undiscounted_total = undiscounted_total
     currency = checkout_info.checkout.currency
