@@ -1,14 +1,21 @@
+from concurrent.futures import ThreadPoolExecutor
+from time import monotonic, sleep
 from unittest.mock import patch
 
 import graphene
 import pytest
+from django.db import connection, connections, transaction
 
-from ......account.error_codes import StaffForcePasswordResetErrorCode
+from ......account.error_codes import AccountErrorCode, StaffForcePasswordResetErrorCode
 from ......account.tests.fixtures.user import dangerously_create_test_user
+from ......account.utils import require_password_change
 from ......core.jwt import create_access_token
 from ......core.tokens import password_reset_token_generator
+from ......tests.utils import prepare_test_db_connections
 from .....tests.utils import assert_no_permission, get_graphql_content
+from ....mutations.base import INVALID_TOKEN
 from ..authentication.test_set_password import SET_PASSWORD_MUTATION
+from .test_staff_update import STAFF_UPDATE_MUTATIONS
 
 STAFF_FORCE_PASSWORD_RESET_MUTATION = """
     mutation StaffForcePasswordReset($id: ID!, $redirectUrl: String!) {
@@ -355,3 +362,93 @@ def test_set_password_restores_login(
         ME_QUERY, HTTP_AUTHORIZATION=f"JWT {data['token']}"
     )
     assert get_graphql_content(me_response)["data"]["me"]["id"] == user_id
+
+
+def post_during_reset(user, client, query, variables):
+    def post():
+        prepare_test_db_connections()
+        try:
+            return client.post_graphql(query, variables)
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic(), connection.cursor() as cursor:
+            require_password_change(user)
+            response = executor.submit(post)
+            # Commit once the other connection reaches the locked user row.
+            deadline = monotonic() + 10
+            while monotonic() < deadline:
+                cursor.execute("SELECT pg_stat_clear_snapshot()")
+                cursor.execute(
+                    "SELECT EXISTS (SELECT FROM pg_stat_activity "
+                    "WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+                if cursor.fetchone()[0]:
+                    break
+                if response.done():
+                    get_graphql_content(response.result())
+                    pytest.fail("The mutation finished before the reset committed.")
+                sleep(0.01)
+            else:
+                pytest.fail("The mutation did not reach the locked user row.")
+        return response.result(timeout=10)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_staff_update_preserves_concurrent_reset(
+    staff_api_client, permission_manage_staff, target_staff_user
+):
+    # given
+    staff_api_client.user.user_permissions.add(permission_manage_staff)
+    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
+    first_name = "Morgan"
+
+    # when
+    response = post_during_reset(
+        target_staff_user,
+        staff_api_client,
+        STAFF_UPDATE_MUTATIONS,
+        {"id": user_id, "input": {"firstName": first_name}},
+    )
+
+    # then
+    assert get_graphql_content(response)["data"]["staffUpdate"]["errors"] == []
+    reset_key = target_staff_user.jwt_token_key
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.first_name == first_name
+    assert target_staff_user.jwt_token_key == reset_key
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.has_usable_password() is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_set_password_preserves_concurrent_reset(api_client, target_staff_user):
+    # given
+    token = password_reset_token_generator.make_token(target_staff_user)
+
+    # when
+    response = post_during_reset(
+        target_staff_user,
+        api_client,
+        SET_PASSWORD_MUTATION,
+        {
+            "email": target_staff_user.email,
+            "token": token,
+            "password": "spanish-inquisition",
+        },
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["setPassword"]
+    assert data["errors"] == [
+        {
+            "code": AccountErrorCode.INVALID.name,
+            "field": "token",
+            "message": INVALID_TOKEN,
+        }
+    ]
+    assert data["token"] is None
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.has_usable_password() is False

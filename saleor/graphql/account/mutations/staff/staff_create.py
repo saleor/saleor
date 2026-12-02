@@ -9,7 +9,10 @@ from .....account import models
 from .....account.error_codes import AccountErrorCode
 from .....account.notifications import send_set_password_notification
 from .....account.search import USER_SEARCH_FIELDS, update_user_search_vector
-from .....account.utils import get_default_customer_type
+from .....account.utils import (
+    get_default_customer_type,
+    save_user_without_credentials,
+)
 from .....core.exceptions import PermissionDenied
 from .....core.tokens import password_reset_token_generator
 from .....core.tracing import traced_atomic_transaction
@@ -174,7 +177,10 @@ class StaffCreate(DeprecatedModelMutation):
             update_user_search_vector(user, attach_addresses_data=False, save=False)
         if user.customer_type_id is None:
             user.customer_type = get_default_customer_type()
-        user.save()
+        if user._state.adding:
+            user.save()
+        else:
+            save_user_without_credentials(user)
         redirect_url = cleaned_input.get("redirect_url")
         if redirect_url and send_notification:
             manager = get_plugin_manager_promise(info.context).get()

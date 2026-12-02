@@ -9,7 +9,9 @@ from django.core.exceptions import ValidationError
 from freezegun import freeze_time
 from jwt import InvalidTokenError
 
+from ....account.error_codes import AccountErrorCode
 from ....account.models import Group, User
+from ....account.utils import require_password_change
 from ....core.jwt import (
     JWT_ACCESS_TYPE,
     JWT_REFRESH_TOKEN_COOKIE_NAME,
@@ -19,6 +21,10 @@ from ....core.jwt import (
     jwt_user_payload,
 )
 from ....graphql.account.mutations.authentication.utils import _get_new_csrf_token
+from ....graphql.account.tests.mutations.authentication.test_password_change import (
+    CHANGE_PASSWORD_MUTATION,
+)
+from ....graphql.tests.utils import get_graphql_content
 from ...base_plugin import ExternalAccessTokens
 from ...models import PluginConfiguration
 from ..exceptions import AuthenticationError
@@ -2143,3 +2149,33 @@ def test_authenticate_user_staff_user_without_permissions(
     # then
     assert user == staff_user
     assert user.groups.count() == 1
+
+
+@freeze_time("2020-09-22 09:00:00")
+def test_oidc_session_preserves_pending_password_reset(
+    openid_plugin, staff_user, api_client, id_payload
+):
+    # given
+    plugin = openid_plugin()
+    assert staff_user.has_usable_password() is True
+    require_password_change(staff_user)
+    token = create_jwt_token(id_payload, staff_user, "access", None, plugin.PLUGIN_ID)
+    auth = {"HTTP_AUTHORIZATION": f"Bearer {token}"}
+
+    # when
+    response = api_client.post_graphql(
+        CHANGE_PASSWORD_MUTATION, {"newPassword": "spanish-inquisition"}, **auth
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["passwordChange"]
+    assert data["errors"] == [
+        {
+            "field": "oldPassword",
+            "code": AccountErrorCode.INVALID_CREDENTIALS.name,
+            "message": "Old password isn't valid.",
+        }
+    ]
+    staff_user.refresh_from_db()
+    assert staff_user.is_password_change_required is True
+    assert staff_user.has_usable_password() is False

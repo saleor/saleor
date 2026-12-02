@@ -61,7 +61,9 @@ class PasswordChange(BaseMutation):
             # unusable password set or not by measuring API's response time
             make_password("waste-time")
 
-            if user.has_usable_password():
+            # A pending forced reset leaves the password unusable; the new
+            # password must then be set with the emailed link, not here.
+            if user.has_usable_password() or user.is_password_change_required:
                 cls.raise_invalid_credentials()
         elif not user.check_password(old_password):
             cls.raise_invalid_credentials()

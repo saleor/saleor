@@ -1,16 +1,18 @@
 import graphene
 from django.contrib.auth import password_validation
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ValidationError
 
 from .....account import events as account_events
 from .....account import models
 from .....account.error_codes import AccountErrorCode
+from .....account.lock_objects import user_qs_select_for_update
 from .....core.db.connection import allow_writer
 from .....core.tokens import (
     legacy_password_reset_token_generator,
     password_reset_token_generator,
     try_generators,
 )
+from .....core.tracing import traced_atomic_transaction
 from .....order.utils import match_orders_with_new_user
 from .....webhook.event_types import WebhookEventAsyncType
 from ....core import ResolveInfo
@@ -82,44 +84,47 @@ class SetPassword(CreateToken):
 
     @classmethod
     def _set_password_for_user(cls, email, password, token):
-        error = False
-        try:
-            user = models.User.objects.get(email=email)
-        except ObjectDoesNotExist:
-            # If user doesn't exists in the database we create fake user for calculation
-            # purpose, as we don't want to indicate non existence of user in the system.
-            error = True
-            user = models.User()
+        # Lock the row so the token is checked against the current password hash:
+        # a concurrent forced reset must invalidate links issued before it.
+        with traced_atomic_transaction():
+            user = user_qs_select_for_update().filter(email=email).first()
+            error = user is None
+            if user is None:
+                # If user doesn't exists in the database we create fake user for
+                # calculation purpose, as we don't want to indicate non existence of
+                # user in the system.
+                user = models.User()
 
-        valid_token = try_generators(
-            current_generator=password_reset_token_generator,
-            fallback_generator=legacy_password_reset_token_generator,
-            user=user,
-            token=token,
-        )
-        if not valid_token or error:
-            raise ValidationError(
-                {
-                    "token": ValidationError(
-                        INVALID_TOKEN, code=AccountErrorCode.INVALID.value
-                    )
-                }
+            valid_token = try_generators(
+                current_generator=password_reset_token_generator,
+                fallback_generator=legacy_password_reset_token_generator,
+                user=user,
+                token=token,
             )
-        try:
-            password_validation.validate_password(password, user)
-        except ValidationError as e:
-            raise ValidationError({"password": e}) from e
-        fields_to_save = ["password", "is_password_change_required", "updated_at"]
-        user.set_password(password)
-        user.is_password_change_required = False
-        # To reset the password user need to process the token sent separately by email,
-        # so we can be sure that the user has access to email account and can be
-        # confirmed.
-        confirmed = not user.is_confirmed
+            if not valid_token or error:
+                raise ValidationError(
+                    {
+                        "token": ValidationError(
+                            INVALID_TOKEN, code=AccountErrorCode.INVALID.value
+                        )
+                    }
+                )
+            try:
+                password_validation.validate_password(password, user)
+            except ValidationError as e:
+                raise ValidationError({"password": e}) from e
+            fields_to_save = ["password", "is_password_change_required", "updated_at"]
+            user.set_password(password)
+            user.is_password_change_required = False
+            # To reset the password user need to process the token sent separately by
+            # email, so we can be sure that the user has access to email account and
+            # can be confirmed.
+            confirmed = not user.is_confirmed
+            if confirmed:
+                user.is_confirmed = True
+                fields_to_save.append("is_confirmed")
+            user.save(update_fields=fields_to_save)
         if confirmed:
-            user.is_confirmed = True
             match_orders_with_new_user(user)
-            fields_to_save.append("is_confirmed")
-        user.save(update_fields=fields_to_save)
         account_events.customer_password_reset_event(user=user)
         return user, confirmed
