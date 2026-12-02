@@ -12,17 +12,17 @@ readme = "README.md"
 license = "BSD-3-Clause"
 dependencies = [
     "asgiref>=3.11.1,<4",
-    "authlib>=1.9.2,<2",
+    "authlib>=1.9.10,<2",
     "azure-common>=1.1.28,<2",
     "azure-storage-blob>=12.29.0,<13",
     "azure-storage-common>=2.1.0,<3",
     "babel>=2.18.0,<2.19",
     "boto3~=1.43",
     "botocore~=1.43",
-    "cryptography>=50.0.2",
+    "cryptography>=51.0.0",
     "dj-database-url>=3.1.2,<4",
     "dj-email-url>=1,<2",
-    "django[bcrypt]~=5.2.19",
+    "django[bcrypt]~=5.2.20",
     "django-cache-url>=3.4.6,<4",
     "django-celery-beat>=2.8.1,<3",
     "django-countries~=9.1",
@@ -41,14 +41,14 @@ dependencies = [
     "lxml>=6.1.1,<7",
     "measurement>=3.2.2,<4",
     "micawber>=0.6.2,<0.7",
-    "oauthlib~=4.0",
+    "oauthlib>=4.0.1",
     "petl==1.7.20",
     "phonenumberslite>=9.0.36,<10",
     "pillow>=13.0.0,<14",
     "prices~=1.0",
     "promise~=2.3",
     "pybars3>=0.9.7,<0.10",
-    "pyjwt>=2.15.0,<3",
+    "pyjwt>=2.15.1,<3",
     "python-dateutil>=2.8.2,<3",
     "python-json-logger>=0.1.11,<3.3.0",
     "pytimeparse>=1.1.8,<2",
@@ -156,16 +156,10 @@ exclude-newer = "3 weeks"
 #       window).
 # Note: if you remove a package from this list and 'uv lock' does not update the
 #       lockfile, run 'uv lock --refresh' to force a refresh.
-certifi = "2026-10-20T02:24:16" # https://pypi.org/pypi/certifi/2026.10.19/json
-cryptography = "2026-09-30T15:31:00Z" # https://pypi.org/pypi/cryptography/50.0.2/json
-pillow = "2026-10-16T22:20:00Z" # https://pypi.org/pypi/pillow/13.0.0/json
-virtualenv = "2026-10-22T20:11:00Z" # https://pypi.org/pypi/virtualenv/21.14.13/json
-pyasn1 = "2026-10-27T06:33:00Z" # https://pypi.org/pypi/pyasn1/0.6.5/json
-authlib = "2026-11-01T20:40:00Z" # https://pypi.org/pypi/authlib/1.9.2/json
-joserfc = "2026-10-19T00:31:00Z" # https://pypi.org/pypi/joserfc/1.7.7/json
-oauthlib = "2026-09-28T06:02:00Z" # https://pypi.org/pypi/oauthlib/4.0.0/json
-vcrpy = "2026-06-16T13:21:00Z" # https://pypi.org/pypi/vcrpy/8.2.1/json
-django = "2026-11-03T15:25:00Z" # https://pypi.org/pypi/django/5.2.19/json
+cryptography = "2026-12-02T00:11:00Z" # https://pypi.org/pypi/cryptography/51.0.0/json
+authlib = "2026-11-20T09:32:00Z" # https://pypi.org/pypi/authlib/1.9.10/json
+django = "2026-12-02T12:56:00Z" # https://pypi.org/pypi/django/5.2.20/json
+soupsieve = "2026-12-01T16:03:00Z" # https://pypi.org/pypi/soupsieve/4.1.4/json
 
 [tool.pytest]
 addopts = [
