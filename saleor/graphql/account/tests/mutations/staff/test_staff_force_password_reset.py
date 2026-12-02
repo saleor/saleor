@@ -54,24 +54,23 @@ def target_staff_user(db):
     )
 
 
+@pytest.mark.parametrize("client_fixture", ["staff_api_client", "app_api_client"])
 @patch(TASK_PATH)
-def test_staff_requestor(
-    mocked_task,
-    staff_api_client,
-    permission_manage_staff,
-    target_staff_user,
+def test_requestor(
+    mocked_task, client_fixture, request, permission_manage_staff, target_staff_user
 ):
     # given
-    staff_api_client.user.user_permissions.add(permission_manage_staff)
+    api_client = request.getfixturevalue(client_fixture)
+    if api_client.app:
+        api_client.app.permissions.add(permission_manage_staff)
+    else:
+        api_client.user.user_permissions.add(permission_manage_staff)
     old_jwt_token_key = target_staff_user.jwt_token_key
     user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
     variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
 
     # when
-    response = staff_api_client.post_graphql(
-        STAFF_FORCE_PASSWORD_RESET_MUTATION,
-        variables,
-    )
+    response = api_client.post_graphql(STAFF_FORCE_PASSWORD_RESET_MUTATION, variables)
 
     # then
     data = get_graphql_content(response)["data"]["staffForcePasswordReset"]
@@ -86,32 +85,6 @@ def test_staff_requestor(
     mocked_task.assert_called_once()
     assert mocked_task.call_args.kwargs["user_pk"] == target_staff_user.pk
     assert mocked_task.call_args.kwargs["redirect_url"] == REDIRECT_URL
-
-
-@patch(TASK_PATH)
-def test_app_requestor(
-    mocked_task,
-    app_api_client,
-    permission_manage_staff,
-    target_staff_user,
-):
-    # given
-    app_api_client.app.permissions.add(permission_manage_staff)
-    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
-    variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
-
-    # when
-    response = app_api_client.post_graphql(
-        STAFF_FORCE_PASSWORD_RESET_MUTATION,
-        variables,
-    )
-
-    # then
-    data = get_graphql_content(response)["data"]["staffForcePasswordReset"]
-    assert data["errors"] == []
-    target_staff_user.refresh_from_db()
-    assert target_staff_user.is_password_change_required is True
-    mocked_task.assert_called_once()
 
 
 @patch(TASK_PATH)
