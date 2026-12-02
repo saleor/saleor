@@ -3,7 +3,6 @@ from urllib.parse import urlencode
 
 import i18naddress
 import pytest
-from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.http import QueryDict
 from django_countries.fields import Country
@@ -12,7 +11,6 @@ from ...order.models import Order
 from .. import forms, i18n
 from ..i18n_valid_address_extension import VALID_ADDRESS_EXTENSION_MAP
 from ..models import User
-from ..utils import require_password_change
 from ..validators import validate_possible_number
 
 
@@ -442,46 +440,3 @@ def test_validate_address_switzerland_removes_country_area_when_flag_disabled():
     cleaned_data = form.cleaned_data
     # country_area should be removed during normalization
     assert not cleaned_data.get("country_area")
-
-
-OUTDATED_HASHER = "django.contrib.auth.hashers.MD5PasswordHasher"
-
-
-@pytest.fixture
-def user_with_outdated_hash(customer_user, settings):
-    settings.PASSWORD_HASHERS = [*settings.PASSWORD_HASHERS, OUTDATED_HASHER]
-    password = "password"
-    customer_user.password = make_password(password, hasher="md5")
-    customer_user.save(update_fields=["password"])
-    return customer_user, password
-
-
-def test_check_password_upgrades_outdated_hash(user_with_outdated_hash):
-    # given
-    user, password = user_with_outdated_hash
-    outdated_hash = user.password
-
-    # when
-    is_correct = user.check_password(password)
-
-    # then
-    assert is_correct is True
-    user.refresh_from_db(fields=["password"])
-    assert user.password != outdated_hash
-    assert user.password.startswith("md5$") is False
-    assert user.check_password(password) is True
-
-
-def test_check_password_upgrade_preserves_concurrent_reset(user_with_outdated_hash):
-    # given
-    stale_user, password = user_with_outdated_hash
-    require_password_change(User.objects.get(pk=stale_user.pk))
-
-    # when
-    is_correct = stale_user.check_password(password)
-
-    # then
-    assert is_correct is True
-    stale_user.refresh_from_db(fields=["password", "is_password_change_required"])
-    assert stale_user.has_usable_password() is False
-    assert stale_user.is_password_change_required is True

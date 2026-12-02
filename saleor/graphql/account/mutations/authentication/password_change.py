@@ -61,9 +61,7 @@ class PasswordChange(BaseMutation):
             # unusable password set or not by measuring API's response time
             make_password("waste-time")
 
-            # A pending forced reset leaves the password unusable; the new
-            # password must then be set with the emailed link, not here.
-            if user.has_usable_password() or user.is_password_change_required:
+            if user.has_usable_password():
                 cls.raise_invalid_credentials()
         elif not user.check_password(old_password):
             cls.raise_invalid_credentials()
@@ -72,8 +70,7 @@ class PasswordChange(BaseMutation):
         except ValidationError as e:
             raise ValidationError({"new_password": e}) from e
 
-        if not user.set_password_if_unchanged(new_password, touch_updated_at=True):
-            # A concurrent forced reset replaced the password after the check.
-            cls.raise_invalid_credentials()
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
         account_events.customer_password_changed_event(user=user)
         return PasswordChange(user=user)

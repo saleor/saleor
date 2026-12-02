@@ -26,9 +26,6 @@ class UserAvatarDelete(BaseMutation):
     def perform_mutation(cls, _root, info: ResolveInfo, /):
         user = info.context.user
         user = cast(models.User, user)
-        # save=False: the default saves the whole stale user row, reverting a
-        # concurrent credential change such as a forced password reset.
-        user.avatar.delete(save=False)
-        user.save(update_fields=["avatar", "updated_at"])
+        user.avatar.delete()
         thumbnail_models.Thumbnail.objects.filter(user_id=user.id).delete()
         return UserAvatarDelete(user=user)

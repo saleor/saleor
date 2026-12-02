@@ -207,24 +207,6 @@ def update_user_orders_count(user_orders_count: dict[int, int]):
             User.objects.bulk_update(users_to_update, ["number_of_orders"])
 
 
-# Columns owned by the authentication flows (password reset, token rotation).
-# Other writers must not save them back: a stale copy would silently revert a
-# concurrent forced password reset.
-CREDENTIAL_FIELDS = frozenset(
-    {"password", "jwt_token_key", "is_password_change_required"}
-)
-
-
-def save_user_without_credentials(user: User) -> None:
-    user.save(
-        update_fields=[
-            field.name
-            for field in User._meta.concrete_fields
-            if not field.primary_key and field.name not in CREDENTIAL_FIELDS
-        ]
-    )
-
-
 def require_password_change(user: User) -> None:
     """Log the user out of all sessions and invalidate their password.
 

@@ -41,11 +41,9 @@ class UserAvatarUpdate(BaseMutation):
         data["image"] = info.context.FILES.get(data["image"])
         image_data = clean_image_file(data, "image", AccountErrorCode)
         if user.avatar:
-            # save=False: the default saves the whole stale user row, reverting
-            # a concurrent credential change such as a forced password reset.
-            user.avatar.delete(save=False)
+            user.avatar.delete()
             thumbnail_models.Thumbnail.objects.filter(user_id=user.id).delete()
         user.avatar = image_data
-        user.save(update_fields=["avatar", "updated_at"])
+        user.save()
 
         return UserAvatarUpdate(user=user)

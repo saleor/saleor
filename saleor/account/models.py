@@ -1,12 +1,9 @@
 from collections.abc import Iterable
 from functools import partial
-from typing import Any
 from uuid import uuid4
 
 from django.conf import settings
-from django.contrib.auth import password_validation
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
-from django.contrib.auth.hashers import check_password
 from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.contrib.postgres.search import SearchVectorField
 from django.db import models
@@ -339,35 +336,6 @@ class User(
         self._effective_permissions = value
         # Drop cache for authentication backend
         self._effective_permissions_cache = None
-
-    def check_password(self, raw_password: str) -> bool:
-        # Same as Django's, but the hash upgrade on a successful check must not
-        # overwrite a password changed since this instance was loaded.
-        def setter(raw_password):
-            self.set_password_if_unchanged(raw_password, touch_updated_at=False)
-
-        return check_password(raw_password, self.password, setter)
-
-    def set_password_if_unchanged(
-        self, raw_password: str, *, touch_updated_at: bool
-    ) -> bool:
-        """Store a new password unless the stored hash changed since loading.
-
-        A compare-and-swap on the hash, so a concurrent forced password reset wins
-        instead of being overwritten with a password the user knows.
-        """
-        expected_hash = self.password
-        self.set_password(raw_password)
-        values: dict[str, Any] = {"password": self.password}
-        if touch_updated_at:
-            values["updated_at"] = self.updated_at = timezone.now()
-        updated = User.objects.filter(pk=self.pk, password=expected_hash).update(
-            **values
-        )
-        if updated:
-            password_validation.password_changed(raw_password, self)
-        self._password = None
-        return bool(updated)
 
     def get_full_name(self):
         if self.first_name or self.last_name:
