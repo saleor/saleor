@@ -19,7 +19,7 @@ from ....core.enums import (
 from ....core.mutations import BaseMutation
 from ....core.types import Error
 from ....core.utils import WebhookEventInfo
-from ....utils import get_user_or_app_from_context, requestor_is_superuser
+from ....utils import get_user_or_app_from_context
 from ...types import User
 from ...utils import get_out_of_scope_users
 
@@ -95,10 +95,10 @@ class StaffForcePasswordReset(BaseMutation):
                 }
             )
         requestor = get_user_or_app_from_context(info.context)
-        if requestor is None or (
-            not requestor_is_superuser(requestor)
-            and get_out_of_scope_users(requestor, [user])
-        ):
+        # No `is_superuser` shortcut: a superuser acting through a delegated token
+        # (e.g. an app extension) holds only the token's permissions. `has_perms`
+        # already grants a non-delegated superuser everything.
+        if requestor is None or get_out_of_scope_users(requestor, [user]):
             raise ValidationError(
                 {
                     "id": ValidationError(

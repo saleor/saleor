@@ -68,7 +68,14 @@ def get_out_of_scope_users(root_user: "User | App", users: list["User"]):
     """Return users whose permission scope is wider than the given user."""
     out_of_scope_users = []
     for user in users:
-        user_permissions = user.get_all_permissions()
+        # Assigned permissions, not `get_all_permissions()`: that is empty for
+        # inactive users, which would put every inactive admin in scope.
+        user_permissions = {
+            f"{app_label}.{codename}"
+            for app_label, codename in user.effective_permissions.values_list(
+                "content_type__app_label", "codename"
+            )
+        }
         if not root_user.has_perms(user_permissions):
             out_of_scope_users.append(user)
     return out_of_scope_users

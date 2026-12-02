@@ -72,7 +72,8 @@ class PasswordChange(BaseMutation):
         except ValidationError as e:
             raise ValidationError({"new_password": e}) from e
 
-        user.set_password(new_password)
-        user.save(update_fields=["password", "updated_at"])
+        if not user.set_password_if_unchanged(new_password, touch_updated_at=True):
+            # A concurrent forced reset replaced the password after the check.
+            cls.raise_invalid_credentials()
         account_events.customer_password_changed_event(user=user)
         return PasswordChange(user=user)

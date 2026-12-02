@@ -7,15 +7,24 @@ import pytest
 from django.db import connection, connections, transaction
 
 from ......account.error_codes import AccountErrorCode, StaffForcePasswordResetErrorCode
+from ......account.models import User
 from ......account.tests.fixtures.user import dangerously_create_test_user
 from ......account.utils import require_password_change
-from ......core.jwt import create_access_token
+from ......core.jwt import create_access_token, create_access_token_for_app
 from ......core.tokens import password_reset_token_generator
+from ......product.tests.utils import create_image
 from ......tests.utils import prepare_test_db_connections
-from .....tests.utils import assert_no_permission, get_graphql_content
+from .....tests.utils import (
+    assert_no_permission,
+    get_graphql_content,
+    get_multipart_request_body,
+)
 from ....mutations.base import INVALID_TOKEN
+from ..authentication.test_password_change import CHANGE_PASSWORD_MUTATION
 from ..authentication.test_set_password import SET_PASSWORD_MUTATION
 from .test_staff_update import STAFF_UPDATE_MUTATIONS
+from .test_user_avatar_delete import USER_AVATAR_DELETE_MUTATION
+from .test_user_avatar_update import USER_AVATAR_UPDATE_MUTATION
 
 STAFF_FORCE_PASSWORD_RESET_MUTATION = """
     mutation StaffForcePasswordReset($id: ID!, $redirectUrl: String!) {
@@ -449,6 +458,192 @@ def test_set_password_preserves_concurrent_reset(api_client, target_staff_user):
         }
     ]
     assert data["token"] is None
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.has_usable_password() is False
+
+
+@pytest.mark.parametrize(
+    ("target_permissions", "is_superuser"),
+    [(["permission_manage_orders"], False), ([], True)],
+    ids=["inactive_staff", "inactive_superuser"],
+)
+@patch(TASK_PATH)
+def test_inactive_out_of_scope_target(
+    mocked_task,
+    target_permissions,
+    is_superuser,
+    request,
+    staff_api_client,
+    permission_manage_staff,
+    target_staff_user,
+):
+    # given
+    staff_api_client.user.user_permissions.add(permission_manage_staff)
+    target_staff_user.user_permissions.add(
+        *[request.getfixturevalue(name) for name in target_permissions]
+    )
+    target_staff_user.is_active = False
+    target_staff_user.is_superuser = is_superuser
+    target_staff_user.save(update_fields=["is_active", "is_superuser"])
+    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
+    variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
+
+    # when
+    response = staff_api_client.post_graphql(
+        STAFF_FORCE_PASSWORD_RESET_MUTATION, variables
+    )
+
+    # then
+    errors = get_graphql_content(response)["data"]["staffForcePasswordReset"]["errors"]
+    assert len(errors) == 1
+    assert errors[0]["field"] == "id"
+    assert errors[0]["code"] == StaffForcePasswordResetErrorCode.OUT_OF_SCOPE_USER.name
+    assert errors[0]["message"] == "You can't manage this user."
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is False
+    assert target_staff_user.has_usable_password() is True
+    mocked_task.assert_not_called()
+
+
+@patch(TASK_PATH)
+def test_superuser_delegated_token_out_of_scope_target(
+    mocked_task,
+    superuser_api_client,
+    app,
+    permission_manage_staff,
+    permission_manage_orders,
+    target_staff_user,
+):
+    # given
+    app.permissions.set([permission_manage_staff])
+    superuser_api_client.token = create_access_token_for_app(
+        app, superuser_api_client.user
+    )
+    target_staff_user.user_permissions.add(permission_manage_orders)
+    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
+    variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
+
+    # when
+    response = superuser_api_client.post_graphql(
+        STAFF_FORCE_PASSWORD_RESET_MUTATION, variables
+    )
+
+    # then
+    errors = get_graphql_content(response)["data"]["staffForcePasswordReset"]["errors"]
+    assert len(errors) == 1
+    assert errors[0]["field"] == "id"
+    assert errors[0]["code"] == StaffForcePasswordResetErrorCode.OUT_OF_SCOPE_USER.name
+    assert errors[0]["message"] == "You can't manage this user."
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is False
+    assert target_staff_user.has_usable_password() is True
+    mocked_task.assert_not_called()
+
+
+@patch(TASK_PATH)
+def test_superuser_requestor_target_with_any_permission(
+    mocked_task,
+    superuser_api_client,
+    permission_manage_orders,
+    target_staff_user,
+):
+    # given
+    target_staff_user.user_permissions.add(permission_manage_orders)
+    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
+    variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
+
+    # when
+    response = superuser_api_client.post_graphql(
+        STAFF_FORCE_PASSWORD_RESET_MUTATION, variables
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["staffForcePasswordReset"]
+    assert data["errors"] == []
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.is_password_change_required is True
+    mocked_task.assert_called_once()
+
+
+def reset_on_avatar_file_delete(user):
+    """Force a reset of `user` while the request holds a stale copy of the row."""
+    storage = User._meta.get_field("avatar").storage
+    return patch.object(
+        storage,
+        "delete",
+        side_effect=lambda name: require_password_change(User.objects.get(pk=user.pk)),
+    )
+
+
+def test_avatar_update_preserves_concurrent_reset(
+    staff_api_client, target_staff_user, media_root
+):
+    # given
+    staff_api_client.user = target_staff_user
+    User.objects.filter(pk=target_staff_user.pk).update(avatar="user-avatars/old.jpg")
+    image_file, image_name = create_image("new_avatar")
+    body = get_multipart_request_body(
+        USER_AVATAR_UPDATE_MUTATION, {"image": image_name}, image_file, image_name
+    )
+
+    # when
+    with reset_on_avatar_file_delete(target_staff_user):
+        response = staff_api_client.post_multipart(body)
+
+    # then
+    data = get_graphql_content(response)["data"]["userAvatarUpdate"]
+    assert data["accountErrors"] == []
+    target_staff_user.refresh_from_db()
+    assert target_staff_user.avatar.name.startswith("user-avatars/new_avatar")
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.has_usable_password() is False
+
+
+def test_avatar_delete_preserves_concurrent_reset(staff_api_client, target_staff_user):
+    # given
+    staff_api_client.user = target_staff_user
+    User.objects.filter(pk=target_staff_user.pk).update(avatar="user-avatars/old.jpg")
+
+    # when
+    with reset_on_avatar_file_delete(target_staff_user):
+        response = staff_api_client.post_graphql(USER_AVATAR_DELETE_MUTATION)
+
+    # then
+    data = get_graphql_content(response)["data"]["userAvatarDelete"]
+    assert data["user"]["avatar"] is None
+    target_staff_user.refresh_from_db()
+    assert not target_staff_user.avatar
+    assert target_staff_user.is_password_change_required is True
+    assert target_staff_user.has_usable_password() is False
+
+
+def test_password_change_preserves_concurrent_reset(
+    staff_api_client, target_staff_user
+):
+    # given
+    staff_api_client.user = target_staff_user
+    variables = {"oldPassword": "old-password", "newPassword": "spanish-inquisition"}
+
+    # when
+    # Validation of the new password runs after the old one was checked.
+    with patch(
+        "django.contrib.auth.password_validation.validate_password",
+        side_effect=lambda password, user: require_password_change(
+            User.objects.get(pk=user.pk)
+        ),
+    ):
+        response = staff_api_client.post_graphql(CHANGE_PASSWORD_MUTATION, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["passwordChange"]
+    assert data["errors"] == [
+        {
+            "field": "oldPassword",
+            "message": "Old password isn't valid.",
+            "code": AccountErrorCode.INVALID_CREDENTIALS.name,
+        }
+    ]
     target_staff_user.refresh_from_db()
     assert target_staff_user.is_password_change_required is True
     assert target_staff_user.has_usable_password() is False
