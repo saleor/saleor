@@ -711,3 +711,71 @@ def test_partial_quantity_returns_no_adjustments_when_everything_fits(
     assert data["errors"] == []
     assert data["adjustedLines"] == []
     assert checkout.lines.get().quantity == requested_quantity
+
+
+@pytest.fixture
+def checkout_with_variant_in_two_lines(checkout, stock):
+    variant = stock.product_variant
+    _create_line(checkout, variant, 5)
+    _create_line(checkout, variant, 5)
+    return checkout
+
+
+def test_partial_quantity_counts_every_line_of_variant(
+    user_api_client, checkout_with_variant_in_two_lines, stock
+):
+    # given
+    checkout = checkout_with_variant_in_two_lines
+    existing_quantity = sum(line.quantity for line in checkout.lines.all())
+    variant_id = graphene.Node.to_global_id("ProductVariant", stock.product_variant.pk)
+    requested_quantity = 8
+    expected_added_quantity = stock.quantity - existing_quantity
+
+    # when
+    data = _add_lines(
+        user_api_client,
+        checkout,
+        [{"variantId": variant_id, "quantity": requested_quantity}],
+        allowPartialQuantity=True,
+    )
+
+    # then
+    assert data["errors"] == []
+    assert len(data["adjustedLines"]) == 1
+    adjustment = data["adjustedLines"][0]
+    assert adjustment["requestedQuantity"] == requested_quantity
+    assert adjustment["addedQuantity"] == expected_added_quantity
+    assert adjustment["availableQuantity"] == stock.quantity
+    assert sum(line.quantity for line in checkout.lines.all()) == stock.quantity
+
+
+def test_insufficient_stock_counts_every_line_of_variant(
+    user_api_client, checkout_with_variant_in_two_lines, stock
+):
+    # given
+    checkout = checkout_with_variant_in_two_lines
+    lines = list(checkout.lines.all())
+    existing_quantities = {line.pk: line.quantity for line in lines}
+    variant = stock.product_variant
+    variant_id = graphene.Node.to_global_id("ProductVariant", variant.pk)
+
+    # when
+    data = _add_lines(
+        user_api_client, checkout, [{"variantId": variant_id, "quantity": 8}]
+    )
+
+    # then
+    assert len(data["errors"]) == 1
+    error = data["errors"][0]
+    assert error["code"] == CheckoutErrorCode.INSUFFICIENT_STOCK.name
+    assert error["message"] == (
+        f"Could not add items {variant}. Only {stock.quantity} remaining in stock."
+    )
+    assert error["variants"] == [variant_id]
+    assert sorted(error["lines"]) == sorted(
+        graphene.Node.to_global_id("CheckoutLine", line.pk) for line in lines
+    )
+    assert error["availableQuantity"] == stock.quantity
+    assert {
+        line.pk: line.quantity for line in checkout.lines.all()
+    } == existing_quantities

@@ -347,6 +347,16 @@ def _split_lines_for_trackable_and_preorder(
     )
 
 
+def _get_existing_quantities_by_variant(
+    existing_lines: list["CheckoutLineInfo"] | None,
+) -> dict[int, int]:
+    """Return the quantity of each variant summed over all its checkout lines."""
+    quantities: dict[int, int] = defaultdict(int)
+    for line_info in existing_lines or []:
+        quantities[line_info.variant.pk] += line_info.line.quantity
+    return quantities
+
+
 def _get_quantity_limit(
     variant: "ProductVariant", global_quantity_limit: int | None
 ) -> int | None:
@@ -418,9 +428,7 @@ def get_stock_quantity_availability(
         variant_reservations = defaultdict(int)
 
     availability: list[VariantQuantityAvailability] = []
-    variants_quantities = {
-        line.variant.pk: line.line.quantity for line in existing_lines or []
-    }
+    variants_quantities = _get_existing_quantities_by_variant(existing_lines)
     for variant, quantity in zip(variants, quantities, strict=False):
         existing_quantity = 0 if replace else variants_quantities.get(variant.pk, 0)
         total_quantity = quantity + existing_quantity
@@ -646,9 +654,7 @@ def _get_preorder_quantity_availability(
         listings_reservations = defaultdict(int)
 
     availability: list[VariantQuantityAvailability] = []
-    variants_quantities = {
-        line.variant.pk: line.line.quantity for line in existing_lines or []
-    }
+    variants_quantities = _get_existing_quantities_by_variant(existing_lines)
     for variant, quantity in zip(variants, quantities, strict=False):
         existing_quantity = 0 if replace else variants_quantities.get(variant.pk, 0)
         quantity_limit = _get_quantity_limit(variant, global_quantity_limit)
