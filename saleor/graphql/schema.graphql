@@ -21624,6 +21624,21 @@ type Mutation {
   - CHECKOUT_UPDATED (async): A checkout was updated.
   """
   checkoutLinesAdd(
+    """
+    Add as much of each line as fits instead of failing the mutation. Default `false`.
+    
+    When `true`:
+    - A line exceeding the available stock, the preorder threshold or the quantity limit per checkout is added with the highest quantity that fits.
+    - A line that does not fit at all is skipped; an existing line keeps its quantity.
+    - Reduced and skipped lines are returned in `adjustedLines`.
+    - When a variant is requested in many lines, the available quantity is assigned to them in input order, `forceNewLine` lines first.
+    - Other errors, like an unpublished variant, still fail the mutation.
+    - Quantities are checked without locking the stock, so they can change before the checkout is completed.
+    
+    Added in Saleor 3.23.
+    """
+    allowPartialQuantity: Boolean = false
+
     """The ID of the checkout."""
     checkoutId: ID @deprecated(reason: "Use `id` instead.")
 
@@ -31525,6 +31540,13 @@ type CheckoutError @doc(category: "Checkout") {
   Added in Saleor 3.23.
   """
   promoCodeDetails: PromoCodeRejectionDetails
+
+  """
+  The highest total quantity of the variant from `variants` the checkout can hold, limited by the available stock and the quantity limit per checkout. Set only for `INSUFFICIENT_STOCK` and `QUANTITY_GREATER_THAN_LIMIT` errors. To add a variant that is already in the checkout, subtract the line quantity from this value.
+  
+  Added in Saleor 3.23.
+  """
+  availableQuantity: Int
 }
 
 enum CheckoutErrorCode @doc(category: "Checkout") {
@@ -31895,8 +31917,44 @@ Triggers the following webhook events:
 type CheckoutLinesAdd @doc(category: "Checkout") @webhookEventsInfo(asyncEvents: [CHECKOUT_UPDATED], syncEvents: []) {
   """An updated checkout."""
   checkout: Checkout
+
+  """
+  Input lines whose quantity was reduced to fit the checkout.
+  
+  - An empty list when every line was added in full. This is always the case when `allowPartialQuantity` is `false`.
+  - Null when the mutation returns errors.
+  
+  Added in Saleor 3.23.
+  """
+  adjustedLines: [CheckoutLineQuantityAdjustment!]
   checkoutErrors: [CheckoutError!]! @deprecated(reason: "Use `errors` field instead.")
   errors: [CheckoutError!]!
+}
+
+"""
+A checkout line input whose quantity was reduced to the quantity available for the checkout.
+
+Added in Saleor 3.23.
+"""
+type CheckoutLineQuantityAdjustment @doc(category: "Checkout") {
+  """
+  The checkout line the quantity was added to. Null when nothing was added.
+  """
+  line: CheckoutLine
+
+  """The variant whose quantity was reduced."""
+  variant: ProductVariant!
+
+  """The quantity requested in the input line."""
+  requestedQuantity: Int!
+
+  """The quantity added to the checkout."""
+  addedQuantity: Int!
+
+  """
+  The highest total quantity of the variant the checkout can hold, limited by the available stock and the quantity limit per checkout.
+  """
+  availableQuantity: Int!
 }
 
 """

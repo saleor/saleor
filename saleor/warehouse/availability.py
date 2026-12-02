@@ -1,10 +1,10 @@
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
     Any,
     NamedTuple,
-    NoReturn,
     Optional,
 )
 
@@ -144,6 +144,147 @@ def check_stock_quantity(
             )
 
 
+@dataclass(frozen=True)
+class VariantQuantityAvailability:
+    """Outcome of validating the requested quantity of a single variant.
+
+    `quantity` is in the caller's units: the quantity added to the existing line,
+    or the new line quantity when the caller replaces it.
+    `available_quantity` is the highest total quantity of the variant that the
+    checkout can hold, `max_quantity` is the highest `quantity` that passes the
+    validation. Both are `None` when the variant has no stock tracking, no preorder
+    threshold and no quantity limit.
+    """
+
+    variant: "ProductVariant"
+    quantity: int
+    available_quantity: int | None
+    max_quantity: int | None
+    is_preorder: bool
+    exceeded_quantity_limit: int | None = None
+    insufficient_stock: list[InsufficientStockData] = field(default_factory=list)
+
+    @property
+    def is_valid(self) -> bool:
+        return self.exceeded_quantity_limit is None and not self.insufficient_stock
+
+
+def _build_variant_quantity_availability(
+    variant: "ProductVariant",
+    quantity: int,
+    existing_quantity: int,
+    *,
+    is_preorder: bool,
+    caps: list[int],
+    exceeded_quantity_limit: int | None,
+    insufficient_stock: list[InsufficientStockData],
+) -> VariantQuantityAvailability:
+    available_quantity = min(caps) if caps else None
+    max_quantity = (
+        max(available_quantity - existing_quantity, 0)
+        if available_quantity is not None
+        else None
+    )
+    return VariantQuantityAvailability(
+        variant=variant,
+        quantity=quantity,
+        available_quantity=available_quantity,
+        max_quantity=max_quantity,
+        is_preorder=is_preorder,
+        exceeded_quantity_limit=exceeded_quantity_limit,
+        insufficient_stock=insufficient_stock,
+    )
+
+
+def raise_for_unavailable_quantity(
+    availability: Iterable[VariantQuantityAvailability],
+) -> None:
+    """Raise the error of the first failed check, as the bulk checks always did.
+
+    :raises ValidationError: when a variant exceeds its quantity limit.
+    :raises InsufficientStock: when there is not enough items for a variant.
+    """
+    availability = list(availability)
+    for item in availability:
+        if item.exceeded_quantity_limit is not None:
+            raise _quantity_limit_validation_error(
+                item.variant, item.exceeded_quantity_limit
+            )
+    insufficient_stocks = [
+        stock_data for item in availability for stock_data in item.insufficient_stock
+    ]
+    if insufficient_stocks:
+        raise InsufficientStock(insufficient_stocks)
+
+
+def get_quantity_limit_error_message(
+    variant: "ProductVariant", quantity_limit: int
+) -> str:
+    return f"Cannot add more than {quantity_limit} times this item: {variant}."
+
+
+def _quantity_limit_validation_error(
+    variant: "ProductVariant", quantity_limit: int
+) -> ValidationError:
+    return ValidationError(
+        {
+            "quantity": ValidationError(
+                get_quantity_limit_error_message(variant, quantity_limit),
+                code=CheckoutErrorCode.QUANTITY_GREATER_THAN_LIMIT.value,
+            )
+        }
+    )
+
+
+def get_stock_and_preorder_quantity_availability(
+    variants: Iterable["ProductVariant"],
+    country_code: str,
+    quantities: Iterable[int],
+    channel_slug: str,
+    global_quantity_limit: int | None,
+    *,
+    include_shipping_zones: bool,
+    delivery_method_info: Optional["DeliveryMethodBase"] = None,
+    additional_filter_lookup: dict[str, Any] | None = None,
+    existing_lines: list["CheckoutLineInfo"] | None = None,
+    replace: bool = False,
+    check_reservations: bool = False,
+) -> list[VariantQuantityAvailability]:
+    """Return the availability of each variant, stock-tracked variants first."""
+    (
+        stock_variants,
+        stock_quantities,
+        preorder_variants,
+        preorder_quantities,
+    ) = _split_lines_for_trackable_and_preorder(variants, quantities)
+    availability: list[VariantQuantityAvailability] = []
+    if stock_variants:
+        availability += get_stock_quantity_availability(
+            stock_variants,
+            country_code,
+            stock_quantities,
+            channel_slug,
+            global_quantity_limit,
+            include_shipping_zones=include_shipping_zones,
+            delivery_method_info=delivery_method_info,
+            additional_filter_lookup=additional_filter_lookup,
+            existing_lines=existing_lines,
+            replace=replace,
+            check_reservations=check_reservations,
+        )
+    if preorder_variants:
+        availability += _get_preorder_quantity_availability(
+            preorder_variants,
+            preorder_quantities,
+            channel_slug,
+            global_quantity_limit,
+            existing_lines,
+            replace,
+            check_reservations,
+        )
+    return availability
+
+
 def check_stock_and_preorder_quantity_bulk(
     variants: Iterable["ProductVariant"],
     country_code: str,
@@ -163,36 +304,23 @@ def check_stock_and_preorder_quantity_bulk(
     :raises InsufficientStock: when there is not enough items in stock for a variant
     or there is not enough available preorder items for a variant.
     """
-    (
-        stock_variants,
-        stock_quantities,
-        preorder_variants,
-        preorder_quantities,
-    ) = _split_lines_for_trackable_and_preorder(variants, quantities)
-    if stock_variants:
-        check_stock_quantity_bulk(
-            stock_variants,
-            country_code,
-            stock_quantities,
-            channel_slug,
-            global_quantity_limit,
-            include_shipping_zones=include_shipping_zones,
-            delivery_method_info=delivery_method_info,
-            additional_filter_lookup=additional_filter_lookup,
-            existing_lines=existing_lines,
-            replace=replace,
-            check_reservations=check_reservations,
-        )
-    if preorder_variants:
-        check_preorder_threshold_bulk(
-            preorder_variants,
-            preorder_quantities,
-            channel_slug,
-            global_quantity_limit,
-            existing_lines,
-            replace,
-            check_reservations,
-        )
+    availability = get_stock_and_preorder_quantity_availability(
+        variants,
+        country_code,
+        quantities,
+        channel_slug,
+        global_quantity_limit,
+        include_shipping_zones=include_shipping_zones,
+        delivery_method_info=delivery_method_info,
+        additional_filter_lookup=additional_filter_lookup,
+        existing_lines=existing_lines,
+        replace=replace,
+        check_reservations=check_reservations,
+    )
+    raise_for_unavailable_quantity(
+        item for item in availability if not item.is_preorder
+    )
+    raise_for_unavailable_quantity(item for item in availability if item.is_preorder)
 
 
 def _split_lines_for_trackable_and_preorder(
@@ -219,27 +347,13 @@ def _split_lines_for_trackable_and_preorder(
     )
 
 
-def _check_quantity_limits(
-    variant: "ProductVariant", quantity: int, global_quantity_limit: int | None
-) -> NoReturn | None:
-    quantity_limit = variant.quantity_limit_per_customer or global_quantity_limit
-
-    if quantity_limit is not None and quantity > quantity_limit:
-        raise ValidationError(
-            {
-                "quantity": ValidationError(
-                    (
-                        f"Cannot add more than {quantity_limit} "
-                        f"times this item: {variant}."
-                    ),
-                    code=CheckoutErrorCode.QUANTITY_GREATER_THAN_LIMIT.value,
-                )
-            }
-        )
-    return None
+def _get_quantity_limit(
+    variant: "ProductVariant", global_quantity_limit: int | None
+) -> int | None:
+    return variant.quantity_limit_per_customer or global_quantity_limit
 
 
-def check_stock_quantity_bulk(
+def get_stock_quantity_availability(
     variants: Iterable["ProductVariant"],
     country_code: str,
     quantities: Iterable[int],
@@ -253,11 +367,8 @@ def check_stock_quantity_bulk(
     replace=False,
     check_reservations: bool = False,
     database_connection_name: str = settings.DATABASE_CONNECTION_DEFAULT_NAME,
-):
-    """Validate if there is stock available for given variants in given country.
-
-    :raises InsufficientStock: when there is not enough items in stock for a variant.
-    """
+) -> list[VariantQuantityAvailability]:
+    """Return the stock availability of given variants in given country."""
     filter_lookup = {"product_variant__in": variants}
     if additional_filter_lookup is not None:
         filter_lookup.update(additional_filter_lookup)
@@ -306,42 +417,88 @@ def check_stock_quantity_bulk(
     else:
         variant_reservations = defaultdict(int)
 
-    insufficient_stocks: list[InsufficientStockData] = []
+    availability: list[VariantQuantityAvailability] = []
     variants_quantities = {
         line.variant.pk: line.line.quantity for line in existing_lines or []
     }
     for variant, quantity in zip(variants, quantities, strict=False):
-        if not replace:
-            quantity += variants_quantities.get(variant.pk, 0)
+        existing_quantity = 0 if replace else variants_quantities.get(variant.pk, 0)
+        total_quantity = quantity + existing_quantity
 
         stocks = variant_stocks.get(variant.pk, [])
         available_quantity = sum([stock.available_quantity for stock in stocks])  # type: ignore[attr-defined]
         available_quantity = max(
             available_quantity - variant_reservations[variant.pk], 0
         )
+        quantity_limit = _get_quantity_limit(variant, global_quantity_limit)
 
-        if quantity > 0:
-            _check_quantity_limits(variant, quantity, global_quantity_limit)
+        caps = []
+        if quantity_limit is not None:
+            caps.append(quantity_limit)
+        if variant.track_inventory:
+            caps.append(available_quantity)
 
-            if not variant.track_inventory:
-                continue
-
-            if not stocks:
-                insufficient_stocks.append(
+        exceeded_quantity_limit = None
+        insufficient_stock = []
+        if total_quantity > 0:
+            if quantity_limit is not None and total_quantity > quantity_limit:
+                exceeded_quantity_limit = quantity_limit
+            if variant.track_inventory and total_quantity > available_quantity:
+                insufficient_stock.append(
                     InsufficientStockData(
                         variant=variant, available_quantity=available_quantity
                     )
                 )
-            elif quantity > available_quantity:
-                insufficient_stocks.append(
-                    InsufficientStockData(
-                        variant=variant,
-                        available_quantity=available_quantity,
-                    )
-                )
 
-    if insufficient_stocks:
-        raise InsufficientStock(insufficient_stocks)
+        availability.append(
+            _build_variant_quantity_availability(
+                variant,
+                quantity,
+                existing_quantity,
+                is_preorder=False,
+                caps=caps,
+                exceeded_quantity_limit=exceeded_quantity_limit,
+                insufficient_stock=insufficient_stock,
+            )
+        )
+    return availability
+
+
+def check_stock_quantity_bulk(
+    variants: Iterable["ProductVariant"],
+    country_code: str,
+    quantities: Iterable[int],
+    channel_slug: str,
+    global_quantity_limit: int | None,
+    *,
+    include_shipping_zones: bool,
+    delivery_method_info: Optional["DeliveryMethodBase"] = None,
+    additional_filter_lookup: dict[str, Any] | None = None,
+    existing_lines: list["CheckoutLineInfo"] | None = None,
+    replace=False,
+    check_reservations: bool = False,
+    database_connection_name: str = settings.DATABASE_CONNECTION_DEFAULT_NAME,
+):
+    """Validate if there is stock available for given variants in given country.
+
+    :raises InsufficientStock: when there is not enough items in stock for a variant.
+    """
+    raise_for_unavailable_quantity(
+        get_stock_quantity_availability(
+            variants,
+            country_code,
+            quantities,
+            channel_slug,
+            global_quantity_limit,
+            include_shipping_zones=include_shipping_zones,
+            delivery_method_info=delivery_method_info,
+            additional_filter_lookup=additional_filter_lookup,
+            existing_lines=existing_lines,
+            replace=replace,
+            check_reservations=check_reservations,
+            database_connection_name=database_connection_name,
+        )
+    )
 
 
 def _get_variants_channel_availability_info(
@@ -460,7 +617,7 @@ def check_preorder_threshold_in_orders(
         raise InsufficientStock(insufficient_stocks)
 
 
-def check_preorder_threshold_bulk(
+def _get_preorder_quantity_availability(
     variants: Iterable["ProductVariant"],
     quantities: Iterable[int],
     channel_slug: str,
@@ -468,10 +625,11 @@ def check_preorder_threshold_bulk(
     existing_lines: list["CheckoutLineInfo"] | None = None,
     replace: bool = False,
     check_reservations: bool = False,
-):
-    """Validate if there is enough preordered variants according to thresholds.
+) -> list[VariantQuantityAvailability]:
+    """Return the availability of preordered variants according to thresholds.
 
-    :raises InsufficientStock: when there is not enough available items for a variant.
+    Thresholds are compared with the requested quantity alone, the quantity limit
+    with the total quantity of the variant in the checkout.
     """
     (
         variants_channel_availability,
@@ -487,30 +645,36 @@ def check_preorder_threshold_bulk(
     else:
         listings_reservations = defaultdict(int)
 
-    insufficient_stocks: list[InsufficientStockData] = []
+    availability: list[VariantQuantityAvailability] = []
     variants_quantities = {
         line.variant.pk: line.line.quantity for line in existing_lines or []
     }
     for variant, quantity in zip(variants, quantities, strict=False):
-        cumulative_quantity = quantity
-        if not replace:
-            cumulative_quantity = quantity + variants_quantities.get(variant.pk, 0)
+        existing_quantity = 0 if replace else variants_quantities.get(variant.pk, 0)
+        quantity_limit = _get_quantity_limit(variant, global_quantity_limit)
 
-        if quantity > 0:
-            _check_quantity_limits(variant, cumulative_quantity, global_quantity_limit)
+        caps = []
+        exceeded_quantity_limit = None
+        insufficient_stock = []
+        if quantity_limit is not None:
+            caps.append(quantity_limit)
+            if quantity > 0 and quantity + existing_quantity > quantity_limit:
+                exceeded_quantity_limit = quantity_limit
 
+        # A variant not listed in the channel is rejected by the channel validation.
+        channel_availability = variants_channel_availability.get(variant.id)
         if (
-            variants_channel_availability[variant.id].preorder_quantity_threshold
-            is not None
+            channel_availability is not None
+            and channel_availability.preorder_quantity_threshold is not None
         ):
-            channel_listing_id = variants_channel_availability[variant.id].listing_id
-            available_channel_quantity = variants_channel_availability[
-                variant.id
-            ].preorder_quantity
-            available_channel_quantity -= listings_reservations[channel_listing_id]
+            available_channel_quantity = channel_availability.preorder_quantity
+            available_channel_quantity -= listings_reservations[
+                channel_availability.listing_id
+            ]
             available_channel_quantity = max(available_channel_quantity, 0)
+            caps.append(available_channel_quantity + existing_quantity)
             if quantity > available_channel_quantity:
-                insufficient_stocks.append(
+                insufficient_stock.append(
                     InsufficientStockData(
                         variant=variant,
                         available_quantity=available_channel_quantity,
@@ -525,17 +689,54 @@ def check_preorder_threshold_bulk(
                 global_availability -= listings_reservations[channel_listing.id]
 
             global_availability = max(global_availability, 0)
+            caps.append(global_availability + existing_quantity)
 
             if quantity > global_availability:
-                insufficient_stocks.append(
+                insufficient_stock.append(
                     InsufficientStockData(
                         variant=variant,
                         available_quantity=global_availability,
                     )
                 )
 
-    if insufficient_stocks:
-        raise InsufficientStock(insufficient_stocks)
+        availability.append(
+            _build_variant_quantity_availability(
+                variant,
+                quantity,
+                existing_quantity,
+                is_preorder=True,
+                caps=caps,
+                exceeded_quantity_limit=exceeded_quantity_limit,
+                insufficient_stock=insufficient_stock,
+            )
+        )
+    return availability
+
+
+def check_preorder_threshold_bulk(
+    variants: Iterable["ProductVariant"],
+    quantities: Iterable[int],
+    channel_slug: str,
+    global_quantity_limit: int | None,
+    existing_lines: list["CheckoutLineInfo"] | None = None,
+    replace: bool = False,
+    check_reservations: bool = False,
+):
+    """Validate if there is enough preordered variants according to thresholds.
+
+    :raises InsufficientStock: when there is not enough available items for a variant.
+    """
+    raise_for_unavailable_quantity(
+        _get_preorder_quantity_availability(
+            variants,
+            quantities,
+            channel_slug,
+            global_quantity_limit,
+            existing_lines,
+            replace,
+            check_reservations,
+        )
+    )
 
 
 def get_available_quantity(

@@ -47,8 +47,10 @@ def test_check_stock_and_preorder_quantity(
     assert mock_check_preorder_threshold.call_args[0][1] == 1
 
 
-@patch("saleor.warehouse.availability.check_preorder_threshold_bulk")
-@patch("saleor.warehouse.availability.check_stock_quantity_bulk")
+@patch(
+    "saleor.warehouse.availability._get_preorder_quantity_availability", return_value=[]
+)
+@patch("saleor.warehouse.availability.get_stock_quantity_availability", return_value=[])
 def test_check_stock_and_preorder_quantity_bulk(
     mock_check_stock_quantity_bulk,
     mock_check_preorder_threshold_bulk,

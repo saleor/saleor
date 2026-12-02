@@ -15,7 +15,7 @@ from ....webhook.event_types import WebhookEventAsyncType
 from ...app.dataloaders import get_app_promise
 from ...core import ResolveInfo
 from ...core.context import SyncWebhookControlContext
-from ...core.descriptions import DEPRECATED_IN_3X_INPUT
+from ...core.descriptions import ADDED_IN_323, DEPRECATED_IN_3X_INPUT
 from ...core.doc_category import DOC_CATEGORY_CHECKOUT
 from ...core.enums import MetadataErrorCode
 from ...core.mutations import MISSING_NODE_ERROR_MESSAGE_PREFIX, BaseMutation
@@ -26,10 +26,9 @@ from ...core.validators import validate_variants_available_in_channel
 from ...plugins.dataloaders import get_plugin_manager_promise
 from ...product.types import ProductVariant
 from ...site.dataloaders import get_site_promise
-from ..types import Checkout
+from ..types import Checkout, CheckoutLineQuantityAdjustment
 from .checkout_create import CheckoutLineInput
 from .utils import (
-    check_lines_quantity,
     check_permissions_for_custom_prices,
     get_checkout,
     get_variants_and_total_quantities,
@@ -39,10 +38,27 @@ from .utils import (
     validate_variants_are_published,
     validate_variants_available_for_purchase,
 )
+from .utils_quantity_availability_adjustment import (
+    CheckoutLineQuantityAdjustment as CheckoutLineQuantityAdjustmentData,
+)
+from .utils_quantity_availability_adjustment import (
+    check_lines_quantity,
+    clamp_lines_data_to_available_quantity,
+    get_lines_quantity_availability,
+)
 
 
 class CheckoutLinesAdd(BaseMutation):
     checkout = graphene.Field(Checkout, description="An updated checkout.")
+    adjusted_lines = NonNullList(
+        CheckoutLineQuantityAdjustment,
+        description=(
+            "Input lines whose quantity was reduced to fit the checkout.\n\n"
+            "- An empty list when every line was added in full. This is always "
+            "the case when `allowPartialQuantity` is `false`.\n"
+            "- Null when the mutation returns errors." + ADDED_IN_323
+        ),
+    )
 
     class Arguments:
         id = graphene.ID(
@@ -65,6 +81,27 @@ class CheckoutLinesAdd(BaseMutation):
             description=(
                 "A list of checkout lines, each containing information about "
                 "an item in the checkout."
+            ),
+        )
+        allow_partial_quantity = graphene.Boolean(
+            required=False,
+            default_value=False,
+            description=(
+                "Add as much of each line as fits instead of failing the mutation. "
+                "Default `false`.\n\n"
+                "When `true`:\n"
+                "- A line exceeding the available stock, the preorder threshold or "
+                "the quantity limit per checkout is added with the highest quantity "
+                "that fits.\n"
+                "- A line that does not fit at all is skipped; an existing line keeps "
+                "its quantity.\n"
+                "- Reduced and skipped lines are returned in `adjustedLines`.\n"
+                "- When a variant is requested in many lines, the available quantity "
+                "is assigned to them in input order, `forceNewLine` lines first.\n"
+                "- Other errors, like an unpublished variant, still fail the "
+                "mutation.\n"
+                "- Quantities are checked without locking the stock, so they can "
+                "change before the checkout is completed." + ADDED_IN_323
             ),
         )
 
@@ -108,6 +145,36 @@ class CheckoutLinesAdd(BaseMutation):
             existing_lines=lines,
             check_reservations=is_reservation_enabled(site.settings),
             calculate_stocks_with_shipping_zones=site.settings.use_legacy_shipping_zone_stock_availability,
+        )
+
+    @classmethod
+    def clamp_checkout_lines(
+        cls,
+        info,
+        variants,
+        checkout_lines_data,
+        country,
+        channel_slug,
+        delivery_method_info,
+        lines=None,
+    ) -> list[CheckoutLineQuantityAdjustmentData]:
+        variants, quantities = get_variants_and_total_quantities(
+            variants, checkout_lines_data
+        )
+        site = get_site_promise(info.context).get()
+        availability = get_lines_quantity_availability(
+            variants,
+            quantities,
+            country,
+            channel_slug,
+            site.settings.limit_quantity_per_checkout,
+            delivery_method_info=delivery_method_info,
+            existing_lines=lines,
+            check_reservations=is_reservation_enabled(site.settings),
+            calculate_stocks_with_shipping_zones=site.settings.use_legacy_shipping_zone_stock_availability,
+        )
+        return clamp_lines_data_to_available_quantity(
+            checkout_lines_data, availability, channel_slug
         )
 
     @classmethod
@@ -161,26 +228,41 @@ class CheckoutLinesAdd(BaseMutation):
         checkout_lines_data,
         checkout_info,
         lines,
-    ):
+        allow_partial_quantity=False,
+    ) -> list[CheckoutLineQuantityAdjustmentData]:
         channel_slug = checkout_info.channel.slug
-
-        cls.validate_checkout_lines(
-            info,
-            variants,
-            checkout_lines_data,
-            checkout.get_country(),
-            channel_slug,
-            checkout_info.get_delivery_method_info(),
-            lines=lines,
-        )
-
-        validate_price_override_reason(checkout_lines_data, lines)
-
+        # Collected before quantities are reduced, so a line reduced to zero is
+        # still validated.
         variants_ids_to_validate = {
             variant.id
             for variant, line_data in zip(variants, checkout_lines_data, strict=False)
             if line_data.quantity_to_update and line_data.quantity != 0
         }
+
+        adjustments = []
+        if allow_partial_quantity:
+            adjustments = cls.clamp_checkout_lines(
+                info,
+                variants,
+                checkout_lines_data,
+                checkout.get_country(),
+                channel_slug,
+                checkout_info.get_delivery_method_info(),
+                lines=lines,
+            )
+        else:
+            cls.validate_checkout_lines(
+                info,
+                variants,
+                checkout_lines_data,
+                checkout.get_country(),
+                channel_slug,
+                checkout_info.get_delivery_method_info(),
+                lines=lines,
+            )
+
+        validate_price_override_reason(checkout_lines_data, lines)
+
         # validate variant only when line quantity is bigger than 0
         if variants_ids_to_validate:
             validate_variants_available_for_purchase(
@@ -194,6 +276,7 @@ class CheckoutLinesAdd(BaseMutation):
             validate_variants_are_published(
                 variants_ids_to_validate, checkout.channel_id
             )
+        return adjustments
 
     @classmethod
     def _validate_lines_metadata(cls, lines: list[CheckoutLineInput]):
@@ -221,6 +304,7 @@ class CheckoutLinesAdd(BaseMutation):
         checkout_id=None,
         token=None,
         id=None,
+        allow_partial_quantity=False,
     ):
         app = get_app_promise(info.context).get()
         check_permissions_for_custom_prices(app, lines)
@@ -238,13 +322,14 @@ class CheckoutLinesAdd(BaseMutation):
             checkout, skip_lines_with_unavailable_variants=False
         )
         input_lines_data = cls._get_grouped_lines_data(lines, existing_lines_info)
-        cls.clean_input(
+        adjustments = cls.clean_input(
             info,
             checkout,
             variants,
             input_lines_data,
             checkout_info,
             existing_lines_info,
+            allow_partial_quantity=allow_partial_quantity,
         )
         lines = cls.process_lines_input(
             info,
@@ -270,7 +355,17 @@ class CheckoutLinesAdd(BaseMutation):
             lines=lines,
         )
 
-        return CheckoutLinesAdd(checkout=SyncWebhookControlContext(node=checkout))
+        lines_by_id = {str(line_info.line.pk): line_info.line for line_info in lines}
+        for adjustment in adjustments:
+            if adjustment.added_quantity and adjustment.line_data.line_id:
+                adjustment.line = lines_by_id.get(adjustment.line_data.line_id)
+
+        return CheckoutLinesAdd(
+            checkout=SyncWebhookControlContext(node=checkout),
+            adjusted_lines=[
+                SyncWebhookControlContext(node=adjustment) for adjustment in adjustments
+            ],
+        )
 
     @classmethod
     def mark_search_vectors_as_dirty(cls, checkout, update_fields):

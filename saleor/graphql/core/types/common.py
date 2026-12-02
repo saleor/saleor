@@ -319,6 +319,17 @@ class CheckoutError(Error):
         description=PROMO_CODE_DETAILS_DESCRIPTION,
         required=False,
     )
+    available_quantity = graphene.Int(
+        description=(
+            "The highest total quantity of the variant from `variants` the checkout "
+            "can hold, limited by the available stock and the quantity limit per "
+            "checkout. Set only for `INSUFFICIENT_STOCK` and "
+            "`QUANTITY_GREATER_THAN_LIMIT` errors. To add a variant that is already "
+            "in the checkout, subtract the line quantity from this value."
+            + ADDED_IN_323
+        ),
+        required=False,
+    )
 
     class Meta:
         doc_category = DOC_CATEGORY_CHECKOUT
