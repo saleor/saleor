@@ -122,3 +122,4 @@ class StaffForcePasswordResetErrorCode(Enum):
     NOT_FOUND = "not_found"
     NOT_STAFF_USER = "not_staff_user"
     OUT_OF_SCOPE_USER = "out_of_scope_user"
+    PASSWORD_RESET_PENDING = "password_reset_pending"

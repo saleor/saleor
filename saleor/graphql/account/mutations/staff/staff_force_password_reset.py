@@ -50,10 +50,9 @@ class StaffForcePasswordReset(BaseMutation):
         description = (
             "Logs a staff user out of all sessions and invalidates their password. "
             "The user receives an email with a link to set a new password and can't "
-            "log in with a password until they do. Calling it again for a user with "
-            "a pending reset logs them out again and sends a new email, e.g. when "
-            "the previous link expired. Only users with a password can be targeted; "
-            "users signing in through an external identity provider (OIDC) must be "
+            "log in with a password until they do. Fails for a user with a pending "
+            "reset; they can request a new link with `requestPasswordReset`. Only "
+            "users with a password can be targeted; users signing in through an external identity provider (OIDC) must be "
             "signed out at the provider." + ADDED_IN_323
         )
         doc_category = DOC_CATEGORY_USERS
@@ -72,6 +71,20 @@ class StaffForcePasswordReset(BaseMutation):
 
     @classmethod
     def clean_user(cls, info: ResolveInfo, user: models.User) -> None:
+        requestor = get_user_or_app_from_context(info.context)
+        # Runs first so an out-of-scope requestor learns nothing else about the
+        # user. No `is_superuser` shortcut: a superuser acting through a delegated
+        # token (e.g. an app extension) holds only the token's permissions.
+        # `has_perms` already grants a non-delegated superuser everything.
+        if requestor is None or get_out_of_scope_users(requestor, [user]):
+            raise ValidationError(
+                {
+                    "id": ValidationError(
+                        "You can't manage this user.",
+                        code=StaffForcePasswordResetErrorCode.OUT_OF_SCOPE_USER.value,
+                    )
+                }
+            )
         if not user.is_staff:
             raise ValidationError(
                 {
@@ -81,9 +94,16 @@ class StaffForcePasswordReset(BaseMutation):
                     )
                 }
             )
-        # A pending forced reset also leaves the password unusable; running the
-        # mutation again must re-send the email (e.g. after the link expired).
-        if not user.has_usable_password() and not user.is_password_change_required:
+        if user.is_password_change_required:
+            raise ValidationError(
+                {
+                    "id": ValidationError(
+                        "A password reset is already pending.",
+                        code=StaffForcePasswordResetErrorCode.PASSWORD_RESET_PENDING.value,
+                    )
+                }
+            )
+        if not user.has_usable_password():
             raise ValidationError(
                 {
                     "id": ValidationError(
@@ -91,19 +111,6 @@ class StaffForcePasswordReset(BaseMutation):
                         "through an external identity provider must be signed out "
                         "there.",
                         code=StaffForcePasswordResetErrorCode.NO_PASSWORD.value,
-                    )
-                }
-            )
-        requestor = get_user_or_app_from_context(info.context)
-        # No `is_superuser` shortcut: a superuser acting through a delegated token
-        # (e.g. an app extension) holds only the token's permissions. `has_perms`
-        # already grants a non-delegated superuser everything.
-        if requestor is None or get_out_of_scope_users(requestor, [user]):
-            raise ValidationError(
-                {
-                    "id": ValidationError(
-                        "You can't manage this user.",
-                        code=StaffForcePasswordResetErrorCode.OUT_OF_SCOPE_USER.value,
                     )
                 }
             )

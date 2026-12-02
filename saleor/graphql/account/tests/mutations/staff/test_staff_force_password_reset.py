@@ -5,6 +5,7 @@ import pytest
 
 from ......account.error_codes import StaffForcePasswordResetErrorCode
 from ......account.tests.fixtures.user import dangerously_create_test_user
+from ......account.utils import require_password_change
 from ......core.jwt import create_access_token, create_access_token_for_app
 from ......core.tokens import password_reset_token_generator
 from .....tests.utils import (
@@ -250,19 +251,15 @@ def test_existing_session_is_logged_out(
 
 
 @patch(TASK_PATH)
-def test_retrigger_for_pending_reset_sends_email_again(
+def test_pending_reset(
     mocked_task, staff_api_client, permission_manage_staff, target_staff_user
 ):
     # given
     staff_api_client.user.user_permissions.add(permission_manage_staff)
+    require_password_change(target_staff_user)
+    jwt_token_key = target_staff_user.jwt_token_key
     user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
     variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
-    staff_api_client.post_graphql(STAFF_FORCE_PASSWORD_RESET_MUTATION, variables)
-    target_staff_user.refresh_from_db()
-    assert target_staff_user.is_password_change_required is True
-    assert target_staff_user.has_usable_password() is False
-    first_jwt_token_key = target_staff_user.jwt_token_key
-    mocked_task.reset_mock()
 
     # when
     response = staff_api_client.post_graphql(
@@ -270,14 +267,47 @@ def test_retrigger_for_pending_reset_sends_email_again(
     )
 
     # then
-    data = get_graphql_content(response)["data"]["staffForcePasswordReset"]
-    assert data["errors"] == []
-    assert data["user"]["id"] == user_id
+    errors = get_graphql_content(response)["data"]["staffForcePasswordReset"]["errors"]
+    assert len(errors) == 1
+    assert errors[0]["field"] == "id"
+    assert (
+        errors[0]["code"]
+        == StaffForcePasswordResetErrorCode.PASSWORD_RESET_PENDING.name
+    )
+    assert errors[0]["message"] == "A password reset is already pending."
     target_staff_user.refresh_from_db()
-    assert target_staff_user.is_password_change_required is True
-    assert target_staff_user.jwt_token_key != first_jwt_token_key
-    mocked_task.assert_called_once()
-    assert mocked_task.call_args.kwargs["user_pk"] == target_staff_user.pk
+    assert target_staff_user.jwt_token_key == jwt_token_key
+    mocked_task.assert_not_called()
+
+
+@patch(TASK_PATH)
+def test_out_of_scope_target_without_password_reports_scope_error(
+    mocked_task,
+    staff_api_client,
+    permission_manage_staff,
+    permission_manage_orders,
+    target_staff_user,
+):
+    # given
+    staff_api_client.user.user_permissions.add(permission_manage_staff)
+    target_staff_user.user_permissions.add(permission_manage_orders)
+    target_staff_user.set_unusable_password()
+    target_staff_user.save(update_fields=["password"])
+    user_id = graphene.Node.to_global_id("User", target_staff_user.pk)
+    variables = {"id": user_id, "redirectUrl": REDIRECT_URL}
+
+    # when
+    response = staff_api_client.post_graphql(
+        STAFF_FORCE_PASSWORD_RESET_MUTATION, variables
+    )
+
+    # then
+    errors = get_graphql_content(response)["data"]["staffForcePasswordReset"]["errors"]
+    assert len(errors) == 1
+    assert errors[0]["field"] == "id"
+    assert errors[0]["code"] == StaffForcePasswordResetErrorCode.OUT_OF_SCOPE_USER.name
+    assert errors[0]["message"] == "You can't manage this user."
+    mocked_task.assert_not_called()
 
 
 @patch(TASK_PATH)
