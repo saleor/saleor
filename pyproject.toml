@@ -205,7 +205,6 @@ exclude-newer = "3 weeks"
 cryptography = "2026-12-02T00:11:00Z" # https://pypi.org/pypi/cryptography/51.0.0/json
 authlib = "2026-11-20T09:32:00Z" # https://pypi.org/pypi/authlib/1.9.10/json
 django = "2026-12-02T12:56:00Z" # https://pypi.org/pypi/django/5.2.20/json
-soupsieve = "2026-12-01T16:03:00Z" # https://pypi.org/pypi/soupsieve/4.1.4/json
 
 [tool.deptry]
 extend_exclude = [ "conftest\\.py", ".*/conftest\\.py", ".*/tests/.*" ]
