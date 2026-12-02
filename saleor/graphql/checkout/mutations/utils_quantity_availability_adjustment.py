@@ -227,3 +227,22 @@ def clamp_lines_data_to_available_quantity(
             )
         )
     return adjustments
+
+
+def lines_data_write_checkout(checkout_lines_data: list[CheckoutLineData]) -> bool:
+    """Return whether adding the lines data writes anything to the checkout.
+
+    Only a positive quantity creates or updates a line. A price override is written
+    without one, but only to a line that already exists.
+    """
+    return any(
+        (line_data.quantity_to_update and line_data.quantity > 0)
+        or (
+            line_data.line_id is not None
+            and (
+                line_data.custom_price_to_update
+                or line_data.custom_price_reason_to_update
+            )
+        )
+        for line_data in checkout_lines_data
+    )

@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import graphene
 import pytest
 
@@ -779,3 +781,67 @@ def test_insufficient_stock_counts_every_line_of_variant(
     assert {
         line.pk: line.quantity for line in checkout.lines.all()
     } == existing_quantities
+
+
+@patch("saleor.graphql.checkout.mutations.checkout_lines_add.call_checkout_info_event")
+def test_partial_quantity_without_changes_does_not_update_checkout(
+    mocked_call_checkout_info_event, user_api_client, checkout, stock
+):
+    # given
+    stock.quantity = 0
+    stock.save(update_fields=["quantity"])
+    checkout.refresh_from_db(fields=["last_change", "delivery_methods_stale_at"])
+    last_change = checkout.last_change
+    delivery_methods_stale_at = checkout.delivery_methods_stale_at
+    variant_id = graphene.Node.to_global_id("ProductVariant", stock.product_variant.pk)
+
+    # when
+    data = _add_lines(
+        user_api_client,
+        checkout,
+        [{"variantId": variant_id, "quantity": 2}],
+        allowPartialQuantity=True,
+    )
+
+    # then
+    assert data["errors"] == []
+    assert data["adjustedLines"][0]["addedQuantity"] == 0
+    mocked_call_checkout_info_event.assert_not_called()
+    checkout.refresh_from_db(fields=["last_change", "delivery_methods_stale_at"])
+    assert checkout.last_change == last_change
+    assert checkout.delivery_methods_stale_at == delivery_methods_stale_at
+
+
+@patch("saleor.graphql.checkout.mutations.checkout_lines_add.call_checkout_info_event")
+def test_partial_quantity_without_added_quantity_updates_line_price(
+    mocked_call_checkout_info_event,
+    app_api_client,
+    permission_handle_checkouts,
+    checkout,
+    stock,
+):
+    # given
+    variant = stock.product_variant
+    line = _create_line(checkout, variant, stock.quantity)
+    variant_id = graphene.Node.to_global_id("ProductVariant", variant.pk)
+    price = 13
+
+    # when
+    response = app_api_client.post_graphql(
+        MUTATION_CHECKOUT_LINES_ADD,
+        {
+            "id": to_global_id_or_none(checkout),
+            "lines": [{"variantId": variant_id, "quantity": 1, "price": price}],
+            "allowPartialQuantity": True,
+        },
+        permissions=[permission_handle_checkouts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["checkoutLinesAdd"]
+    assert data["errors"] == []
+    assert data["adjustedLines"][0]["addedQuantity"] == 0
+    line.refresh_from_db(fields=["quantity", "price_override"])
+    assert line.quantity == stock.quantity
+    assert line.price_override == price
+    mocked_call_checkout_info_event.assert_called_once()

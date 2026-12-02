@@ -45,6 +45,7 @@ from .utils_quantity_availability_adjustment import (
     check_lines_quantity,
     clamp_lines_data_to_available_quantity,
     get_lines_quantity_availability,
+    lines_data_write_checkout,
 )
 
 
@@ -331,6 +332,14 @@ class CheckoutLinesAdd(BaseMutation):
             existing_lines_info,
             allow_partial_quantity=allow_partial_quantity,
         )
+        if allow_partial_quantity and not lines_data_write_checkout(input_lines_data):
+            return CheckoutLinesAdd(
+                checkout=SyncWebhookControlContext(node=checkout),
+                adjusted_lines=[
+                    SyncWebhookControlContext(node=adjustment)
+                    for adjustment in adjustments
+                ],
+            )
         lines = cls.process_lines_input(
             info,
             checkout,
