@@ -7,8 +7,10 @@ from ....checkout.fetch import (
     fetch_checkout_info,
     fetch_checkout_lines,
 )
+from ....checkout.lock_objects import checkout_qs_select_for_update
 from ....checkout.utils import add_variants_to_checkout, invalidate_checkout
 from ....core.exceptions import NonExistingCheckout
+from ....core.tracing import traced_atomic_transaction
 from ....core.utils import metadata_manager
 from ....warehouse.reservations import get_reservation_length, is_reservation_enabled
 from ....webhook.event_types import WebhookEventAsyncType
@@ -319,34 +321,45 @@ class CheckoutLinesAdd(BaseMutation):
         manager = get_plugin_manager_promise(info.context).get()
         variants = cls._get_variants_from_lines_input(lines)
         checkout_info = fetch_checkout_info(checkout, [], manager)
-        existing_lines_info, _ = fetch_checkout_lines(
-            checkout, skip_lines_with_unavailable_variants=False
-        )
-        input_lines_data = cls._get_grouped_lines_data(lines, existing_lines_info)
-        adjustments = cls.clean_input(
-            info,
-            checkout,
-            variants,
-            input_lines_data,
-            checkout_info,
-            existing_lines_info,
-            allow_partial_quantity=allow_partial_quantity,
-        )
-        if allow_partial_quantity and not lines_data_write_checkout(input_lines_data):
-            return CheckoutLinesAdd(
-                checkout=SyncWebhookControlContext(node=checkout),
-                adjusted_lines=[
-                    SyncWebhookControlContext(node=adjustment)
-                    for adjustment in adjustments
-                ],
+        with traced_atomic_transaction():
+            # Quantities are validated against the existing lines, so they are read
+            # under the checkout lock that the write takes too. Otherwise a
+            # concurrent add could change them between the validation and the write.
+            _locked_checkout = list(
+                checkout_qs_select_for_update()
+                .filter(pk=checkout.pk)
+                .values_list("pk", flat=True)
             )
-        lines = cls.process_lines_input(
-            info,
-            checkout,
-            variants,
-            input_lines_data,
-            checkout_info,
-        )
+            existing_lines_info, _ = fetch_checkout_lines(
+                checkout, skip_lines_with_unavailable_variants=False
+            )
+            input_lines_data = cls._get_grouped_lines_data(lines, existing_lines_info)
+            adjustments = cls.clean_input(
+                info,
+                checkout,
+                variants,
+                input_lines_data,
+                checkout_info,
+                existing_lines_info,
+                allow_partial_quantity=allow_partial_quantity,
+            )
+            if allow_partial_quantity and not lines_data_write_checkout(
+                input_lines_data
+            ):
+                return CheckoutLinesAdd(
+                    checkout=SyncWebhookControlContext(node=checkout),
+                    adjusted_lines=[
+                        SyncWebhookControlContext(node=adjustment)
+                        for adjustment in adjustments
+                    ],
+                )
+            lines = cls.process_lines_input(
+                info,
+                checkout,
+                variants,
+                input_lines_data,
+                checkout_info,
+            )
 
         shipping_update_fields = mark_checkout_deliveries_as_stale_if_needed(
             checkout_info.checkout, lines

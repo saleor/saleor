@@ -636,8 +636,10 @@ def _get_preorder_quantity_availability(
 ) -> list[VariantQuantityAvailability]:
     """Return the availability of preordered variants according to thresholds.
 
-    Thresholds are compared with the requested quantity alone, the quantity limit
-    with the total quantity of the variant in the checkout.
+    Thresholds and the quantity limit are compared with the total quantity of the
+    variant in the checkout. The checkout's own quantity is never deducted from the
+    thresholds: without reservations only orders allocate preorders, and the
+    checkout's own reservations are excluded.
     """
     (
         variants_channel_availability,
@@ -657,6 +659,7 @@ def _get_preorder_quantity_availability(
     variants_quantities = _get_existing_quantities_by_variant(existing_lines)
     for variant, quantity in zip(variants, quantities, strict=False):
         existing_quantity = 0 if replace else variants_quantities.get(variant.pk, 0)
+        total_quantity = quantity + existing_quantity
         quantity_limit = _get_quantity_limit(variant, global_quantity_limit)
 
         caps = []
@@ -664,7 +667,7 @@ def _get_preorder_quantity_availability(
         insufficient_stock = []
         if quantity_limit is not None:
             caps.append(quantity_limit)
-            if quantity > 0 and quantity + existing_quantity > quantity_limit:
+            if quantity > 0 and total_quantity > quantity_limit:
                 exceeded_quantity_limit = quantity_limit
 
         # A variant not listed in the channel is rejected by the channel validation.
@@ -678,8 +681,8 @@ def _get_preorder_quantity_availability(
                 channel_availability.listing_id
             ]
             available_channel_quantity = max(available_channel_quantity, 0)
-            caps.append(available_channel_quantity + existing_quantity)
-            if quantity > available_channel_quantity:
+            caps.append(available_channel_quantity)
+            if quantity > 0 and total_quantity > available_channel_quantity:
                 insufficient_stock.append(
                     InsufficientStockData(
                         variant=variant,
@@ -695,9 +698,9 @@ def _get_preorder_quantity_availability(
                 global_availability -= listings_reservations[channel_listing.id]
 
             global_availability = max(global_availability, 0)
-            caps.append(global_availability + existing_quantity)
+            caps.append(global_availability)
 
-            if quantity > global_availability:
+            if quantity > 0 and total_quantity > global_availability:
                 insufficient_stock.append(
                     InsufficientStockData(
                         variant=variant,

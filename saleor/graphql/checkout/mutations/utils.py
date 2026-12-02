@@ -290,6 +290,17 @@ def group_lines_input_on_add(
                 grouped_checkout_lines_data.append(line_data)
 
         if (quantity := line.get("quantity")) is not None:
+            # Checked per input: once summed by variant, a non-positive quantity
+            # can hide behind a positive one.
+            if quantity <= 0:
+                raise ValidationError(
+                    {
+                        "quantity": ValidationError(
+                            "The quantity should be higher than zero.",
+                            code=CheckoutErrorCode.ZERO_QUANTITY.value,
+                        )
+                    }
+                )
             line_data.quantity += quantity
             line_data.quantity_to_update = True
 

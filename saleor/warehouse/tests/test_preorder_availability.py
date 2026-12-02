@@ -156,11 +156,15 @@ def test_check_preorder_reserved_threshold_bulk_channel_threshold(
             global_quantity_limit=None,
         )
 
-    # Check excludes given checkout lines reservations
+    # Check excludes given checkout lines reservations. The line's own quantity
+    # counts towards the threshold, so it is added on top of the requested one.
     line = checkout_line_with_reserved_preorder_item
+    threshold = variant.channel_listings.get(
+        channel=channel_USD
+    ).preorder_quantity_threshold
     check_preorder_threshold_bulk(
         [variant],
-        [9],
+        [threshold - line.quantity],
         channel_USD.slug,
         existing_lines=[
             CheckoutLineInfo(
@@ -227,12 +231,13 @@ def test_check_preorder_reserved_threshold_bulk_global_threshold(
             global_quantity_limit=None,
         )
 
-    # Check excludes given checkout lines reservations
+    # Check excludes given checkout lines reservations. The line's own quantity
+    # counts towards the threshold, so it is added on top of the requested one.
     line = checkout_line_with_reserved_preorder_item
 
     check_preorder_threshold_bulk(
         [variant],
-        [3],
+        [variant.preorder_global_threshold - line.quantity],
         channel_USD.slug,
         existing_lines=[
             CheckoutLineInfo(

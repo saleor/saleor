@@ -1,14 +1,18 @@
+import threading
 from unittest.mock import patch
 
 import graphene
 import pytest
+from django.db import connections
 
 from .....checkout.error_codes import CheckoutErrorCode
 from .....checkout.models import CheckoutLine
 from .....product.models import ProductChannelListing
+from .....tests.utils import prepare_test_db_connections
 from .....warehouse.models import Stock
 from ....core.utils import to_global_id_or_none
 from ....tests.utils import get_graphql_content
+from ...mutations import checkout_lines_add
 
 MUTATION_CHECKOUT_LINES_ADD = """
 mutation checkoutLinesAdd(
@@ -845,3 +849,133 @@ def test_partial_quantity_without_added_quantity_updates_line_price(
     assert line.quantity == stock.quantity
     assert line.price_override == price
     mocked_call_checkout_info_event.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "variant_fixture",
+    ["preorder_variant_channel_threshold", "preorder_variant_global_threshold"],
+)
+def test_partial_quantity_counts_existing_line_against_preorder_threshold(
+    variant_fixture, request, user_api_client, checkout
+):
+    # given
+    variant = request.getfixturevalue(variant_fixture)
+    threshold = 10
+    existing_quantity = 6
+    line = _create_line(checkout, variant, existing_quantity)
+    variant_id = graphene.Node.to_global_id("ProductVariant", variant.pk)
+    requested_quantity = 8
+
+    # when
+    data = _add_lines(
+        user_api_client,
+        checkout,
+        [{"variantId": variant_id, "quantity": requested_quantity}],
+        allowPartialQuantity=True,
+    )
+
+    # then
+    assert data["errors"] == []
+    assert data["adjustedLines"] == [
+        {
+            "line": {
+                "id": to_global_id_or_none(line),
+                "quantity": threshold,
+                "metadata": [],
+            },
+            "variant": {"id": variant_id},
+            "requestedQuantity": requested_quantity,
+            "addedQuantity": threshold - existing_quantity,
+            "availableQuantity": threshold,
+        }
+    ]
+    line.refresh_from_db(fields=["quantity"])
+    assert line.quantity == threshold
+
+
+@pytest.mark.parametrize("allow_partial_quantity", [True, False])
+def test_negative_quantity_is_rejected_before_grouping(
+    allow_partial_quantity, user_api_client, checkout, stock
+):
+    # given
+    variant_id = graphene.Node.to_global_id("ProductVariant", stock.product_variant.pk)
+
+    # when
+    data = _add_lines(
+        user_api_client,
+        checkout,
+        [
+            {"variantId": variant_id, "quantity": 3},
+            {"variantId": variant_id, "quantity": -2, "forceNewLine": True},
+        ],
+        allowPartialQuantity=allow_partial_quantity,
+    )
+
+    # then
+    assert len(data["errors"]) == 1
+    error = data["errors"][0]
+    assert error["code"] == CheckoutErrorCode.ZERO_QUANTITY.name
+    assert error["field"] == "quantity"
+    assert error["message"] == "The quantity should be higher than zero."
+    assert checkout.lines.exists() is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_partial_adds_do_not_exceed_quantity_limit(
+    user_api_client, site_settings, checkout, stock
+):
+    # given
+    quantity_limit = 5
+    site_settings.limit_quantity_per_checkout = quantity_limit
+    site_settings.save(update_fields=["limit_quantity_per_checkout"])
+    variant = stock.product_variant
+    line = _create_line(checkout, variant, quantity_limit - 1)
+    variant_id = graphene.Node.to_global_id("ProductVariant", variant.pk)
+    lines = [{"variantId": variant_id, "quantity": 2}]
+
+    first_clamped = threading.Event()
+    release_first = threading.Event()
+    clamp = checkout_lines_add.clamp_lines_data_to_available_quantity
+
+    def clamp_and_pause_first_request(*args, **kwargs):
+        result = clamp(*args, **kwargs)
+        if threading.current_thread().name == "first":
+            first_clamped.set()
+            release_first.wait(timeout=10)
+        return result
+
+    added_quantities = {}
+
+    def add(name):
+        # Connections are per thread, so each request gets its own.
+        prepare_test_db_connections()
+        try:
+            data = _add_lines(
+                user_api_client, checkout, lines, allowPartialQuantity=True
+            )
+            added_quantities[name] = data["adjustedLines"][0]["addedQuantity"]
+        finally:
+            connections.close_all()
+
+    first = threading.Thread(target=add, args=("first",), name="first")
+    second = threading.Thread(target=add, args=("second",), name="second")
+
+    # when
+    with patch.object(
+        checkout_lines_add,
+        "clamp_lines_data_to_available_quantity",
+        clamp_and_pause_first_request,
+    ):
+        first.start()
+        assert first_clamped.wait(timeout=10) is True
+        second.start()
+        # The second request either finishes now or waits for the checkout lock.
+        second.join(timeout=1)
+        release_first.set()
+        first.join(timeout=10)
+        second.join(timeout=10)
+
+    # then
+    assert sorted(added_quantities.values()) == [0, 1]
+    line.refresh_from_db(fields=["quantity"])
+    assert line.quantity == quantity_limit
