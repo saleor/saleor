@@ -78,6 +78,7 @@ permissions.
   - Translations: `productTranslate`, `productVariantTranslate`, `categoryTranslate`, `collectionTranslate`, `voucherTranslate`, `promotionTranslate`, `attributeTranslate` and `attributeValueTranslate` accept `externalReference`.
   - Discounts: `voucherCataloguesAdd` and `voucherCataloguesRemove` accept `externalReference`; `promotionRuleCreate` accepts `promotionExternalReference` in its input.
   - Collections: `collectionAddProducts`, `collectionRemoveProducts` and `collectionReorderProducts` accept `collectionExternalReference`.
+  - Errors for an invalid or unknown ID keep their current `field`: `voucherId` in `voucherCataloguesAdd` / `voucherCataloguesRemove` and `id` in `productVariantStocksCreate` / `productVariantStocksUpdate` / `productVariantStocksDelete`. Errors for an external reference are reported on the external reference argument (e.g. `externalReference`, `variantExternalReference`).
 
 ### Webhooks
 

@@ -570,3 +570,72 @@ def test_external_reference_authorization(
         )
         assert Stock.objects.filter(pk=stock.pk).exists() is True
         out_of_stock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("_case", "node_type", "is_existing_pk", "error_code", "message_template"),
+    [
+        (
+            "not_found",
+            "ProductVariant",
+            False,
+            ProductErrorCode.NOT_FOUND,
+            "Couldn't resolve to a node: {node_id}",
+        ),
+        (
+            "wrong_type",
+            "Product",
+            True,
+            ProductErrorCode.GRAPHQL_ERROR,
+            "Invalid ID: {node_id}. Expected: ProductVariant, received: Product.",
+        ),
+    ],
+)
+def test_invalid_variant_id_reports_legacy_id_field(
+    _case,
+    node_type,
+    is_existing_pk,
+    error_code,
+    message_template,
+    staff_api_client,
+    variant,
+    warehouse,
+    permission_manage_products,
+    mocker,
+):
+    """Keep reporting an invalid variant ID on `id` for ID-only callers."""
+    # given
+    stock = Stock.objects.create(
+        product_variant=variant, warehouse=warehouse, quantity=10
+    )
+    out_of_stock = mocker.patch(
+        "saleor.graphql.product.bulk_mutations.product_variant_stocks_delete"
+        ".trigger_product_variant_out_of_stock"
+    )
+    node_id = graphene.Node.to_global_id(
+        node_type, variant.product_id if is_existing_pk else -1
+    )
+    variables = {
+        "variantId": node_id,
+        "warehouseIds": [graphene.Node.to_global_id("Warehouse", warehouse.pk)],
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        VARIANT_STOCKS_DELETE_BY_EXTERNAL_REFERENCE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+        check_no_permissions=False,
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productVariantStocksDelete"]
+    assert data["productVariant"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"][0] == {
+        "field": "id",
+        "code": error_code.name,
+        "message": message_template.format(node_id=node_id),
+    }
+    assert Stock.objects.filter(pk=stock.pk).exists() is True
+    out_of_stock.assert_not_called()

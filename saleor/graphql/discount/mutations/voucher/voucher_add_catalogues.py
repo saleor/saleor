@@ -73,6 +73,7 @@ class VoucherBaseCatalogueMutation(BaseMutation):
             node_id=data.get("id"),
             external_reference=data.get("external_reference"),
             only_type=Voucher,
+            legacy_id_error_field="voucher_id",
         )
 
     @classmethod

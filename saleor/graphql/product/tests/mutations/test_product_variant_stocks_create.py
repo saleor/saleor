@@ -685,3 +685,75 @@ def test_external_reference_authorization(
         )
         assert variant.stocks.exists() is False
         back_in_stock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("_case", "node_type", "is_existing_pk", "error_code", "message_template"),
+    [
+        (
+            "not_found",
+            "ProductVariant",
+            False,
+            ProductErrorCode.NOT_FOUND,
+            "Couldn't resolve to a node: {node_id}",
+        ),
+        (
+            "wrong_type",
+            "Product",
+            True,
+            ProductErrorCode.GRAPHQL_ERROR,
+            "Invalid ID: {node_id}. Expected: ProductVariant, received: Product.",
+        ),
+    ],
+)
+def test_invalid_variant_id_reports_legacy_id_field(
+    _case,
+    node_type,
+    is_existing_pk,
+    error_code,
+    message_template,
+    staff_api_client,
+    variant,
+    warehouse,
+    permission_manage_products,
+    mocker,
+):
+    """Keep reporting an invalid variant ID on `id` for ID-only callers."""
+    # given
+    assert variant.stocks.exists() is False
+    back_in_stock = mocker.patch(
+        "saleor.graphql.product.bulk_mutations.product_variant_stocks_create"
+        ".trigger_product_variant_back_in_stock"
+    )
+    node_id = graphene.Node.to_global_id(
+        node_type, variant.product_id if is_existing_pk else -1
+    )
+    variables = {
+        "variantId": node_id,
+        "stocks": [
+            {
+                "warehouse": graphene.Node.to_global_id("Warehouse", warehouse.pk),
+                "quantity": 20,
+            }
+        ],
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        VARIANT_STOCKS_CREATE_BY_EXTERNAL_REFERENCE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+        check_no_permissions=False,
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productVariantStocksCreate"]
+    assert data["productVariant"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"][0] == {
+        "field": "id",
+        "code": error_code.name,
+        "message": message_template.format(node_id=node_id),
+    }
+    assert variant.stocks.exists() is False
+    back_in_stock.assert_not_called()

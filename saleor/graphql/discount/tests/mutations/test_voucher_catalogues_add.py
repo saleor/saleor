@@ -432,3 +432,65 @@ def test_external_reference_authorization(
         )
         assert voucher.products.exists() is False
         webhook.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("_case", "node_type", "is_existing_pk", "error_code", "message_template"),
+    [
+        (
+            "not_found",
+            "Voucher",
+            False,
+            DiscountErrorCode.NOT_FOUND,
+            "Couldn't resolve to a node: {node_id}",
+        ),
+        (
+            "wrong_type",
+            "Product",
+            True,
+            DiscountErrorCode.GRAPHQL_ERROR,
+            "Invalid ID: {node_id}. Expected: Voucher, received: Product.",
+        ),
+    ],
+)
+def test_invalid_id_reports_legacy_voucher_id_field(
+    _case,
+    node_type,
+    is_existing_pk,
+    error_code,
+    message_template,
+    staff_api_client,
+    voucher,
+    product,
+    permission_manage_discounts,
+    mocker,
+):
+    """Keep reporting an invalid voucher ID on `voucherId` for ID-only callers."""
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.voucher_updated")
+    node_id = graphene.Node.to_global_id(
+        node_type, product.pk if is_existing_pk else -1
+    )
+    variables = {
+        "id": node_id,
+        "input": {"products": [graphene.Node.to_global_id("Product", product.pk)]},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        VOUCHER_CATALOGUES_ADD_BY_EXTERNAL_REFERENCE_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["voucherCataloguesAdd"]
+    assert data["voucher"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"][0] == {
+        "field": "voucherId",
+        "code": error_code.name,
+        "message": message_template.format(node_id=node_id),
+    }
+    assert voucher.products.exists() is False
+    webhook.assert_not_called()

@@ -98,6 +98,7 @@ class ProductVariantStocksDelete(VariantLookupMixin, BaseMutation):
             external_reference=data.get("variant_external_reference"),
             id_field="variant_id",
             external_reference_field="variant_external_reference",
+            legacy_id_error_field="id",
         )
 
         warehouses_pks = cls.get_global_ids_or_error(

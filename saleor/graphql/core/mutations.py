@@ -391,12 +391,15 @@ class BaseMutation(graphene.Mutation):
         only_type: type[ModelObjectType[MT]],
         id_field: str = "id",
         external_reference_field: str = "external_reference",
+        legacy_id_error_field: str | None = None,
         qs: Any = None,
     ) -> MT:
         """Return the node identified by exactly one of a global ID or an external reference.
 
         `id_field` and `external_reference_field` are the mutation's argument names,
         used in error messages and as the fields errors are attributed to.
+        `legacy_id_error_field` overrides the field an invalid global ID is attributed
+        to, for mutations that historically reported it on a different field.
         """
         validate_one_of_args_is_in_mutation(
             id_field,
@@ -412,7 +415,11 @@ class BaseMutation(graphene.Mutation):
                 field=external_reference_field,
             )
         return cls.get_node_or_error(
-            info, cast(str, node_id), field=id_field, only_type=only_type, qs=qs
+            info,
+            cast(str, node_id),
+            field=legacy_id_error_field or id_field,
+            only_type=only_type,
+            qs=qs,
         )
 
     @classmethod

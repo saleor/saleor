@@ -139,6 +139,7 @@ class ProductVariantStocksUpdate(VariantLookupMixin, ProductVariantStocksCreate)
             external_reference=data.get("variant_external_reference"),
             id_field="variant_id",
             external_reference_field="variant_external_reference",
+            legacy_id_error_field="id",
         )
 
         if stocks:
