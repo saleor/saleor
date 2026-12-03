@@ -2184,6 +2184,10 @@ def test_create_order_undiscounted_total_with_taxed_shipping(
 ):
     # given
     checkout = checkout_with_items_and_shipping
+    tc = checkout.channel.tax_configuration
+    tc.prices_entered_with_tax = prices_entered_with_tax
+    tc.save(update_fields=["prices_entered_with_tax"])
+
     base_shipping_price = checkout.assigned_delivery.price
     shipping_tax_rate = Decimal("0.2")
     # the tax provider splits the entered shipping price into net and gross
@@ -2234,6 +2238,10 @@ def test_create_order_undiscounted_total_with_discounted_taxed_shipping(
 ):
     # given
     checkout = checkout_with_voucher_free_shipping
+    tc = checkout.channel.tax_configuration
+    tc.prices_entered_with_tax = prices_entered_with_tax
+    tc.save(update_fields=["prices_entered_with_tax"])
+
     undiscounted_base_shipping_price = checkout.assigned_delivery.price
     shipping_tax_rate = Decimal("0.2")
 
