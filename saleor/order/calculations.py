@@ -506,7 +506,6 @@ def _recalculate_with_plugins(
             line_total = manager.calculate_order_line_total(
                 order, line, variant, product, lines, plugin_ids=plugin_ids
             )
-            undiscounted_subtotal += line_total.undiscounted_price
             line.total_price = line_total.price_with_discounts
 
             line.tax_rate = manager.get_order_line_tax_rate(
@@ -534,6 +533,7 @@ def _recalculate_with_plugins(
             )
         except TaxError:
             pass
+        undiscounted_subtotal += line.undiscounted_total_price
 
     try:
         order.shipping_price = manager.calculate_order_shipping(
