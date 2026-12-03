@@ -1,0 +1,50 @@
+rules:
+  # A User instance loaded earlier in the request can be stale. Saving all its
+  # columns writes back old credentials (password, jwt_token_key,
+  # is_password_change_required) and silently reverts a concurrent forced
+  # password reset or token rotation.
+  - id: django-user-full-save
+    version: 1.0.0
+    message: |
+      Saving every column of a User can revert a concurrent credential change
+      (e.g. staffForcePasswordReset). Pass `update_fields=[...]` with the columns
+      you changed, use `saleor.account.utils.save_user_without_credentials`, or
+      `save(force_insert=True)` for a new row.
+    metadata:
+      category: correctness
+      technology:
+        - django
+    languages:
+      - python
+    severity: ERROR
+    paths:
+      exclude:
+        - "**/tests/**"
+        - "**/test_*.py"
+        - "**/migrations/**"
+        - "saleor/core/development/**"
+    patterns:
+      - pattern: $USER.save(...)
+      - pattern-not: $USER.save(..., update_fields=$FIELDS, ...)
+      - pattern-not: $USER.save(..., force_insert=True, ...)
+      - metavariable-regex:
+          metavariable: $USER
+          regex: (?i)^(.*\.)?\w*(user|staff|customer|requestor)\w*$
+
+  # FieldFile.delete() saves the whole model instance by default.
+  - id: django-user-avatar-delete-full-save
+    version: 1.0.0
+    message: |
+      `avatar.delete()` saves every column of the User by default, which can
+      revert a concurrent credential change. Call `avatar.delete(save=False)`
+      and save with `update_fields=["avatar", "updated_at"]`.
+    metadata:
+      category: correctness
+      technology:
+        - django
+    languages:
+      - python
+    severity: ERROR
+    patterns:
+      - pattern: $USER.avatar.delete(...)
+      - pattern-not: $USER.avatar.delete(..., save=False, ...)

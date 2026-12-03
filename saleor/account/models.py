@@ -183,6 +183,9 @@ class User(
     date_joined = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True, db_index=True)
     last_password_reset_request = models.DateTimeField(null=True, blank=True)
+    # Set when staff or an app forces a password reset; cleared once the user sets a
+    # new password with the emailed link.
+    is_password_change_required = models.BooleanField(default=False, db_default=False)
     default_shipping_address = models.ForeignKey(
         Address, related_name="+", null=True, blank=True, on_delete=models.SET_NULL
     )
