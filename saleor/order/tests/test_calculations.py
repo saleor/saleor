@@ -27,6 +27,7 @@ from ...plugins.avatax.tests.conftest import plugin_configuration  # noqa: F401
 from ...plugins.manager import get_plugins_manager
 from ...plugins.tests.sample_plugins import PluginSample
 from ...tax import TaxCalculationStrategy
+from ...tax.calculations import calculate_flat_rate_tax
 from ...tax.calculations.order import update_order_prices_with_flat_rates
 from ...tax.utils import get_tax_calculation_strategy_for_order
 from ...tests import race_condition
@@ -634,6 +635,78 @@ def test_recalculate_with_plugin_prices_entered_with_taxes(
             line.undiscounted_total_price.gross == line_total.undiscounted_price.gross
         )
         assert tax_rate == line.tax_rate
+
+
+@pytest.mark.parametrize(
+    ("prices_entered_with_tax", "expected_net", "expected_gross"),
+    [
+        # entered prices are gross, the tax is included in them
+        (True, Decimal("65.04"), Decimal("80.00")),
+        # entered prices are net, the tax is added on top of them
+        (False, Decimal("80.00"), Decimal("98.40")),
+    ],
+)
+@pytest.mark.parametrize("shipping_discount", [Decimal(0), Decimal(5)])
+def test_recalculate_with_plugin_undiscounted_total(
+    prices_entered_with_tax,
+    expected_net,
+    expected_gross,
+    shipping_discount,
+    order_with_lines,
+):
+    # given
+    # entered prices: lines 70.00 and shipping 10.00, all taxed with 23%
+    order = order_with_lines
+    lines = list(order.lines.all())
+    currency = order.currency
+    tax_rate = Decimal("0.23")
+
+    def taxed(price):
+        return quantize_price(
+            calculate_flat_rate_tax(price, tax_rate * 100, prices_entered_with_tax),
+            currency,
+        )
+
+    def plugin_line_prices(base_price):
+        # like Avatax, the plugin taxes the discounted price but returns
+        # the undiscounted price without taxes (net == gross)
+        return OrderTaxedPricesData(
+            undiscounted_price=TaxedMoney(net=base_price, gross=base_price),
+            price_with_discounts=taxed(base_price),
+        )
+
+    shipping_price = order.undiscounted_base_shipping_price - Money(
+        shipping_discount, currency
+    )
+    manager = Mock(
+        calculate_order_line_unit=Mock(
+            side_effect=[
+                plugin_line_prices(line.undiscounted_base_unit_price) for line in lines
+            ]
+        ),
+        calculate_order_line_total=Mock(
+            side_effect=[
+                plugin_line_prices(line.undiscounted_base_unit_price * line.quantity)
+                for line in lines
+            ]
+        ),
+        get_order_line_tax_rate=Mock(return_value=tax_rate),
+        calculate_order_shipping=Mock(return_value=taxed(shipping_price)),
+        get_order_shipping_tax_rate=Mock(return_value=tax_rate),
+        calculate_order_total=Mock(return_value=order.total),
+    )
+
+    # when
+    calculations._recalculate_with_plugins(
+        manager, order, lines, prices_entered_with_tax
+    )
+
+    # then
+    # taxed undiscounted prices of the lines and of the shipping, the shipping
+    # discount does not change the undiscounted total
+    assert order.undiscounted_total == TaxedMoney(
+        net=Money(expected_net, currency), gross=Money(expected_gross, currency)
+    )
 
 
 def test_calculate_prices_total_shipping_price_changed(

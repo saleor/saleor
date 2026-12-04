@@ -25,6 +25,7 @@ from ...order import OrderStatus
 from ...order.models import Order
 from ...plugins.manager import get_plugins_manager
 from ...product.models import ProductTranslation, ProductVariantTranslation
+from ...tax.calculations import calculate_flat_rate_tax
 from ...tests import race_condition
 from .. import CheckoutAuthorizeStatus, calculations
 from ..complete_checkout import create_order_from_checkout
@@ -770,6 +771,99 @@ def test_create_order_from_store_shipping_prices_with_free_shipping_voucher(
         checkout.shipping_address,
         expected_shipping_price,
         plugin_ids=None,
+    )
+
+
+@pytest.mark.parametrize("prices_entered_with_tax", [True, False])
+def test_create_order_from_checkout_undiscounted_total_with_taxed_shipping(
+    prices_entered_with_tax, checkout_with_items_and_shipping, app
+):
+    # given
+    checkout = checkout_with_items_and_shipping
+    tc = checkout.channel.tax_configuration
+    tc.prices_entered_with_tax = prices_entered_with_tax
+    tc.save(update_fields=["prices_entered_with_tax"])
+
+    base_shipping_price = checkout.assigned_delivery.price
+    shipping_tax_rate = Decimal("0.2")
+    # the tax provider splits the entered shipping price into net and gross
+    shipping_price = quantize_price(
+        calculate_flat_rate_tax(
+            base_shipping_price, shipping_tax_rate * 100, prices_entered_with_tax
+        ),
+        checkout.currency,
+    )
+
+    manager = get_plugins_manager(allow_replica=False)
+    manager.get_checkout_shipping_tax_rate = mock.Mock(return_value=shipping_tax_rate)
+    manager.calculate_checkout_shipping = mock.Mock(return_value=shipping_price)
+
+    lines, _ = fetch_checkout_lines(checkout)
+    checkout_info = fetch_checkout_info(checkout, lines, manager)
+
+    # when
+    order = create_order_from_checkout(
+        checkout_info=checkout_info,
+        manager=manager,
+        user=None,
+        app=app,
+    )
+
+    # then
+    undiscounted_subtotal = sum(
+        [line.undiscounted_total_price for line in order.lines.all()],
+        zero_taxed_money(order.currency),
+    )
+    assert order.undiscounted_total == undiscounted_subtotal + shipping_price
+
+
+@pytest.mark.parametrize("prices_entered_with_tax", [True, False])
+def test_create_order_from_checkout_undiscounted_total_with_discounted_taxed_shipping(
+    prices_entered_with_tax, checkout_with_voucher_free_shipping, app
+):
+    # given
+    checkout = checkout_with_voucher_free_shipping
+    tc = checkout.channel.tax_configuration
+    tc.prices_entered_with_tax = prices_entered_with_tax
+    tc.save(update_fields=["prices_entered_with_tax"])
+
+    undiscounted_base_shipping_price = checkout.assigned_delivery.price
+    shipping_tax_rate = Decimal("0.2")
+
+    manager = get_plugins_manager(allow_replica=False)
+    manager.get_checkout_shipping_tax_rate = mock.Mock(return_value=shipping_tax_rate)
+    manager.calculate_checkout_shipping = mock.Mock(
+        return_value=zero_taxed_money(checkout.currency)
+    )
+
+    lines, _ = fetch_checkout_lines(checkout)
+    checkout_info = fetch_checkout_info(checkout, lines, manager)
+
+    # when
+    order = create_order_from_checkout(
+        checkout_info=checkout_info,
+        manager=manager,
+        user=None,
+        app=app,
+    )
+
+    # then
+    # the undiscounted shipping price is split with the shipping tax rate
+    expected_undiscounted_shipping_price = quantize_price(
+        calculate_flat_rate_tax(
+            undiscounted_base_shipping_price,
+            shipping_tax_rate * 100,
+            prices_entered_with_tax,
+        ),
+        order.currency,
+    )
+    undiscounted_subtotal = sum(
+        [line.undiscounted_total_price for line in order.lines.all()],
+        zero_taxed_money(order.currency),
+    )
+    assert (
+        order.undiscounted_total
+        == undiscounted_subtotal + expected_undiscounted_shipping_price
     )
 
 
