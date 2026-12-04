@@ -66,6 +66,52 @@ def test_filter_page_types_filtering(
 
 
 @pytest.mark.parametrize(
+    ("_case", "filter_indexes", "expected_indexes"),
+    [
+        ("multiple_ids", [0, 2], [0, 2]),
+        ("single_id", [1], [1]),
+        ("empty_list", [], [0, 1, 2]),
+    ],
+)
+def test_filter_page_types_by_ids(
+    _case, filter_indexes, expected_indexes, staff_api_client, page_type_list
+):
+    # given
+    ids = [
+        graphene.Node.to_global_id("PageType", page_type_list[i].pk)
+        for i in filter_indexes
+    ]
+    variables = {"filter": {"ids": ids}}
+
+    # when
+    response = staff_api_client.post_graphql(PAGE_TYPES_QUERY, variables)
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["pageTypes"]["edges"]
+    assert {node["node"]["id"] for node in data} == {
+        graphene.Node.to_global_id("PageType", page_type_list[i].pk)
+        for i in expected_indexes
+    }
+
+
+def test_filter_page_types_by_ids_of_other_type_returns_nothing(
+    staff_api_client, page_type_list, product_type
+):
+    # given
+    variables = {
+        "filter": {"ids": [graphene.Node.to_global_id("ProductType", product_type.pk)]}
+    }
+
+    # when
+    response = staff_api_client.post_graphql(PAGE_TYPES_QUERY, variables)
+
+    # then
+    content = get_graphql_content(response)
+    assert content["data"]["pageTypes"]["edges"] == []
+
+
+@pytest.mark.parametrize(
     ("direction", "order_direction"),
     [("ASC", "name"), ("DESC", "-name")],
 )
