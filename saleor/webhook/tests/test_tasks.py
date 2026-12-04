@@ -17,6 +17,7 @@ from ...payment.transaction_item_calculations import recalculate_transaction_amo
 from ..event_types import WebhookEventSyncType
 from ..payloads import generate_transaction_action_request_payload
 from ..transport.synchronous.transport import (
+    TRANSACTION_REQUEST_INTERRUPTED_MESSAGE,
     handle_transaction_request_task,
     trigger_transaction_request,
 )
@@ -1152,3 +1153,118 @@ def test_handle_transaction_request_task_request_event_included_in_calculations(
         timeout=mock.ANY,
         allow_redirects=False,
     )
+
+
+def _create_refund_request_delivery(
+    transaction_item, app, permission_manage_payments, staff_user
+):
+    event = transaction_item.events.create(
+        type=TransactionEventType.REFUND_REQUEST,
+        amount_value=Decimal("10.00"),
+        currency=transaction_item.currency,
+    )
+    app.permissions.set([permission_manage_payments])
+    webhook = app.webhooks.create(
+        name="webhook",
+        is_active=True,
+        target_url="http://localhost:3000/",
+    )
+    webhook.events.create(event_type=WebhookEventSyncType.TRANSACTION_REFUND_REQUESTED)
+    transaction_data = TransactionActionData(
+        transaction=transaction_item,
+        action_type="refund",
+        action_value=Decimal("10.00"),
+        event=event,
+        transaction_app_owner=app,
+    )
+    payload = generate_transaction_action_request_payload(transaction_data, staff_user)
+    delivery = EventDelivery.objects.create(
+        status=EventDeliveryStatus.PENDING,
+        event_type=WebhookEventSyncType.TRANSACTION_REFUND_REQUESTED,
+        payload=EventPayload.objects.create_with_payload_file(payload),
+        webhook=webhook,
+    )
+    return event, delivery
+
+
+def test_handle_transaction_request_task_is_acknowledged_after_it_runs():
+    # A worker that dies mid-task must leave the message in the queue,
+    # otherwise the request is lost and never marked as failed.
+    assert handle_transaction_request_task.acks_late is True
+    assert handle_transaction_request_task.reject_on_worker_lost is True
+
+
+@freeze_time("2022-06-11 12:50")
+@mock.patch.object(HTTPSession, "request")
+def test_handle_transaction_request_task_interrupted_attempt_marks_request_failed(
+    mocked_post_request,
+    transaction_item_generator,
+    permission_manage_payments,
+    staff_user,
+    app,
+    checkout,
+):
+    # given
+    checkout.automatically_refundable = True
+    checkout.save(update_fields=["automatically_refundable"])
+    transaction_item = transaction_item_generator(checkout_id=checkout.pk)
+    event, delivery = _create_refund_request_delivery(
+        transaction_item, app, permission_manage_payments, staff_user
+    )
+    # an earlier run of the task saved its attempt and then its worker died
+    interrupted_attempt = delivery.attempts.create(
+        task_id="lost-task", status=EventDeliveryStatus.PENDING
+    )
+
+    # when
+    handle_transaction_request_task(delivery.id, event.id)
+
+    # then
+    assert not mocked_post_request.called
+    delivery.refresh_from_db()
+    assert delivery.status == EventDeliveryStatus.FAILED
+    interrupted_attempt.refresh_from_db()
+    assert interrupted_attempt.status == EventDeliveryStatus.FAILED
+    failure_event = transaction_item.events.get(
+        type=TransactionEventType.REFUND_FAILURE
+    )
+    assert failure_event.amount_value == event.amount_value
+    assert failure_event.message == TRANSACTION_REQUEST_INTERRUPTED_MESSAGE
+    assert failure_event.include_in_calculations is False
+    transaction_item.refresh_from_db()
+    assert transaction_item.last_refund_success is False
+    checkout.refresh_from_db()
+    assert checkout.automatically_refundable is False
+
+
+@freeze_time("2022-06-11 12:50")
+@mock.patch.object(HTTPSession, "request")
+def test_handle_transaction_request_task_sends_request_after_failed_attempt(
+    mocked_post_request,
+    transaction_item_generator,
+    permission_manage_payments,
+    staff_user,
+    mocked_webhook_response,
+    app,
+):
+    # given
+    transaction_item = transaction_item_generator()
+    mocked_post_request.return_value = mocked_webhook_response
+    event, delivery = _create_refund_request_delivery(
+        transaction_item, app, permission_manage_payments, staff_user
+    )
+    # an earlier run got an answer of status 500 and the task is retried
+    delivery.attempts.create(
+        task_id="retried-task",
+        status=EventDeliveryStatus.FAILED,
+        response_status_code=500,
+    )
+
+    # when
+    handle_transaction_request_task(delivery.id, event.id)
+
+    # then
+    mocked_post_request.assert_called_once()
+    assert not transaction_item.events.filter(
+        type=TransactionEventType.REFUND_FAILURE
+    ).exists()
