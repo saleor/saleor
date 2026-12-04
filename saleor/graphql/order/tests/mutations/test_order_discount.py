@@ -629,7 +629,11 @@ def test_update_fixed_order_discount_to_order(
     permission_group_manage_orders,
 ):
     order = draft_order_with_fixed_discount_order
-    mocked_function.return_value = order.shipping_price
+    # No tax app or plugin is configured, so the recalculation returns untaxed
+    # prices (net == gross) for lines and total, and the mocked
+    # calculate_order_shipping should return an untaxed price as well.
+    shipping_price = order.shipping_price.gross
+    mocked_function.return_value = TaxedMoney(shipping_price, shipping_price)
     order.status = status
     order.save(update_fields=["status"])
     order_discount = draft_order_with_fixed_discount_order.discounts.get()
