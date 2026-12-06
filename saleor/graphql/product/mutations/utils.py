@@ -52,7 +52,6 @@ class VariantLookupMixin:
         external_reference: str | None,
         id_field: str = "id",
         external_reference_field: str = "external_reference",
-        legacy_id_error_field: str | None = None,
     ) -> ProductVariantModel:
         validate_one_of_args_is_in_mutation(
             id_field,
@@ -81,6 +80,5 @@ class VariantLookupMixin:
             only_type=ProductVariant,
             id_field=id_field,
             external_reference_field=external_reference_field,
-            legacy_id_error_field=legacy_id_error_field,
             qs=ProductVariantModel.objects.all(),
         )

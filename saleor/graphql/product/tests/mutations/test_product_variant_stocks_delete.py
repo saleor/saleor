@@ -591,7 +591,7 @@ def test_external_reference_authorization(
         ),
     ],
 )
-def test_invalid_variant_id_reports_legacy_id_field(
+def test_invalid_variant_id_reports_variant_id_field(
     _case,
     node_type,
     is_existing_pk,
@@ -603,7 +603,7 @@ def test_invalid_variant_id_reports_legacy_id_field(
     permission_manage_products,
     mocker,
 ):
-    """Keep reporting an invalid variant ID on `id` for ID-only callers."""
+    """Report an invalid variant ID on the `variantId` argument."""
     # given
     stock = Stock.objects.create(
         product_variant=variant, warehouse=warehouse, quantity=10
@@ -633,7 +633,7 @@ def test_invalid_variant_id_reports_legacy_id_field(
     assert data["productVariant"] is None
     assert len(data["errors"]) == 1
     assert data["errors"][0] == {
-        "field": "id",
+        "field": "variantId",
         "code": error_code.name,
         "message": message_template.format(node_id=node_id),
     }

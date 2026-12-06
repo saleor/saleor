@@ -453,7 +453,7 @@ def test_external_reference_authorization(
         ),
     ],
 )
-def test_invalid_id_reports_legacy_voucher_id_field(
+def test_invalid_id_reports_id_field(
     _case,
     node_type,
     is_existing_pk,
@@ -465,7 +465,7 @@ def test_invalid_id_reports_legacy_voucher_id_field(
     permission_manage_discounts,
     mocker,
 ):
-    """Keep reporting an invalid voucher ID on `voucherId` for ID-only callers."""
+    """Report an invalid voucher ID on the `id` argument."""
     # given
     webhook = mocker.patch("saleor.plugins.manager.PluginsManager.voucher_updated")
     node_id = graphene.Node.to_global_id(
@@ -488,7 +488,7 @@ def test_invalid_id_reports_legacy_voucher_id_field(
     assert data["voucher"] is None
     assert len(data["errors"]) == 1
     assert data["errors"][0] == {
-        "field": "voucherId",
+        "field": "id",
         "code": error_code.name,
         "message": message_template.format(node_id=node_id),
     }

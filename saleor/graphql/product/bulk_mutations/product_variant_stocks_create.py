@@ -101,7 +101,6 @@ class ProductVariantStocksCreate(BaseMutation):
             only_type=ProductVariant,
             id_field="variant_id",
             external_reference_field="variant_external_reference",
-            legacy_id_error_field="id",
         )
         if stocks:
             warehouses = cls.clean_stocks_input(variant, stocks, errors)
