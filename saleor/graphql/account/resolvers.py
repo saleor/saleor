@@ -132,7 +132,7 @@ def resolve_users(info, ids=None, emails=None):
         qs = models.User.objects.staff().using(connection_name)
     elif requester.has_perm(AccountPermissions.MANAGE_USERS):
         qs = models.User.objects.customers().using(connection_name)
-    elif requester.id:
+    elif info.context.app is None and requester.id:
         # If user has no access to all users, we can only return themselves, but
         # only if they are authenticated and one of requested users
         qs = models.User.objects.using(connection_name).filter(id=requester.id)

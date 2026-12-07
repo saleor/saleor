@@ -6,12 +6,14 @@ import pytest
 from django.core.files import File
 
 from .....account.models import Group
+from .....app.models import App
 from .....channel.models import Channel
 from .....order import OrderStatus
 from .....order.models import FulfillmentStatus, Order
 from .....thumbnail.models import Thumbnail
 from ....core.enums import ThumbnailFormatEnum
 from ....core.utils import to_global_id_or_none
+from ....tests.fixtures import ApiClient
 from ....tests.utils import (
     assert_graphql_error_with_message,
     assert_no_permission,
@@ -1139,6 +1141,33 @@ def test_staff_query_user_by_id_without_permission_for_federation(
     }
 
     response = staff_api_client.post_graphql(USER_FEDERATION_QUERY, variables)
+    content = get_graphql_content(response)
+    assert content["data"]["_entities"] == [None]
+
+
+def test_app_with_matching_user_id_can_query_user_for_federation(customer_user):
+    # given
+    app = App.objects.create(
+        pk=customer_user.pk,
+        name="Unprivileged app",
+        identifier="saleor.unprivileged.app.test",
+    )
+    app_api_client = ApiClient(app=app)
+    customer_user_id = graphene.Node.to_global_id("User", customer_user.pk)
+    variables = {
+        "representations": [
+            {
+                "__typename": "User",
+                "id": customer_user_id,
+            },
+        ],
+    }
+    assert app.permissions.exists() is False
+
+    # when
+    response = app_api_client.post_graphql(USER_FEDERATION_QUERY, variables)
+
+    # then
     content = get_graphql_content(response)
     assert content["data"]["_entities"] == [None]
 

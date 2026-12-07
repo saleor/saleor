@@ -17,6 +17,20 @@ ORDER_FEDERATION_QUERY = """
 """
 
 
+ORDER_FEDERATION_QUERY_WITH_CUSTOMER_EMAIL = """
+  query GetOrderInFederation($representations: [_Any!]!) {
+    _entities(representations: $representations) {
+      __typename
+      ... on Order {
+        id
+        number
+        userEmail
+      }
+    }
+  }
+"""
+
+
 def test_staff_query_order_by_id_for_federation(
     staff_api_client, fulfilled_order, permission_group_manage_orders
 ):
@@ -64,6 +78,37 @@ def test_staff_query_order_by_id_without_permission_for_federation(
     }
 
     response = staff_api_client.post_graphql(ORDER_FEDERATION_QUERY, variables)
+    content = get_graphql_content(response)
+    assert content["data"]["_entities"] == [None]
+
+
+def test_app_without_manage_orders_permission_can_query_order_for_federation(
+    app_api_client, fulfilled_order, permission_manage_orders
+):
+    # given
+    customer_email = "customer@example.com"
+    fulfilled_order.user_email = customer_email
+    fulfilled_order.save(update_fields=("user_email",))
+    order_id = graphene.Node.to_global_id("Order", fulfilled_order.pk)
+    variables = {
+        "representations": [
+            {
+                "__typename": "Order",
+                "id": order_id,
+            },
+        ],
+    }
+    assert (
+        app_api_client.app.permissions.filter(pk=permission_manage_orders.pk).exists()
+        is False
+    )
+
+    # when
+    response = app_api_client.post_graphql(
+        ORDER_FEDERATION_QUERY_WITH_CUSTOMER_EMAIL, variables
+    )
+
+    # then
     content = get_graphql_content(response)
     assert content["data"]["_entities"] == [None]
 
