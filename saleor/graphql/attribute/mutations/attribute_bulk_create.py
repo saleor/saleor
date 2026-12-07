@@ -249,6 +249,8 @@ class AttributeBulkCreate(BaseMutation):
         description = "Creates attributes."
         doc_category = DOC_CATEGORY_ATTRIBUTES
         error_type_class = AttributeBulkCreateError
+        support_meta_field = True
+        support_private_meta_field = True
         webhook_events_info = [
             WebhookEventInfo(
                 type=WebhookEventAsyncType.ATTRIBUTE_CREATED,
@@ -505,7 +507,9 @@ class AttributeBulkCreate(BaseMutation):
             instance = models.Attribute()
 
             try:
+                metadata, private_metadata = cls.clean_metadata_input(cleaned_input)
                 instance = cls.construct_instance(instance, cleaned_input)
+                cls.validate_and_update_metadata(instance, metadata, private_metadata)
                 cls.clean_instance(info, instance)
 
                 instances_data_and_errors_list.append(

@@ -23980,6 +23980,24 @@ input WarehouseCreateInput @doc(category: "Products") {
   """External ID of the warehouse."""
   externalReference: String
 
+  """
+  Fields required to update the warehouse metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the warehouse private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
+
   """Warehouse name."""
   name: String!
 
@@ -24010,6 +24028,24 @@ input WarehouseUpdateInput @doc(category: "Products") {
 
   """External ID of the warehouse."""
   externalReference: String
+
+  """
+  Fields required to update the warehouse metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the warehouse private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
 
   """Warehouse name."""
   name: String
@@ -31309,6 +31345,24 @@ input PromotionCreateInput @doc(category: "Discounts") {
   """
   externalReference: String
 
+  """
+  Fields required to update the promotion metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the promotion private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
+
   """Promotion name."""
   name: String!
 
@@ -31473,6 +31527,24 @@ input PromotionUpdateInput {
   Added in Saleor 3.23.
   """
   externalReference: String
+
+  """
+  Fields required to update the promotion metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the promotion private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
 
   """Promotion name."""
   name: String
@@ -32121,6 +32193,24 @@ input VoucherInput @doc(category: "Discounts") {
 
   """Limit number of times this voucher can be used in total."""
   usageLimit: Int
+
+  """
+  Fields required to update the voucher metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the voucher private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
 }
 
 """
@@ -33613,6 +33703,24 @@ input AttributeCreateInput @doc(category: "Attributes") {
   externalReference: String
 
   """
+  Fields required to update the attribute metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the attribute private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
+
+  """
   Specifies reference types to narrow down the choices of reference objects. Applicable only for `REFERENCE` and `SINGLE_REFERENCE` attributes with `PRODUCT`, `PRODUCT_VARIANT` and `PAGE` entity types. Accepts `ProductType` IDs for `PRODUCT` and `PRODUCT_VARIANT` entity types, and `PageType` IDs for `PAGE` entity type. If omitted, all objects of the selected entity type are available as attribute values.
   
   A maximum of 100 reference types can be specified.
@@ -33737,6 +33845,24 @@ input AttributeUpdateInput @doc(category: "Attributes") {
   Added in Saleor 3.22.
   """
   referenceTypes: [ID!]
+
+  """
+  Fields required to update the attribute metadata. Can be read by any API client authorized to read the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  metadata: [MetadataInput!]
+
+  """
+  Fields required to update the attribute private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
+  
+  Warning: never store sensitive information, including financial data such as credit card details.
+  
+  Added in Saleor 3.23.
+  """
+  privateMetadata: [MetadataInput!]
 }
 
 input AttributeValueUpdateInput @doc(category: "Attributes") {

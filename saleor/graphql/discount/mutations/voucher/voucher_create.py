@@ -24,7 +24,7 @@ from ....core.validators import (
     validate_end_is_after_start,
     validate_one_of_args_is_in_mutation,
 )
-from ....meta.inputs import MetadataInput
+from ....meta.inputs import MetadataInput, MetadataInputDescription
 from ....plugins.dataloaders import get_plugin_manager_promise
 from ...enums import DiscountValueTypeEnum, VoucherTypeEnum
 from ...types import Voucher
@@ -100,6 +100,22 @@ class VoucherInput(BaseInputObjectType):
     usage_limit = graphene.Int(
         description="Limit number of times this voucher can be used in total."
     )
+    metadata = NonNullList(
+        MetadataInput,
+        description=(
+            "Fields required to update the voucher metadata. "
+            f"{MetadataInputDescription.PUBLIC_METADATA_INPUT}" + ADDED_IN_323
+        ),
+        required=False,
+    )
+    private_metadata = NonNullList(
+        MetadataInput,
+        description=(
+            "Fields required to update the voucher private metadata. "
+            f"{MetadataInputDescription.PRIVATE_METADATA_INPUT}" + ADDED_IN_323
+        ),
+        required=False,
+    )
 
     class Meta:
         doc_category = DOC_CATEGORY_DISCOUNTS
@@ -118,6 +134,8 @@ class VoucherCreate(DeprecatedModelMutation):
         permissions = (DiscountPermissions.MANAGE_DISCOUNTS,)
         error_type_class = DiscountError
         error_type_field = "discount_errors"
+        support_meta_field = True
+        support_private_meta_field = True
         webhook_events_info = [
             WebhookEventInfo(
                 type=WebhookEventAsyncType.VOUCHER_CREATED,
@@ -262,7 +280,13 @@ class VoucherCreate(DeprecatedModelMutation):
 
     @classmethod
     def post_save_action(  # type: ignore[override]
-        cls, info: ResolveInfo, instance, codes_instances, cleaned_input
+        cls,
+        info: ResolveInfo,
+        instance,
+        codes_instances,
+        cleaned_input,
+        *,
+        metadata_updated: bool = False,
     ):
         last_code = codes_instances[-1].code if codes_instances else None
         manager = get_plugin_manager_promise(info.context).get()
@@ -285,16 +309,8 @@ class VoucherCreate(DeprecatedModelMutation):
         data = data.get("input")
         cleaned_input = cls.clean_input(info, voucher_instance, data)
 
-        metadata_list: list[MetadataInput] = cleaned_input.pop("metadata", None)
-        private_metadata_list: list[MetadataInput] = cleaned_input.pop(
-            "private_metadata", None
-        )
-
-        metadata_collection = cls.create_metadata_from_graphql_input(
-            metadata_list, error_field_name="metadata"
-        )
-        private_metadata_collection = cls.create_metadata_from_graphql_input(
-            private_metadata_list, error_field_name="private_metadata"
+        metadata_collection, private_metadata_collection = cls.clean_metadata_input(
+            cleaned_input
         )
 
         codes_data = cleaned_input.pop("add_codes", None)
@@ -318,5 +334,14 @@ class VoucherCreate(DeprecatedModelMutation):
         cls.save(info, voucher_instance, code_instances, has_multiple_codes)
         cls._save_m2m(info, voucher_instance, cleaned_input)
 
-        cls.post_save_action(info, voucher_instance, code_instances, cleaned_input)
+        metadata_updated = bool(
+            metadata_collection.items or private_metadata_collection.items
+        )
+        cls.post_save_action(
+            info,
+            voucher_instance,
+            code_instances,
+            cleaned_input,
+            metadata_updated=metadata_updated,
+        )
         return cls.success_response(voucher_instance)

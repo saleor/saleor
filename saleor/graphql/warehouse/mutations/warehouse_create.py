@@ -25,6 +25,8 @@ class WarehouseCreate(
         permissions = (ProductPermissions.MANAGE_PRODUCTS,)
         error_type_class = WarehouseError
         error_type_field = "warehouse_errors"
+        support_meta_field = True
+        support_private_meta_field = True
 
     @classmethod
     def prepare_address(cls, cleaned_input, info):
@@ -43,8 +45,10 @@ class WarehouseCreate(
         instance = cls.get_instance(info, **data)
         data = data.get("input")
         cleaned_input = cls.clean_input(info, instance, data)
+        metadata, private_metadata = cls.clean_metadata_input(cleaned_input)
         cleaned_input["address"] = cls.prepare_address(cleaned_input, info)
         instance = cls.construct_instance(instance, cleaned_input)
+        cls.validate_and_update_metadata(instance, metadata, private_metadata)
         cls.clean_instance(info, instance)
         cls.save(info, instance, cleaned_input)
         cls.post_save_action(info, instance, cleaned_input)

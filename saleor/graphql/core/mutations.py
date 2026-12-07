@@ -662,6 +662,23 @@ class BaseMutation(graphene.Mutation):
                 }
             ) from None
 
+    @classmethod
+    def clean_metadata_input(
+        cls, cleaned_input: dict
+    ) -> tuple[
+        metadata_manager.MetadataItemCollection,
+        metadata_manager.MetadataItemCollection,
+    ]:
+        """Pop `metadata` and `private_metadata` from the input and validate them."""
+        metadata_collection = cls.create_metadata_from_graphql_input(
+            cleaned_input.pop("metadata", None), error_field_name="metadata"
+        )
+        private_metadata_collection = cls.create_metadata_from_graphql_input(
+            cleaned_input.pop("private_metadata", None),
+            error_field_name="private_metadata",
+        )
+        return metadata_collection, private_metadata_collection
+
 
 def is_list_of_ids(field) -> bool:
     if isinstance(field.type, graphene.List):

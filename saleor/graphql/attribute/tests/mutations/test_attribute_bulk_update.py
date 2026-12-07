@@ -1304,3 +1304,99 @@ def test_attribute_bulk_update_customer_attribute_without_permission(
     assert errors[0]["code"] == AttributeBulkUpdateErrorCode.REQUIRED.name
     loyalty_customer_attribute.refresh_from_db()
     assert loyalty_customer_attribute.name == old_name
+
+
+@patch("saleor.plugins.manager.PluginsManager.attribute_updated")
+def test_with_metadata_only(
+    attribute_updated_mock,
+    staff_api_client,
+    color_attribute,
+    size_attribute,
+    permission_manage_product_types_and_attributes,
+):
+    # given
+    staff_api_client.user.user_permissions.add(
+        permission_manage_product_types_and_attributes
+    )
+    color_attribute.store_value_in_metadata({"existing-key": "existing-value"})
+    color_attribute.save(update_fields=["metadata"])
+    size_metadata = {"size-key": "size-value"}
+    size_attribute.store_value_in_metadata(size_metadata)
+    size_attribute.save(update_fields=["metadata"])
+    original_name = color_attribute.name
+    attributes = [
+        {
+            "id": graphene.Node.to_global_id("Attribute", color_attribute.pk),
+            "fields": {
+                "metadata": [{"key": "public-key", "value": "public-value"}],
+                "privateMetadata": [{"key": "private-key", "value": "private-value"}],
+            },
+        },
+        {
+            "id": graphene.Node.to_global_id("Attribute", size_attribute.pk),
+            "fields": {"name": "New size name"},
+        },
+    ]
+
+    # when
+    response = staff_api_client.post_graphql(
+        ATTRIBUTE_BULK_UPDATE_MUTATION,
+        {"attributes": attributes},
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeBulkUpdate"]
+    assert data["count"] == len(attributes)
+    assert [result["errors"] for result in data["results"]] == [[], []]
+    color_attribute.refresh_from_db(fields=("name", "metadata", "private_metadata"))
+    assert color_attribute.name == original_name
+    assert color_attribute.metadata == {
+        "existing-key": "existing-value",
+        "public-key": "public-value",
+    }
+    assert color_attribute.private_metadata == {"private-key": "private-value"}
+    size_attribute.refresh_from_db(fields=("metadata",))
+    assert size_attribute.metadata == size_metadata
+    assert attribute_updated_mock.call_count == len(attributes)
+
+
+def test_with_empty_metadata_key(
+    staff_api_client, color_attribute, permission_manage_product_types_and_attributes
+):
+    # given
+    staff_api_client.user.user_permissions.add(
+        permission_manage_product_types_and_attributes
+    )
+    original_metadata = {"existing-key": "existing-value"}
+    color_attribute.store_value_in_metadata(original_metadata)
+    color_attribute.save(update_fields=["metadata"])
+    attributes = [
+        {
+            "id": graphene.Node.to_global_id("Attribute", color_attribute.pk),
+            "fields": {"metadata": [{"key": "", "value": "value"}]},
+        }
+    ]
+
+    # when
+    response = staff_api_client.post_graphql(
+        ATTRIBUTE_BULK_UPDATE_MUTATION,
+        {"attributes": attributes},
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeBulkUpdate"]
+    assert data["count"] == 0
+    assert data["results"] == [
+        {
+            "errors": [
+                {
+                    "path": "metadata",
+                    "code": AttributeBulkUpdateErrorCode.REQUIRED.name,
+                    "message": "Metadata key cannot be empty.",
+                }
+            ],
+            "attribute": None,
+        }
+    ]
+    color_attribute.refresh_from_db(fields=("metadata",))
+    assert color_attribute.metadata == original_metadata

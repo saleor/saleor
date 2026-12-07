@@ -1420,3 +1420,92 @@ def test_update_product_attribute_with_only_customer_type_permission(
     assert_no_permission(response)
     attribute.refresh_from_db()
     assert attribute.name == original_name
+
+
+def test_update_with_metadata(
+    staff_api_client,
+    color_attribute,
+    permission_manage_product_types_and_attributes,
+    mocker,
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.attribute_updated")
+    color_attribute.store_value_in_metadata({"existing-key": "existing-value"})
+    color_attribute.store_value_in_private_metadata({"existing-private-key": "value"})
+    color_attribute.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Attribute", color_attribute.pk),
+        "input": {
+            "metadata": [{"key": "public-key", "value": "public-value"}],
+            "privateMetadata": [{"key": "private-key", "value": "private-value"}],
+        },
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        UPDATE_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_product_types_and_attributes],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeUpdate"]
+    assert data["errors"] == []
+    color_attribute.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert color_attribute.metadata == {
+        "existing-key": "existing-value",
+        "public-key": "public-value",
+    }
+    assert color_attribute.private_metadata == {
+        "existing-private-key": "value",
+        "private-key": "private-value",
+    }
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_update_with_empty_metadata_key(
+    _case,
+    input_field,
+    staff_api_client,
+    color_attribute,
+    permission_manage_product_types_and_attributes,
+    mocker,
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.attribute_updated")
+    original_metadata = {"existing-key": "existing-value"}
+    color_attribute.store_value_in_metadata(original_metadata)
+    color_attribute.store_value_in_private_metadata(original_metadata)
+    color_attribute.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Attribute", color_attribute.pk),
+        "input": {input_field: [{"key": "", "value": "value"}]},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        UPDATE_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_product_types_and_attributes],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeUpdate"]
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": AttributeErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+        }
+    ]
+    color_attribute.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert color_attribute.metadata == original_metadata
+    assert color_attribute.private_metadata == original_metadata
+    webhook.assert_not_called()

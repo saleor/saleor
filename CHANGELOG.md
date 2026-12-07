@@ -79,6 +79,7 @@ permissions.
   - Discounts: `voucherCataloguesAdd` and `voucherCataloguesRemove` accept `externalReference`; `promotionRuleCreate` accepts `promotionExternalReference` in its input.
   - Collections: `collectionAddProducts`, `collectionRemoveProducts` and `collectionReorderProducts` accept `collectionExternalReference`.
   - Errors for an invalid or unknown ID keep their current `field`: `voucherId` in `voucherCataloguesAdd` / `voucherCataloguesRemove` and `id` in `productVariantStocksCreate` / `productVariantStocksUpdate` / `productVariantStocksDelete`. Errors for an external reference are reported on the external reference argument (e.g. `externalReference`, `variantExternalReference`).
+- Added `metadata` and `privateMetadata` to `WarehouseCreateInput`, `WarehouseUpdateInput`, `AttributeCreateInput`, `AttributeUpdateInput`, `PromotionCreateInput`, `PromotionUpdateInput` and `VoucherInput`, so warehouses, attributes, promotions and vouchers can get metadata in the same create/update call (including `attributeBulkCreate` and `attributeBulkUpdate`). Given keys are added or overwritten; other existing keys are kept.
 
 ### Webhooks
 

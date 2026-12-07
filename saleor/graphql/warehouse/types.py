@@ -12,6 +12,7 @@ from ..core.connection import CountableConnection, create_connection_slice
 from ..core.context import ChannelContext, get_database_connection_name
 from ..core.descriptions import (
     ADDED_IN_320,
+    ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
 )
 from ..core.doc_category import DOC_CATEGORY_PRODUCTS
@@ -22,6 +23,7 @@ from ..core.types import (
     ModelObjectType,
     NonNullList,
 )
+from ..meta.inputs import MetadataInput, MetadataInputDescription
 from ..meta.types import ObjectWithMetadata
 from ..product.dataloaders import ProductVariantByIdLoader
 from ..site.dataloaders import load_site_callback
@@ -34,6 +36,22 @@ class WarehouseInput(BaseInputObjectType):
     email = graphene.String(description="The email address of the warehouse.")
     external_reference = graphene.String(
         description="External ID of the warehouse.", required=False
+    )
+    metadata = NonNullList(
+        MetadataInput,
+        description=(
+            "Fields required to update the warehouse metadata. "
+            f"{MetadataInputDescription.PUBLIC_METADATA_INPUT}" + ADDED_IN_323
+        ),
+        required=False,
+    )
+    private_metadata = NonNullList(
+        MetadataInput,
+        description=(
+            "Fields required to update the warehouse private metadata. "
+            f"{MetadataInputDescription.PRIVATE_METADATA_INPUT}" + ADDED_IN_323
+        ),
+        required=False,
     )
 
     class Meta:
