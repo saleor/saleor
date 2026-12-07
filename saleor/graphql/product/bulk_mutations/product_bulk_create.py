@@ -43,6 +43,7 @@ from ...core.validators import clean_seo_fields
 from ...core.validators.file import clean_image_file
 from ...meta.inputs import MetadataInput, MetadataInputDescription
 from ...plugins.dataloaders import get_plugin_manager_promise
+from ..mutations.product import product_cleaner
 from ..mutations.product.product_create import ProductCreateInput
 from ..types import Product
 from ..utils import probe_media_url, validate_media_input
@@ -565,6 +566,7 @@ class ProductBulkCreate(BaseMutation):
         new_slugs: list,
         product_index: int,
         index_error_map: dict,
+        product_references: product_cleaner.ProductReferences,
     ):
         used_channels_map: dict = {}
         base_fields_errors_count = 0
@@ -576,6 +578,12 @@ class ProductBulkCreate(BaseMutation):
         except ValidationError as exc:
             cls.add_indexes_to_errors(product_index, exc, index_error_map)
             return None
+
+        try:
+            product_cleaner.clean_product_references(cleaned_input, product_references)
+        except ValidationError as exc:
+            cls.add_indexes_to_errors(product_index, exc, index_error_map)
+            base_fields_errors_count += 1
 
         base_fields_errors_count += cls.clean_base_fields(
             cleaned_input,
@@ -633,6 +641,8 @@ class ProductBulkCreate(BaseMutation):
             for channel in models.Channel.objects.all()
         }
 
+        product_references = product_cleaner.fetch_product_references(products_data)
+
         duplicated_sku = get_duplicated_values(
             [
                 variant.sku
@@ -653,6 +663,7 @@ class ProductBulkCreate(BaseMutation):
                 new_slugs,
                 product_index,
                 index_error_map,
+                product_references,
             )
             cleaned_inputs_map[product_index] = cleaned_input
         return cleaned_inputs_map

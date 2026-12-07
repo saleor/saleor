@@ -11,6 +11,7 @@ from ....attribute.utils.shared import AttrValuesInput
 from ....core import ResolveInfo
 from ....core.context import ChannelContext
 from ....core.descriptions import (
+    ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     DEPRECATED_PRODUCT_RATING_INPUT,
     RICH_CONTENT,
@@ -31,6 +32,12 @@ from . import product_cleaner as cleaner
 class ProductInput(BaseInputObjectType):
     attributes = NonNullList(AttributeValueInput, description="List of attributes.")
     category = graphene.ID(description="ID of the product's category.", name="category")
+    category_external_reference = graphene.String(
+        description=(
+            "External reference of the product's category. Can't be combined with "
+            "`category`." + ADDED_IN_323
+        ),
+    )
     charge_taxes = graphene.Boolean(
         description=(
             "Determine if taxes are being charged for the product. "
@@ -42,6 +49,13 @@ class ProductInput(BaseInputObjectType):
         graphene.ID,
         description="List of IDs of collections that the product belongs to.",
         name="collections",
+    )
+    collection_external_references = NonNullList(
+        graphene.String,
+        description=(
+            "List of external references of collections that the product belongs "
+            "to. Can't be combined with `collections`." + ADDED_IN_323
+        ),
     )
     description = JSONString(description="Product description." + RICH_CONTENT)
     name = graphene.String(description="Product name.")
@@ -145,6 +159,9 @@ class ProductCreate(DeprecatedModelMutation):
     def clean_input(cls, info: ResolveInfo, instance, data, **kwargs):
         cleaned_input = super().clean_input(info, instance, data, **kwargs)
 
+        cleaner.clean_product_references(
+            cleaned_input, cleaner.fetch_product_references([cleaned_input])
+        )
         cleaner.clean_description(cleaned_input)
         cleaner.clean_weight(cleaned_input)
         cleaner.clean_slug(cleaned_input, instance)

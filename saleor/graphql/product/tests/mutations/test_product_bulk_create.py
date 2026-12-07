@@ -8,6 +8,8 @@ from uuid import uuid4
 import graphene
 import PIL
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from measurement.measures import Weight
 from requests import RequestException
 from requests.exceptions import InvalidSchema
@@ -21,7 +23,7 @@ from .....core.exceptions import UnsupportedMediaProviderException
 from .....discount.utils.promotion import get_active_catalogue_promotion_rules
 from .....product import MEDIA_URL_CHAR_LIMIT
 from .....product.error_codes import ProductBulkCreateErrorCode
-from .....product.models import Product
+from .....product.models import Collection, Product
 from .....product.tests.utils import (
     create_image,
     create_image_without_extension,
@@ -3578,3 +3580,173 @@ def test_product_bulk_create_with_media_url_request_exception(
     assert error["code"] == ProductBulkCreateErrorCode.INVALID.name
     assert error["path"] == "media.0.mediaUrl"
     assert error["message"] == "Failed to fetch media from URL."
+
+
+PRODUCT_BULK_CREATE_WITH_REFERENCES_MUTATION = """
+    mutation ProductBulkCreate(
+        $products: [ProductBulkCreateInput!]!, $errorPolicy: ErrorPolicyEnum
+    ) {
+        productBulkCreate(products: $products, errorPolicy: $errorPolicy) {
+            count
+            results {
+                errors {
+                    path
+                    code
+                    message
+                }
+                product {
+                    name
+                    category {
+                        id
+                    }
+                    collections {
+                        id
+                    }
+                }
+            }
+        }
+    }
+"""
+
+
+def test_with_category_and_collection_external_references(
+    staff_api_client,
+    product_type,
+    category,
+    collection_list,
+    permission_manage_products,
+):
+    # given
+    category.external_reference = "category-ext-ref"
+    category.save(update_fields=["external_reference"])
+    for index, collection in enumerate(collection_list):
+        collection.external_reference = f"collection-ext-ref-{index}"
+    Collection.objects.bulk_update(collection_list, ["external_reference"])
+    product_type_id = graphene.Node.to_global_id("ProductType", product_type.pk)
+    first_collections = collection_list[:2]
+    second_collections = collection_list[1:]
+    products = [
+        {
+            "productType": product_type_id,
+            "name": "First product",
+            "categoryExternalReference": category.external_reference,
+            "collectionExternalReferences": [
+                collection.external_reference for collection in first_collections
+            ],
+        },
+        {
+            "productType": product_type_id,
+            "name": "Second product",
+            "categoryExternalReference": category.external_reference,
+            "collectionExternalReferences": [
+                collection.external_reference for collection in second_collections
+            ],
+        },
+    ]
+
+    # when
+    with CaptureQueriesContext(connection) as queries:
+        response = staff_api_client.post_graphql(
+            PRODUCT_BULK_CREATE_WITH_REFERENCES_MUTATION,
+            {"products": products},
+            permissions=[permission_manage_products],
+        )
+
+    # then
+    data = get_graphql_content(response)["data"]["productBulkCreate"]
+    assert data["count"] == len(products)
+    assert [result["errors"] for result in data["results"]] == [[], []]
+    first_product = Product.objects.get(name="First product")
+    second_product = Product.objects.get(name="Second product")
+    assert first_product.category_id == category.pk
+    assert second_product.category_id == category.pk
+    assert set(first_product.collections.all()) == set(first_collections)
+    assert set(second_product.collections.all()) == set(second_collections)
+    reference_lookups = [
+        query["sql"]
+        for query in queries.captured_queries
+        if '"external_reference" IN' in query["sql"]
+    ]
+    assert len(reference_lookups) == 2
+
+
+def test_with_invalid_external_references_rejects_failed_rows(
+    staff_api_client,
+    product_type,
+    category,
+    collection,
+    permission_manage_products,
+):
+    # given
+    category.external_reference = "category-ext-ref"
+    category.save(update_fields=["external_reference"])
+    collection.external_reference = "collection-ext-ref"
+    collection.save(update_fields=["external_reference"])
+    product_type_id = graphene.Node.to_global_id("ProductType", product_type.pk)
+    products = [
+        {
+            "productType": product_type_id,
+            "name": "Valid product",
+            "categoryExternalReference": category.external_reference,
+            "collectionExternalReferences": [collection.external_reference],
+        },
+        {
+            "productType": product_type_id,
+            "name": "Missing references",
+            "categoryExternalReference": "missing-category",
+            "collectionExternalReferences": ["missing-collection"],
+        },
+        {
+            "productType": product_type_id,
+            "name": "Combined references",
+            "category": graphene.Node.to_global_id("Category", category.pk),
+            "categoryExternalReference": category.external_reference,
+        },
+    ]
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_BULK_CREATE_WITH_REFERENCES_MUTATION,
+        {
+            "products": products,
+            "errorPolicy": ErrorPolicyEnum.REJECT_FAILED_ROWS.name,
+        },
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productBulkCreate"]
+    assert data["count"] == 1
+    valid_result, missing_result, combined_result = data["results"]
+    assert valid_result["errors"] == []
+    assert valid_result["product"]["name"] == "Valid product"
+    assert missing_result["product"] is None
+    assert missing_result["errors"] == [
+        {
+            "path": "categoryExternalReference",
+            "code": ProductBulkCreateErrorCode.NOT_FOUND.name,
+            "message": "Couldn't resolve to a node: missing-category",
+        },
+        {
+            "path": "collectionExternalReferences",
+            "code": ProductBulkCreateErrorCode.NOT_FOUND.name,
+            "message": "Couldn't resolve to a node: missing-collection",
+        },
+    ]
+    assert combined_result["product"] is None
+    assert combined_result["errors"] == [
+        {
+            "path": "categoryExternalReference",
+            "code": ProductBulkCreateErrorCode.INVALID.name,
+            "message": (
+                "Argument 'category' cannot be combined with "
+                "'categoryExternalReference'"
+            ),
+        }
+    ]
+    assert (
+        Product.objects.filter(
+            name__in=["Missing references", "Combined references"]
+        ).exists()
+        is False
+    )
