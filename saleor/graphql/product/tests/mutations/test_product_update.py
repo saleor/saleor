@@ -25,7 +25,7 @@ from .....graphql.core.enums import AttributeErrorCode
 from .....graphql.tests.utils import get_graphql_content
 from .....plugins.manager import PluginsManager
 from .....product.error_codes import ProductErrorCode
-from .....product.models import Product
+from .....product.models import Collection, Product
 from ....attribute.utils.type_handlers import AttributeInputErrors
 
 MUTATION_UPDATE_PRODUCT = """
@@ -3908,3 +3908,184 @@ def test_update_product_with_non_unique_external_reference(
     assert error["field"] == "externalReference"
     assert error["code"] == ProductErrorCode.UNIQUE.name
     assert error["message"] == "Product with this External reference already exists."
+
+
+PRODUCT_UPDATE_WITH_REFERENCES_MUTATION = """
+    mutation updateProduct($productId: ID!, $input: ProductInput!) {
+        productUpdate(id: $productId, input: $input) {
+            product {
+                category {
+                    id
+                }
+                collections {
+                    id
+                }
+            }
+            errors {
+                field
+                code
+                message
+            }
+        }
+    }
+"""
+
+
+def test_update_with_category_and_collection_external_references(
+    staff_api_client,
+    product,
+    non_default_category,
+    collection_list,
+    permission_manage_products,
+):
+    # given
+    assert product.category_id != non_default_category.pk
+    non_default_category.external_reference = "category-ext-ref"
+    non_default_category.save(update_fields=["external_reference"])
+    for index, collection in enumerate(collection_list):
+        collection.external_reference = f"collection-ext-ref-{index}"
+    Collection.objects.bulk_update(collection_list, ["external_reference"])
+    product.collections.add(collection_list[2])
+    assigned_collections = collection_list[:2]
+    variables = {
+        "productId": graphene.Node.to_global_id("Product", product.pk),
+        "input": {
+            "categoryExternalReference": non_default_category.external_reference,
+            "collectionExternalReferences": [
+                collection.external_reference for collection in assigned_collections
+            ],
+        },
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_UPDATE_WITH_REFERENCES_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productUpdate"]
+    assert data["errors"] == []
+    product.refresh_from_db(fields=("category",))
+    assert product.category_id == non_default_category.pk
+    assert set(product.collections.all()) == set(assigned_collections)
+    assert data["product"]["category"] == {
+        "id": graphene.Node.to_global_id("Category", non_default_category.pk)
+    }
+
+
+def test_update_with_empty_collection_external_references_clears_collections(
+    staff_api_client, product, collection_list, permission_manage_products
+):
+    # given
+    product.collections.add(*collection_list)
+    variables = {
+        "productId": graphene.Node.to_global_id("Product", product.pk),
+        "input": {"collectionExternalReferences": []},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_UPDATE_WITH_REFERENCES_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productUpdate"]
+    assert data["errors"] == []
+    assert data["product"]["collections"] == []
+    assert product.collections.exists() is False
+
+
+@pytest.mark.parametrize(
+    ("_case", "references_input", "error_field", "error_code", "message"),
+    [
+        (
+            "category_both",
+            {"category": True, "categoryExternalReference": "category-ext-ref"},
+            "categoryExternalReference",
+            ProductErrorCode.INVALID,
+            "Argument 'category' cannot be combined with 'categoryExternalReference'",
+        ),
+        (
+            "category_not_found",
+            {"categoryExternalReference": "missing-category"},
+            "categoryExternalReference",
+            ProductErrorCode.NOT_FOUND,
+            "Couldn't resolve to a node: missing-category",
+        ),
+        (
+            "collections_both",
+            {
+                "collections": True,
+                "collectionExternalReferences": ["collection-ext-ref"],
+            },
+            "collectionExternalReferences",
+            ProductErrorCode.INVALID,
+            "Argument 'collections' cannot be combined with "
+            "'collectionExternalReferences'",
+        ),
+        (
+            "collections_not_found",
+            {"collectionExternalReferences": ["collection-ext-ref", "missing"]},
+            "collectionExternalReferences",
+            ProductErrorCode.NOT_FOUND,
+            "Couldn't resolve to a node: missing",
+        ),
+    ],
+)
+def test_update_with_invalid_category_or_collection_external_references(
+    _case,
+    references_input,
+    error_field,
+    error_code,
+    message,
+    staff_api_client,
+    product,
+    non_default_category,
+    collection,
+    permission_manage_products,
+):
+    # given
+    original_category_id = product.category_id
+    assert original_category_id != non_default_category.pk
+    assert product.collections.exists() is False
+    non_default_category.external_reference = "category-ext-ref"
+    non_default_category.save(update_fields=["external_reference"])
+    collection.external_reference = "collection-ext-ref"
+    collection.save(update_fields=["external_reference"])
+    product_input = dict(references_input)
+    if product_input.get("category") is True:
+        product_input["category"] = graphene.Node.to_global_id(
+            "Category", non_default_category.pk
+        )
+    if product_input.get("collections") is True:
+        product_input["collections"] = [
+            graphene.Node.to_global_id("Collection", collection.pk)
+        ]
+    variables = {
+        "productId": graphene.Node.to_global_id("Product", product.pk),
+        "input": product_input,
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_UPDATE_WITH_REFERENCES_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productUpdate"]
+    assert data["product"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"][0] == {
+        "field": error_field,
+        "code": error_code.name,
+        "message": message,
+    }
+    product.refresh_from_db(fields=("category",))
+    assert product.category_id == original_category_id
+    assert product.collections.exists() is False
