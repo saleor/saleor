@@ -6,9 +6,11 @@ import pytest
 from botocore.utils import InstanceMetadataFetcher
 
 from ..transport.utils import (
+    EventDeliveryStatus,
     InvalidWebhookConfigException,
     _create_boto3_session,
     get_boto3_sqs_client,
+    send_webhook_using_aws_sqs,
 )
 
 
@@ -196,3 +198,18 @@ def test_client_uses_session_with_default_credentials_disabled(
             session.get_credentials()
     finally:
         client.close()
+
+
+def test_send_webhook_using_aws_sqs_without_credentials(settings):
+    # given
+    settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = True
+    target_url = "awssqs://sqs.us-east-1.amazonaws.com/account_id/queue_name"
+
+    # when
+    response = send_webhook_using_aws_sqs(
+        target_url, b"{}", "example.com", "signature", "order_created"
+    )
+
+    # then
+    assert response.status == EventDeliveryStatus.FAILED
+    assert response.content == "Invalid configuration"

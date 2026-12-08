@@ -295,7 +295,25 @@ def send_webhook_using_aws_sqs(
     target_url, message, domain, signature, event_type, **kwargs
 ) -> WebhookResponse:
     parts = urlparse(target_url)
-    client = get_boto3_sqs_client(parts)
+    try:
+        client = get_boto3_sqs_client(parts)
+    except InvalidWebhookConfigException as exc:
+        logger.warning(
+            "Invalid configuration: %s",
+            exc,
+            extra={
+                "webhook": {
+                    "target_url": sanitize_url_for_logging(target_url),
+                }
+            },
+        )
+        return WebhookResponse(
+            # Hide the underneath error, this shouldn't occur at runtime, instead
+            # Saleor should reject the invalid configuration when the user configures
+            # the webhook using Saleor Dashboard
+            content="Invalid configuration",
+            status=EventDeliveryStatus.FAILED,
+        )
     message_kwargs = get_boto3_sqs_message_kwargs(
         parts, message, domain, signature, event_type
     )
@@ -309,24 +327,6 @@ def send_webhook_using_aws_sqs(
         ) as e:
             return WebhookResponse(
                 content=str(e), status=EventDeliveryStatus.FAILED, duration=duration()
-            )
-        except InvalidWebhookConfigException as exc:
-            logger.warning(
-                "Invalid configuration: %s",
-                exc,
-                extra={
-                    "webhook": {
-                        "target_url": sanitize_url_for_logging(target_url),
-                    }
-                },
-            )
-            return WebhookResponse(
-                # Hide the underneath error, this shouldn't occur at runtime, instead
-                # Saleor should reject the invalid configuration when the user configures
-                # the webhook using Saleor Dashboard
-                content="Invalid configuration",
-                status=EventDeliveryStatus.FAILED,
-                duration=duration(),
             )
         return WebhookResponse(content=response, duration=duration())
 
