@@ -448,7 +448,10 @@ subscription {
 """
 
 
-@pytest.mark.parametrize("field", ["checkoutCalculateTaxes", "orderCalculateTaxes"])
+@pytest.mark.parametrize(
+    ("_field_case", "field"),
+    [("checkout", "checkoutCalculateTaxes"), ("order", "orderCalculateTaxes")],
+)
 @pytest.mark.parametrize(
     ("_case", "arguments", "expected"),
     [
@@ -471,7 +474,7 @@ subscription {
         ),
     ],
 )
-def test_get_tax_webhook_requirements(_case, field, arguments, expected):
+def test_get_tax_webhook_requirements(_case, arguments, expected, _field_case, field):
     # given
     query = f"subscription {{ {field}{arguments} {{ taxBase {{ currency }} }} }}"
 
@@ -638,14 +641,18 @@ def test_should_skip_tax_webhook_without_subscription_query(tax_app):
 
 
 @pytest.mark.parametrize(
-    ("field", "event_type"),
+    ("_case", "field", "event_type"),
     [
-        ("checkoutCalculateTaxes", WebhookEventSyncType.CHECKOUT_CALCULATE_TAXES),
-        ("orderCalculateTaxes", WebhookEventSyncType.ORDER_CALCULATE_TAXES),
+        (
+            "checkout",
+            "checkoutCalculateTaxes",
+            WebhookEventSyncType.CHECKOUT_CALCULATE_TAXES,
+        ),
+        ("order", "orderCalculateTaxes", WebhookEventSyncType.ORDER_CALCULATE_TAXES),
     ],
 )
 def test_subscription_query_events_for_tax_fields(
-    field, event_type, tax_app_requirements_query_factory
+    _case, field, event_type, tax_app_requirements_query_factory
 ):
     # given
     query = tax_app_requirements_query_factory(

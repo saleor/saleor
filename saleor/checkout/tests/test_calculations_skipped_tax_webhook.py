@@ -175,11 +175,15 @@ def test_require_lines_from_variable_default_with_empty_checkout_sets_base_price
 
 @freeze_time("2020-12-12 12:00:00")
 @pytest.mark.parametrize(
-    "checkout_fixture",
-    ["checkout_with_item_and_voucher", "checkout_with_item_and_order_discount"],
+    ("_case", "checkout_fixture"),
+    [
+        ("voucher", "checkout_with_item_and_voucher"),
+        ("order_discount", "checkout_with_item_and_order_discount"),
+    ],
 )
 def test_skipped_calculation_with_order_level_discount_sets_discounted_base_prices(
     mocked_send_tax_webhook,
+    _case,
     checkout_fixture,
     request,
     tax_configuration_tax_app,

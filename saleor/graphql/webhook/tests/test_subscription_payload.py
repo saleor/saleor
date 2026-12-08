@@ -477,9 +477,18 @@ def _generate_payload(generate_async, event_type, subscribable_object, query, ap
         ("order_aliased", "orderCalculateTaxes", "taxes: "),
     ],
 )
-@pytest.mark.parametrize("generate_async", [True, False])
+@pytest.mark.parametrize(
+    ("_generator_case", "generate_async"), [("promise", True), ("sync", False)]
+)
 def test_generate_payload_for_tax_field_has_event_shape(
-    _case, field, alias, generate_async, checkout, order_with_lines, app
+    _case,
+    field,
+    alias,
+    _generator_case,
+    generate_async,
+    checkout,
+    order_with_lines,
+    app,
 ):
     # given
     if field == "checkoutCalculateTaxes":
@@ -525,9 +534,11 @@ def test_generate_payload_for_tax_field_has_event_shape(
         ("event_aliased_as_tax_field", "checkoutCalculateTaxes"),
     ],
 )
-@pytest.mark.parametrize("generate_async", [True, False])
+@pytest.mark.parametrize(
+    ("_generator_case", "generate_async"), [("promise", True), ("sync", False)]
+)
 def test_generate_payload_wraps_aliased_event(
-    _case, response_key, generate_async, checkout, app
+    _case, response_key, _generator_case, generate_async, checkout, app
 ):
     # given
     query = (

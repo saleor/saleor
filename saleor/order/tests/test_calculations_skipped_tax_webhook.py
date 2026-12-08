@@ -135,11 +135,15 @@ def test_require_lines_with_empty_order_sets_base_prices(
 
 
 @pytest.mark.parametrize(
-    "order_fixture",
-    ["draft_order_with_fixed_discount_order", "draft_order_with_voucher"],
+    ("_case", "order_fixture"),
+    [
+        ("fixed_order_discount", "draft_order_with_fixed_discount_order"),
+        ("voucher", "draft_order_with_voucher"),
+    ],
 )
 def test_skipped_calculation_with_order_level_discount_sets_discounted_base_prices(
     mocked_send_tax_webhook,
+    _case,
     order_fixture,
     request,
     tax_configuration_tax_app,
