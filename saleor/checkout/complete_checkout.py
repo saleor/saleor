@@ -1244,17 +1244,23 @@ def _is_refund_ongoing(payment):
     )
 
 
-def _increase_voucher_code_usage_value(checkout_info: "CheckoutInfo"):
-    """Increase a voucher usage applied to the checkout."""
+def _increase_voucher_code_usage_value(
+    checkout_info: "CheckoutInfo",
+) -> tuple[Optional["Voucher"], Optional["VoucherCode"]]:
+    """Increase the usage of the voucher applied to the checkout.
+
+    Return the voucher and code the checkout holds usage for, or (None, None)
+    when it has no usable voucher.
+    """
     voucher, code = get_voucher_for_checkout_info(checkout_info, with_lock=True)
     if not voucher or not code:
-        return None
+        return None, None
 
     customer_email = cast(str, get_customer_email_for_voucher_usage(checkout_info))
 
     checkout = checkout_info.checkout
     _increase_checkout_voucher_usage(checkout, code, voucher, customer_email)
-    return code
+    return voucher, code
 
 
 def _create_order_lines_from_checkout_lines(
@@ -1618,10 +1624,11 @@ def create_order_from_checkout(
     """
 
     code = None
+    voucher = None
     checkout_pk = checkout_info.checkout.pk
     original_checkout_info = checkout_info
 
-    if voucher := checkout_info.voucher:
+    if checkout_info.voucher:
         with transaction.atomic():
             checkout = (
                 Checkout.objects.select_for_update().filter(pk=checkout_pk).first()
@@ -1634,7 +1641,7 @@ def create_order_from_checkout(
             checkout_info_with_fresh_checkout = dataclasses.replace(
                 checkout_info, checkout=checkout
             )
-            code = _increase_voucher_code_usage_value(
+            voucher, code = _increase_voucher_code_usage_value(
                 checkout_info=checkout_info_with_fresh_checkout
             )
     try:

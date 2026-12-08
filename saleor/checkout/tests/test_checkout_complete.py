@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db.models import F
 from django.test import override_settings
 from django.utils import timezone
 from prices import TaxedMoney
@@ -21,7 +22,7 @@ from ...core.notify import NotifyEventType
 from ...core.prices import quantize_price
 from ...core.taxes import TaxDataError, zero_money, zero_taxed_money
 from ...core.tests.utils import get_site_context_payload
-from ...discount.models import VoucherCustomer
+from ...discount.models import VoucherCode, VoucherCustomer
 from ...giftcard import GiftCardEvents
 from ...giftcard.models import GiftCard, GiftCardEvent
 from ...order import OrderAuthorizeStatus, OrderChargeStatus, OrderEvents, OrderStatus
@@ -49,7 +50,11 @@ from ..complete_checkout import (
 from ..fetch import fetch_checkout_info, fetch_checkout_lines
 from ..models import Checkout
 from ..payment_utils import update_checkout_payment_statuses
-from ..utils import add_voucher_to_checkout
+from ..utils import (
+    add_promo_code_to_checkout,
+    add_voucher_to_checkout,
+    invalidate_checkout_prices,
+)
 from .utils import add_variant_to_checkout
 
 
@@ -3190,6 +3195,8 @@ def test_voucher_retry_succeeds_and_counts_usage_once_after_failed_completion(
 def test_completion_loaded_before_failed_attempt_finishes_cleanup_still_takes_voucher_usage(
     checkout_with_voucher, voucher
 ):
+    """A completion holding a checkout loaded during or after another request's fail handling must take the voucher usage."""
+
     # given
     voucher.usage_limit = 1
     voucher.save(update_fields=["usage_limit"])
@@ -3213,7 +3220,6 @@ def test_completion_loaded_before_failed_attempt_finishes_cleanup_still_takes_vo
         lines_b, _ = fetch_checkout_lines(checkout_b)
         request_b["checkout_info"] = fetch_checkout_info(checkout_b, lines_b, manager)
 
-    # request A fails, and request B loads its copy before A's cleanup
     with race_condition.RunBefore(
         "saleor.checkout.complete_checkout._handle_failed_order_creation",
         load_request_b,
@@ -3243,10 +3249,17 @@ def test_completion_loaded_before_failed_attempt_finishes_cleanup_still_takes_vo
 def test_voucher_usage_not_double_released_when_flag_already_false_in_db(
     checkout_with_voucher, voucher
 ):
+    """The cleanup must not release again when the flag says it was released.
+
+    The callback flips only the flag and leaves `used` taken on purpose, So that it
+    checks that the `_handle_failed_order_creation` do not release again.
+    """
+
     # given
     voucher.usage_limit = 1
     voucher.save(update_fields=["usage_limit"])
     code = voucher.codes.first()
+    used_before = code.used
 
     checkout = checkout_with_voucher
     variant_ids = list(checkout.lines.values_list("variant_id", flat=True))
@@ -3270,7 +3283,7 @@ def test_voucher_usage_not_double_released_when_flag_already_false_in_db(
     # then
     checkout.refresh_from_db()
     code.refresh_from_db()
-    assert code.used == 1
+    assert code.used == used_before + 1
     assert checkout.is_voucher_usage_increased is False
 
 
@@ -3311,6 +3324,7 @@ def test_voucher_usage_not_released_when_checkout_deleted_from_db(
     voucher.usage_limit = 1
     voucher.save(update_fields=["usage_limit"])
     code = voucher.codes.first()
+    used_before = code.used
 
     checkout = checkout_with_voucher
     variant_ids = list(checkout.lines.values_list("variant_id", flat=True))
@@ -3334,7 +3348,7 @@ def test_voucher_usage_not_released_when_checkout_deleted_from_db(
     # then
     code.refresh_from_db()
     assert not Checkout.objects.filter(pk=checkout.pk).exists()
-    assert code.used == 1
+    assert code.used == used_before + 1
 
 
 @mock.patch(
@@ -3344,10 +3358,12 @@ def test_voucher_usage_not_released_when_checkout_deleted_from_db(
 def test_voucher_usage_release_failure_doesnt_hide_original_error(
     _exception, checkout_with_voucher, voucher, caplog
 ):
+    """A failure in the cleanup is logged and never replaces the original error."""
     # given
     voucher.usage_limit = 1
     voucher.save(update_fields=["usage_limit"])
     code = voucher.codes.first()
+    used_before = code.used
 
     checkout = checkout_with_voucher
     variant_ids = list(checkout.lines.values_list("variant_id", flat=True))
@@ -3358,7 +3374,7 @@ def test_voucher_usage_release_failure_doesnt_hide_original_error(
     checkout_info = fetch_checkout_info(checkout, lines, manager)
 
     # when
-    with pytest.raises(InsufficientStock):
+    with pytest.raises(InsufficientStock) as exc_info:
         create_order_from_checkout(checkout_info, manager, user=None, app=None)
 
     # then
@@ -3367,7 +3383,8 @@ def test_voucher_usage_release_failure_doesnt_hide_original_error(
         "Failed to handle clean up after failed order creation for checkout"
         in caplog.text
     )
-    assert code.used == 1
+    assert type(exc_info.value) is InsufficientStock
+    assert code.used == used_before + 1
 
 
 def test_order_creation_failure_without_voucher_behaves_normally(
@@ -3388,3 +3405,128 @@ def test_order_creation_failure_without_voucher_behaves_normally(
 
     # then
     assert not Order.objects.filter(checkout_token=checkout.token).exists()
+
+
+def test_completion_loaded_with_stale_false_flag_counts_voucher_usage_only_once(
+    checkout_with_voucher, voucher
+):
+    """The inverse race case of `test_completion_loaded_before_failed_attempt_finishes_cleanup_still_takes_voucher_usage`.
+
+    A completion holding a checkout loaded before another request took the voucher usage must not take it a second time.
+    """
+
+    # given
+    voucher.usage_limit = 5
+    voucher.save(update_fields=["usage_limit"])
+    code = voucher.codes.first()
+    used_before = code.used
+    checkout = checkout_with_voucher
+
+    manager = get_plugins_manager(allow_replica=False)
+    lines, _ = fetch_checkout_lines(checkout)
+    checkout_info = fetch_checkout_info(checkout, lines, manager)
+    assert checkout_info.checkout.is_voucher_usage_increased is False
+
+    # another request takes the usage after this one loaded the checkout
+    Checkout.objects.filter(pk=checkout.pk).update(is_voucher_usage_increased=True)
+    VoucherCode.objects.filter(pk=code.pk).update(used=F("used") + 1)
+
+    # when
+    create_order_from_checkout(checkout_info, manager, user=None, app=None)
+
+    # then
+    order = Order.objects.get(checkout_token=checkout.token)
+    assert order.voucher_code == code.code
+    code.refresh_from_db()
+    assert code.used == used_before + 1
+
+
+def test_kept_checkout_later_completion_failure_keeps_counted_usage(
+    checkout_with_voucher, voucher
+):
+    # given
+    voucher.usage_limit = 5
+    voucher.save(update_fields=["usage_limit"])
+    code = voucher.codes.first()
+    used_before = code.used
+    manager = get_plugins_manager(allow_replica=False)
+    variant_ids = list(checkout_with_voucher.lines.values_list("variant_id", flat=True))
+
+    def complete():
+        checkout = Checkout.objects.get(pk=checkout_with_voucher.pk)
+        lines, _ = fetch_checkout_lines(checkout)
+        checkout_info = fetch_checkout_info(checkout, lines, manager)
+        return create_order_from_checkout(
+            checkout_info, manager, user=None, app=None, delete_checkout=False
+        )
+
+    # first order succeeds and counts the usage
+    complete()
+
+    # when
+    # later completion of the same kept checkout fails
+    Stock.objects.filter(product_variant_id__in=variant_ids).update(quantity=0)
+    with pytest.raises(InsufficientStock):
+        complete()
+
+    # then
+    # the failed attempt took nothing, so the first order's usage must stay counted
+    code.refresh_from_db()
+    assert Order.objects.filter(checkout_token=checkout_with_voucher.token).count() == 1
+    assert code.used == used_before + 1
+
+
+def test_voucher_code_changed_after_load_order_follows_locked_checkout(
+    checkout_with_item, voucher, voucher_percentage
+):
+    """Use the Voucher on the locked checkout when the code changed after loading.
+
+    The Discount the order gets, the voucher recorded on it and the counted
+    usage must all belong to the same voucher.
+    """
+    # given
+    voucher.usage_limit = 1
+    voucher.save(update_fields=["usage_limit"])
+    code_1 = voucher.codes.get()
+    used_code_1_before = code_1.used
+
+    voucher_percentage.usage_limit = 1
+    voucher_percentage.save(update_fields=["usage_limit"])
+    code_2 = voucher_percentage.codes.get()
+    used_code_2_before = code_2.used
+
+    def _apply_promo_code(checkout_pk, promo_code, manager):
+        """Apply a promo code the way the checkoutAddPromoCode mutation does."""
+        checkout = Checkout.objects.get(pk=checkout_pk)
+        lines, _ = fetch_checkout_lines(checkout)
+        checkout_info = fetch_checkout_info(checkout, lines, manager)
+        add_promo_code_to_checkout(manager, checkout_info, lines, promo_code)
+        invalidate_checkout_prices(checkout_info, save=True)
+
+    manager = get_plugins_manager(allow_replica=False)
+    _apply_promo_code(checkout_with_item.pk, code_1.code, manager)
+
+    # the completing request loads the checkout while it has the first voucher
+    checkout = Checkout.objects.get(pk=checkout_with_item.pk)
+    lines, _ = fetch_checkout_lines(checkout)
+    checkout_info = fetch_checkout_info(checkout, lines, manager)
+    assert checkout_info.voucher == voucher
+
+    # another request replaces the code before the order is created
+    _apply_promo_code(checkout.pk, code_2.code, manager)
+    swapped_discount = Checkout.objects.get(pk=checkout.pk).discount_amount
+
+    # when
+    order = create_order_from_checkout(checkout_info, manager, user=None, app=None)
+
+    # then
+    code_1.refresh_from_db()
+    code_2.refresh_from_db()
+    assert code_1.used == used_code_1_before
+    assert code_2.used == used_code_2_before + 1
+    assert order.voucher == voucher_percentage
+    assert order.voucher_code == code_2.code
+    order_discount = order.discounts.get()
+    assert order_discount.voucher == voucher_percentage
+    assert order_discount.voucher_code == code_2.code
+    assert order_discount.amount_value == swapped_discount
