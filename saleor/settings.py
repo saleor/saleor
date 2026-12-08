@@ -1162,6 +1162,18 @@ WEBHOOK_WAITING_FOR_RESPONSE_TIMEOUT = 18
 WEBHOOK_TIMEOUT = (REQUESTS_CONN_EST_TIMEOUT, WEBHOOK_WAITING_FOR_RESPONSE_TIMEOUT)
 WEBHOOK_SYNC_TIMEOUT = (REQUESTS_CONN_EST_TIMEOUT, WEBHOOK_WAITING_FOR_RESPONSE_TIMEOUT)
 
+# Whether to allow AWS SQS webhook endpoints to use default AWS credentials, meaning:
+# - ~/.aws/config
+# - IMDS
+# - Environment variables (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY)
+#
+# We recommend disabling it if you do not intent to use AWS SQS for webhooks, or if
+# you are going to be including the credentials inside the webhook config (not
+# recommended, IMDS is recommended instead).
+WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = get_bool_from_env(
+    "WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS", True
+)
+
 # The max number of rules with order_predicate defined
 ORDER_RULES_LIMIT = os.environ.get("ORDER_RULES_LIMIT", 100)
 

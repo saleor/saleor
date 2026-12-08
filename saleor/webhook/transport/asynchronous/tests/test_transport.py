@@ -289,7 +289,7 @@ def test_send_webhook_request_async_when_aws_sqs_send_message_fails(
     mocked_client = MagicMock()
     mocked_client.send_message.side_effect = thrown_exception
     monkeypatch.setattr(
-        "saleor.webhook.transport.utils.boto3.client",
+        "saleor.webhook.transport.utils.boto3.session.Session.client",
         lambda *args, **kwargs: mocked_client,
     )
 

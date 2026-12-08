@@ -28,7 +28,9 @@ from ..utils import (
 
 @pytest.fixture
 def mocked_boto3_client_constructor():
-    with patch("saleor.webhook.transport.utils.boto3.client") as mocked_constructor:
+    with patch(
+        "saleor.webhook.transport.utils.boto3.session.Session.client"
+    ) as mocked_constructor:
         yield mocked_constructor
 
 
