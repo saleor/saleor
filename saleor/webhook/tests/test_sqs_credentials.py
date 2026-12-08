@@ -1,5 +1,5 @@
 import os
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 from urllib.parse import urlparse
 
 import pytest
@@ -159,7 +159,7 @@ def test_client_rejects_missing_credentials(
 
 
 def test_client_uses_session_with_default_credentials_disabled(
-    isolated_aws_credentials, settings
+    isolated_aws_credentials, settings, mocker
 ):
     """The client returned by ``get_boto3_sqs_client`` should use a custom session."""
     # given
@@ -172,11 +172,12 @@ def test_client_uses_session_with_default_credentials_disabled(
     )
     session = _create_boto3_session()
 
-    with patch(
+    create_session = mocker.patch(
         "saleor.webhook.transport.utils._create_boto3_session", return_value=session
-    ) as create_session:
-        # when
-        client = get_boto3_sqs_client(parts)
+    )
+
+    # when
+    client = get_boto3_sqs_client(parts)
 
     # then
     try:

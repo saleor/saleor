@@ -160,17 +160,21 @@ def test_trigger_webhooks_with_google_pub_sub(
     permission_manage_orders,
     permission_manage_users,
     permission_manage_products,
-    monkeypatch,
+    mocker,
     settings,
+    google_service_account_file,
 ):
     # given
+    settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS = str(
+        google_service_account_file()
+    )
     mocked_future_result = MagicMock()
     mocked_future_result.return_value = "message_id"
     mocked_publisher = MagicMock(spec=PublisherClient)
     mocked_publisher.publish.return_value.result = mocked_future_result
-    monkeypatch.setattr(
+    mocker.patch(
         "saleor.webhook.transport.utils.pubsub_v1.PublisherClient",
-        lambda: mocked_publisher,
+        return_value=mocked_publisher,
     )
     webhook.app.permissions.add(permission_manage_orders)
     webhook.target_url = "gcpubsub://cloud.google.com/projects/saleor/topics/test"
@@ -210,18 +214,22 @@ def test_trigger_webhooks_with_google_pub_sub_when_timout_error_raised(
     permission_manage_orders,
     permission_manage_users,
     permission_manage_products,
-    monkeypatch,
+    mocker,
     settings,
+    google_service_account_file,
 ):
     # given
+    settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS = str(
+        google_service_account_file()
+    )
     mocked_future_result = MagicMock()
     mocked_future_result.side_effect = TimeoutError
 
     mocked_publisher = MagicMock(spec=PublisherClient)
     mocked_publisher.publish.return_value.result = mocked_future_result
-    monkeypatch.setattr(
+    mocker.patch(
         "saleor.webhook.transport.utils.pubsub_v1.PublisherClient",
-        lambda: mocked_publisher,
+        return_value=mocked_publisher,
     )
     webhook.app.permissions.add(permission_manage_orders)
     webhook.target_url = "gcpubsub://cloud.google.com/projects/saleor/topics/test"
@@ -263,14 +271,18 @@ def test_trigger_webhooks_with_google_pub_sub_and_secret_key(
     permission_manage_orders,
     permission_manage_users,
     permission_manage_products,
-    monkeypatch,
+    mocker,
     settings,
+    google_service_account_file,
 ):
+    settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS = str(
+        google_service_account_file()
+    )
     mocked_publisher = MagicMock(spec=PublisherClient)
     mocked_publisher.publish.return_value.result.return_value = "message_id"
-    monkeypatch.setattr(
+    mocker.patch(
         "saleor.webhook.transport.utils.pubsub_v1.PublisherClient",
-        lambda: mocked_publisher,
+        return_value=mocked_publisher,
     )
     webhook.app.permissions.add(permission_manage_orders)
     webhook.target_url = "gcpubsub://cloud.google.com/projects/saleor/topics/test"

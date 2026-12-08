@@ -26,6 +26,7 @@ from django.utils.text import slugify
 from google.api_core import exceptions as google_exceptions
 from google.api_core import retry as google_retry
 from google.cloud import pubsub_v1
+from google.oauth2 import service_account
 from requests import RequestException
 from requests_hardened.ip_filter import InvalidIPAddress
 
@@ -337,7 +338,13 @@ def send_webhook_using_google_cloud_pubsub(
     parts = urlparse(target_url)
     topic_name = parts.path[1:]  # drop the leading slash
 
-    client, retry_config = get_google_pubsub_client_and_retry_config()
+    try:
+        client, retry_config = get_google_pubsub_client_and_retry_config()
+    except InvalidWebhookConfigException as exc:
+        logger.warning("Invalid Pub/Sub webhook configuration: %s", exc)
+        return WebhookResponse(
+            content="Invalid configuration", status=EventDeliveryStatus.FAILED
+        )
     with catch_duration_time() as duration:
         try:
             future = client.publish(
@@ -833,7 +840,20 @@ def get_boto3_sqs_message_kwargs(parts, message, domain, signature, event_type):
 
 
 def get_google_pubsub_client_and_retry_config():
-    client = pubsub_v1.PublisherClient()
+    """Create a publisher using only the dedicated webhook service-account file."""
+    credentials_file = settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS
+    if not credentials_file:
+        raise InvalidWebhookConfigException(
+            "Missing GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS"
+        )
+    try:
+        credentials = service_account.Credentials.from_service_account_file(
+            credentials_file
+        )
+    except (OSError, ValueError) as exc:
+        raise InvalidWebhookConfigException(str(exc)) from exc
+
+    client = pubsub_v1.PublisherClient(credentials=credentials)
 
     # Copy-pasted default retry predicate BUT with different timeout.
     # https://github.com/googleapis/google-cloud-python/blob/7bfa41a6746c43125f3534104aaaa7e8b18758ec/packages/google-cloud-pubsub/google/pubsub_v1/services/publisher/transports/base.py#L183-L196

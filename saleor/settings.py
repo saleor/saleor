@@ -1174,6 +1174,11 @@ WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = get_bool_from_env(
     "WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS", True
 )
 
+# Pub/Sub webhooks require their own service-account file and never use ADC.
+GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS = os.environ.get(
+    "GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS"
+)
+
 # The max number of rules with order_predicate defined
 ORDER_RULES_LIMIT = os.environ.get("ORDER_RULES_LIMIT", 100)
 
