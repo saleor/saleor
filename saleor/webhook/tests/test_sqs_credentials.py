@@ -37,6 +37,7 @@ def isolated_aws_credentials(monkeypatch, tmp_path):
 )
 @pytest.mark.parametrize("disable_default_credentials", [True, False])
 def test_session_default_credentials(
+    mocker,
     credential_source,
     disable_default_credentials,
     isolated_aws_credentials,
@@ -75,7 +76,7 @@ def test_session_default_credentials(
             f"aws_secret_access_key = {secret_key}\naws_session_token = {token}\n"
         )
 
-    with patch.object(
+    fetch_imds_credentials = mocker.patch.object(
         InstanceMetadataFetcher,
         "retrieve_iam_role_credentials",
         return_value={
@@ -85,29 +86,30 @@ def test_session_default_credentials(
             "token": token,
             "expiry_time": "2099-01-01T00:00:00Z",
         },
-    ) as fetch_imds_credentials:
-        # when
-        session = _create_boto3_session()
+    )
 
-        # then
-        if disable_default_credentials:
-            # Saleor should reject
-            with pytest.raises(
-                InvalidWebhookConfigException,
-                match="^Refused to load default credentials$",
-            ):
-                session.get_credentials()
-            fetch_imds_credentials.assert_not_called()
+    # when
+    session = _create_boto3_session()
+
+    # then
+    if disable_default_credentials:
+        # Saleor should reject
+        with pytest.raises(
+            InvalidWebhookConfigException,
+            match="^Refused to load default credentials$",
+        ):
+            session.get_credentials()
+        fetch_imds_credentials.assert_not_called()
+    else:
+        # Saleor should accept when default credentials are enabled
+        credentials = session.get_credentials().get_frozen_credentials()
+        assert credentials.access_key == access_key
+        assert credentials.secret_key == secret_key
+        assert credentials.token == token
+        if credential_source == "imds":
+            fetch_imds_credentials.assert_called_once_with()
         else:
-            # Saleor should accept when default credentials are enabled
-            credentials = session.get_credentials().get_frozen_credentials()
-            assert credentials.access_key == access_key
-            assert credentials.secret_key == secret_key
-            assert credentials.token == token
-            if credential_source == "imds":
-                fetch_imds_credentials.assert_called_once_with()
-            else:
-                fetch_imds_credentials.assert_not_called()
+            fetch_imds_credentials.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -125,7 +127,12 @@ def test_session_default_credentials(
     ],
 )
 def test_client_rejects_missing_credentials(
-    _case, username: str | None, password: str | None, settings, should_reject: bool
+    mocker,
+    _case,
+    username: str | None,
+    password: str | None,
+    settings,
+    should_reject: bool,
 ):
     # given
     settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = True
@@ -133,21 +140,20 @@ def test_client_rejects_missing_credentials(
         hostname="sqs.us-east-1.amazonaws.com", username=username, password=password
     )
 
-    with patch(
+    create_session = mocker.patch(
         "saleor.webhook.transport.utils._create_boto3_session"
-    ) as create_session:
-        # when
+    )
 
-        if should_reject:
-            with pytest.raises(
-                InvalidWebhookConfigException, match="^Missing AWS SQS credentials$"
-            ):
-                get_boto3_sqs_client(parts)
-            # Should never have had created a boto session (should have aborted early)
-            create_session.assert_not_called()
-        else:
+    if should_reject:
+        with pytest.raises(
+            InvalidWebhookConfigException, match="^Missing AWS SQS credentials$"
+        ):
             get_boto3_sqs_client(parts)
-            create_session.assert_called_once_with()
+        # Should never have had created a boto session (should have aborted early)
+        create_session.assert_not_called()
+    else:
+        get_boto3_sqs_client(parts)
+        create_session.assert_called_once_with()
 
 
 def test_client_uses_session_with_default_credentials_disabled(
