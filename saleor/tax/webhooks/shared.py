@@ -42,9 +42,8 @@ def get_tax_webhook_requirements(subscription_query: str) -> TaxWebhookRequireme
     A variable argument resolves to its default value, because webhook subscriptions
     run without variables. Omitted or `null` arguments, variables without a default,
     and subscriptions using the `event` field keep the legacy behavior: the webhook is
-    always called. The query is validated when the
-    webhook is saved, and the result depends only on the query string, so caching it
-    in the process is safe.
+    always called. The result depends only on the query string, so caching it in the
+    process is safe.
     """
     try:
         document = parse(subscription_query)
@@ -97,13 +96,11 @@ def get_taxes(
     lines_count: int,
     requestor: Union["App", "User", None],
 ) -> Promise[TaxData | None]:
-    has_address = get_tax_app_address_id(taxable_object) is not None
     if app_identifier:
         return get_taxes_for_app_identifier(
             event_type=event_type,
             app_identifier=app_identifier,
             expected_lines_count=lines_count,
-            has_address=has_address,
             subscribable_object=taxable_object,
             requestor=requestor,
             static_payload=static_payload,
@@ -111,7 +108,6 @@ def get_taxes(
     return get_taxes_from_all_webhooks(
         event_type=event_type,
         expected_lines_count=lines_count,
-        has_address=has_address,
         static_payload=static_payload,
         subscribable_object=taxable_object,
         requestor=requestor,
@@ -123,7 +119,6 @@ def get_taxes_for_app_identifier(
     app_identifier: str,
     static_payload: str,
     expected_lines_count: int,
-    has_address: bool,
     subscribable_object: Union["Checkout", "Order"],
     requestor: Union["App", "User", None],
 ) -> Promise[TaxData | None]:
@@ -148,6 +143,7 @@ def get_taxes_for_app_identifier(
         logger.warning(msg)
         return Promise.reject(TaxDataError(msg))
 
+    has_address = get_tax_app_address_id(subscribable_object) is not None
     if should_skip_tax_webhook(webhook, expected_lines_count, has_address):
         return Promise.reject(TaxCalculationSkipped("Tax calculation skipped."))
 
@@ -174,7 +170,6 @@ def get_taxes_from_all_webhooks(
     event_type: str,
     static_payload: str,
     expected_lines_count: int,
-    has_address: bool,
     subscribable_object: Union["Checkout", "Order"],
     requestor: Union["App", "User", None],
 ) -> Promise[TaxData | None]:
@@ -187,6 +182,7 @@ def get_taxes_from_all_webhooks(
         subscribable_object.channel.slug,
     )
 
+    has_address = get_tax_app_address_id(subscribable_object) is not None
     tax_webhook_promises = []
     for webhook in webhooks:
         if should_skip_tax_webhook(webhook, expected_lines_count, has_address):

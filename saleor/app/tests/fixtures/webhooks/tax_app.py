@@ -237,6 +237,28 @@ def tax_app_with_requirements(tax_app, tax_app_requirements_query_factory):
 
 
 @pytest.fixture
+def second_tax_webhook_factory(tax_app):
+    """Add another tax webhook to the tax app, by default subscribed with `event`."""
+
+    def factory(
+        event_type: str,
+        subscription_query: str = (
+            "subscription { event { ... on CalculateTaxes { taxBase { currency } } } }"
+        ),
+    ) -> Webhook:
+        webhook = Webhook.objects.create(
+            name="second-tax-webhook",
+            app=tax_app,
+            target_url="https://tax-app.example.com/second/",
+            subscription_query=subscription_query,
+        )
+        webhook.events.create(event_type=event_type)
+        return webhook
+
+    return factory
+
+
+@pytest.fixture
 def mocked_send_tax_webhook():
     """Mock the HTTP call of synchronous webhooks, including tax webhooks."""
     with patch(

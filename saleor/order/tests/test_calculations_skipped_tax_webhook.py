@@ -8,7 +8,6 @@ from prices import Money, TaxedMoney
 
 from ...plugins.manager import get_plugins_manager
 from ...webhook.event_types import WebhookEventSyncType
-from ...webhook.models import Webhook
 from .. import base_calculations
 from ..calculations import fetch_order_prices_if_expired
 from ..models import Order
@@ -340,23 +339,17 @@ def test_legacy_flow_calls_only_webhooks_meeting_requirements(
     tax_configuration_tax_app,
     taxed_tax_data_response_factory,
     remove_addresses,
-    tax_app,
     tax_app_with_requirements,
+    second_tax_webhook_factory,
 ):
     # given
     remove_addresses(draft_order)
     tax_configuration_tax_app.tax_app_id = None
     tax_configuration_tax_app.save(update_fields=["tax_app_id"])
     tax_app_with_requirements(field=ORDER_FIELD, require_address=True)
-    plain_webhook = Webhook.objects.create(
-        name="plain-tax-webhook",
-        app=tax_app,
-        target_url="https://tax-app.example.com/plain/",
-        subscription_query=(
-            "subscription { event { ... on CalculateTaxes { taxBase { currency } } } }"
-        ),
+    plain_webhook = second_tax_webhook_factory(
+        WebhookEventSyncType.ORDER_CALCULATE_TAXES
     )
-    plain_webhook.events.create(event_type=WebhookEventSyncType.ORDER_CALCULATE_TAXES)
     tax_app_response = taxed_tax_data_response_factory(draft_order.lines.count())
     mocked_send_tax_webhook.return_value = tax_app_response
 

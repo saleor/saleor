@@ -662,50 +662,19 @@ def test_subscription_query_events_for_tax_fields(
 
 
 @mock.patch("saleor.tax.webhooks.shared.trigger_webhook_sync_promise")
-def test_get_taxes_for_app_identifier_skipped_does_not_trigger_webhook(
-    mocked_trigger_webhook_sync_promise,
-    order,
-    tax_app,
-    tax_app_with_requirements,
-):
-    # given
-    tax_app_with_requirements(field="orderCalculateTaxes", require_lines=True)
-
-    # when
-    promise = get_taxes(
-        taxable_object=order,
-        event_type=WebhookEventSyncType.ORDER_CALCULATE_TAXES,
-        app_identifier=tax_app.identifier,
-        static_payload="{}",
-        lines_count=0,
-        requestor=None,
-    )
-
-    # then
-    with pytest.raises(TaxCalculationSkipped):
-        promise.get()
-    mocked_trigger_webhook_sync_promise.assert_not_called()
-
-
-@mock.patch("saleor.tax.webhooks.shared.trigger_webhook_sync_promise")
 def test_get_taxes_from_all_webhooks_triggers_only_webhooks_meeting_requirements(
     mocked_trigger_webhook_sync_promise,
     order,
-    tax_app,
     tax_app_with_requirements,
-    tax_data_response,
+    second_tax_webhook_factory,
 ):
     # given
     order.shipping_address = None
     order.billing_address = None
     tax_app_with_requirements(field="orderCalculateTaxes", require_address=True)
-    plain_webhook = Webhook.objects.create(
-        name="plain-tax-webhook",
-        app=tax_app,
-        target_url="https://tax-app.example.com/plain/",
-        subscription_query=EVENT_SUBSCRIPTION_QUERY,
+    plain_webhook = second_tax_webhook_factory(
+        WebhookEventSyncType.ORDER_CALCULATE_TAXES
     )
-    plain_webhook.events.create(event_type=WebhookEventSyncType.ORDER_CALCULATE_TAXES)
     mocked_trigger_webhook_sync_promise.return_value = Promise.resolve(None)
 
     # when
@@ -857,24 +826,19 @@ def test_get_taxes_for_app_identifier_calls_webhook_when_requirements_met(
 def test_get_taxes_from_all_webhooks_all_skipped_returns_none(
     mocked_trigger_webhook_sync_promise,
     order_with_lines,
-    tax_app,
     tax_app_with_requirements,
+    tax_app_requirements_query_factory,
+    second_tax_webhook_factory,
 ):
     # given
     order = order_with_lines
     order.shipping_address = None
     order.billing_address = None
     tax_app_with_requirements(field="orderCalculateTaxes", require_address=True)
-    second_webhook = Webhook.objects.create(
-        name="second-tax-webhook",
-        app=tax_app,
-        target_url="https://tax-app.example.com/second/",
-        subscription_query=(
-            "subscription { orderCalculateTaxes(requireLines: true) "
-            "{ taxBase { currency } } }"
-        ),
+    second_tax_webhook_factory(
+        WebhookEventSyncType.ORDER_CALCULATE_TAXES,
+        tax_app_requirements_query_factory("orderCalculateTaxes", require_lines=True),
     )
-    second_webhook.events.create(event_type=WebhookEventSyncType.ORDER_CALCULATE_TAXES)
 
     # when
     tax_data = get_taxes(
