@@ -1,4 +1,5 @@
 import graphene
+import pytest
 from django.test import override_settings
 from django.utils import timezone
 
@@ -435,3 +436,115 @@ def test_generate_payload_promise_from_subscription_unable_to_build_payload(
     # then
     payload = payload.get()
     assert payload is None
+
+
+TAX_BASE_SELECTION = """
+taxBase {
+  currency
+  sourceObject {
+    __typename
+    ... on Checkout { id }
+    ... on Order { id }
+  }
+}
+"""
+
+EVENT_TAX_QUERY = (
+    "subscription { event { __typename ... on CalculateTaxes { "
+    + TAX_BASE_SELECTION
+    + " } } }"
+)
+
+
+def _generate_payload(generate_async, event_type, subscribable_object, query, app):
+    kwargs = {
+        "event_type": event_type,
+        "subscribable_object": subscribable_object,
+        "subscription_query": query,
+        "request": initialize_request(app=app),
+    }
+    if generate_async:
+        return generate_payload_promise_from_subscription(**kwargs).get()
+    return generate_payload_from_subscription(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("_case", "field", "alias"),
+    [
+        ("checkout", "checkoutCalculateTaxes", ""),
+        ("checkout_aliased", "checkoutCalculateTaxes", "taxes: "),
+        ("order", "orderCalculateTaxes", ""),
+        ("order_aliased", "orderCalculateTaxes", "taxes: "),
+    ],
+)
+@pytest.mark.parametrize("generate_async", [True, False])
+def test_generate_payload_for_tax_field_has_event_shape(
+    _case, field, alias, generate_async, checkout, order_with_lines, app
+):
+    # given
+    if field == "checkoutCalculateTaxes":
+        event_type = WebhookEventSyncType.CHECKOUT_CALCULATE_TAXES
+        subscribable_object = checkout
+    else:
+        event_type = WebhookEventSyncType.ORDER_CALCULATE_TAXES
+        subscribable_object = order_with_lines
+    query = (
+        f"subscription {{ {alias}{field}(requireLines: true) {{ __typename "
+        + TAX_BASE_SELECTION
+        + " } }"
+    )
+    expected_payload = _generate_payload(
+        generate_async, event_type, subscribable_object, EVENT_TAX_QUERY, app
+    )
+
+    # when
+    payload = _generate_payload(
+        generate_async, event_type, subscribable_object, query, app
+    )
+
+    # then
+    assert payload == expected_payload
+    assert payload == {
+        "__typename": "CalculateTaxes",
+        "taxBase": {
+            "currency": subscribable_object.currency,
+            "sourceObject": {
+                "__typename": subscribable_object.__class__.__name__,
+                "id": graphene.Node.to_global_id(
+                    subscribable_object.__class__.__name__, subscribable_object.pk
+                ),
+            },
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("_case", "response_key"),
+    [
+        ("aliased_event", "taxes"),
+        ("event_aliased_as_tax_field", "checkoutCalculateTaxes"),
+    ],
+)
+@pytest.mark.parametrize("generate_async", [True, False])
+def test_generate_payload_wraps_aliased_event(
+    _case, response_key, generate_async, checkout, app
+):
+    # given
+    query = (
+        f"subscription {{ {response_key}: event {{ ... on CalculateTaxes "
+        "{ taxBase { currency } } } }"
+    )
+
+    # when
+    payload = _generate_payload(
+        generate_async,
+        WebhookEventSyncType.CHECKOUT_CALCULATE_TAXES,
+        checkout,
+        query,
+        app,
+    )
+
+    # then
+    assert payload == {
+        "data": {response_key: {"taxBase": {"currency": checkout.currency}}}
+    }

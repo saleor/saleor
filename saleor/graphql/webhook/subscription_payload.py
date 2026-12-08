@@ -9,12 +9,14 @@ from django.utils import timezone
 from django.utils.functional import SimpleLazyObject
 from graphql import get_default_backend, parse
 from graphql.error import GraphQLError
+from graphql.language.ast import Document
 from promise import Promise
 
 from ...account.models import User
 from ...app.models import App
 from ...core.exceptions import PermissionDenied
 from ...core.utils import get_domain
+from ...tax.webhooks.subscription import get_tax_subscription_field
 from ...webhook.models import Webhook
 from ..core import SaleorContext
 from ..core.dataloaders import DataLoader
@@ -67,17 +69,31 @@ def get_event_payload(event):
     return event
 
 
+LEGACY_UNWRAPPED_RESPONSE_KEY = "event"
+
+
+def get_unwrapped_response_key(ast: Document) -> str:
+    """Return the response key whose data is sent without the `data` wrapper.
+
+    Tax fields mirror the `event` payload shape, so an app switching to them only
+    changes its subscription arguments. They are matched by field name, so an alias
+    doesn't change the shape. `event` is matched by response key, keeping the legacy
+    shape of subscriptions that alias it.
+    """
+    tax_field = get_tax_subscription_field(ast)
+    if tax_field is None:
+        return LEGACY_UNWRAPPED_RESPONSE_KEY
+    return (tax_field.alias or tax_field.name).value
+
+
 def _process_payload_instance_async(
-    payload_instance,
+    payload_instance, unwrapped_key: str
 ) -> Promise[dict[str, Any]] | dict[str, Any]:
     """Process a payload instance to extract data."""
     ((key, value),) = payload_instance.data.items()
 
     def process_single_payload(data: dict[str, Any] | None) -> dict[str, Any]:
-        # When a subscription is defined with "event" as its root field,
-        # the data is returned directly. This issue has been resolved for
-        # subscriptions whose root field is not "event".
-        if "event" == key:
+        if key == unwrapped_key:
             return data or {}
         return {"data": {key: data}}
 
@@ -86,17 +102,14 @@ def _process_payload_instance_async(
     return process_single_payload(value)
 
 
-def _process_payload_instance(payload_instance):
+def _process_payload_instance(payload_instance, unwrapped_key: str):
     """Process a payload instance to extract data."""
     for payload_key in payload_instance.data:
         extracted_payload = get_event_payload(payload_instance.data.get(payload_key))
         payload_instance.data[payload_key] = extracted_payload
-    if "event" in payload_instance.data or not payload_instance.data:
-        event_payload = payload_instance.data.get("event") or {}
-    else:
-        event_payload = {"data": payload_instance.data}
-
-    return event_payload
+    if not payload_instance.data or unwrapped_key in payload_instance.data:
+        return payload_instance.data.get(unwrapped_key) or {}
+    return {"data": payload_instance.data}
 
 
 def generate_payload_promise_from_subscription(
@@ -165,7 +178,9 @@ def generate_payload_promise_from_subscription(
 
         payload_instance = payload[0]
         event_payload: Promise[dict[str, Any]] | dict[str, Any] = (
-            _process_payload_instance_async(payload_instance)
+            _process_payload_instance_async(
+                payload_instance, get_unwrapped_response_key(ast)
+            )
         )
 
         def check_errors(event_payload, payload_instance=payload_instance):
@@ -246,7 +261,9 @@ def generate_payload_from_subscription(
         return None
 
     payload_instance = payload[0]
-    event_payload = _process_payload_instance(payload_instance)
+    event_payload = _process_payload_instance(
+        payload_instance, get_unwrapped_response_key(ast)
+    )
     if payload_instance.errors:
         event_payload["errors"] = [
             format_error(error, (GraphQLError, PermissionDenied))
