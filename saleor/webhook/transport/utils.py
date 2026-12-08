@@ -3,6 +3,7 @@ import datetime
 import hashlib
 import json
 import logging
+import warnings
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ from requests_hardened.ip_filter import InvalidIPAddress
 from ...app.headers import AppHeaders, DeprecatedAppHeaders
 from ...app.models import App
 from ...core.db.connection import allow_writer
+from ...core.deprecations import SaleorDeprecationWarning
 from ...core.http_client import HTTPClient
 from ...core.models import (
     EventDelivery,
@@ -341,7 +343,15 @@ def send_webhook_using_google_cloud_pubsub(
     try:
         client, retry_config = get_google_pubsub_client_and_retry_config()
     except InvalidWebhookConfigException as exc:
-        logger.warning("Invalid Pub/Sub webhook configuration: %s", exc)
+        logger.warning(
+            "Invalid Pub/Sub webhook configuration: %s",
+            exc,
+            extra={
+                "webhook": {
+                    "target_url": sanitize_url_for_logging(target_url),
+                }
+            },
+        )
         return WebhookResponse(
             content="Invalid configuration", status=EventDeliveryStatus.FAILED
         )
@@ -840,18 +850,29 @@ def get_boto3_sqs_message_kwargs(parts, message, domain, signature, event_type):
 
 
 def get_google_pubsub_client_and_retry_config():
-    """Create a publisher using only the dedicated webhook service-account file."""
+    """Prefer dedicated credentials, allowing ADC only for an explicit migration."""
     credentials_file = settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS
-    if not credentials_file:
+    credentials = None
+    if credentials_file:
+        try:
+            credentials = service_account.Credentials.from_service_account_file(
+                credentials_file
+            )
+        except (OSError, ValueError) as exc:
+            raise InvalidWebhookConfigException(str(exc)) from exc
+    elif settings.LEGACY_WEBHOOKS_GCP_PUBSUB_ALLOW_DEFAULT_CREDENTIALS:
+        warnings.warn(
+            "Using default Google credentials for Pub/Sub webhooks is deprecated. "
+            "Set GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS to a dedicated "
+            "service-account file and disable "
+            "LEGACY_WEBHOOKS_GCP_PUBSUB_ALLOW_DEFAULT_CREDENTIALS.",
+            category=SaleorDeprecationWarning,
+            stacklevel=2,
+        )
+    else:
         raise InvalidWebhookConfigException(
             "Missing GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS"
         )
-    try:
-        credentials = service_account.Credentials.from_service_account_file(
-            credentials_file
-        )
-    except (OSError, ValueError) as exc:
-        raise InvalidWebhookConfigException(str(exc)) from exc
 
     client = pubsub_v1.PublisherClient(credentials=credentials)
 

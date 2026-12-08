@@ -1163,7 +1163,7 @@ WEBHOOK_TIMEOUT = (REQUESTS_CONN_EST_TIMEOUT, WEBHOOK_WAITING_FOR_RESPONSE_TIMEO
 WEBHOOK_SYNC_TIMEOUT = (REQUESTS_CONN_EST_TIMEOUT, WEBHOOK_WAITING_FOR_RESPONSE_TIMEOUT)
 
 # Whether to allow AWS SQS webhook endpoints to use default AWS credentials, meaning:
-# - ~/.aws/config
+# - ~/.aws/
 # - IMDS
 # - Environment variables (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY)
 #
@@ -1174,9 +1174,14 @@ WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = get_bool_from_env(
     "WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS", True
 )
 
-# Pub/Sub webhooks require their own service-account file and never use ADC.
+# Dedicated service-account file for Pub/Sub webhooks.
 GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS = os.environ.get(
     "GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS"
+)
+# Deprecated migration option: allow ADC (Application Default Credentials) only when
+# no dedicated file is configured.
+LEGACY_WEBHOOKS_GCP_PUBSUB_ALLOW_DEFAULT_CREDENTIALS = get_bool_from_env(
+    "LEGACY_WEBHOOKS_GCP_PUBSUB_ALLOW_DEFAULT_CREDENTIALS", False
 )
 
 # The max number of rules with order_predicate defined
