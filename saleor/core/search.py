@@ -17,9 +17,9 @@ def _sanitize_word(word: str) -> str:
     so that e.g. "22:20" becomes "22 20" (two separate tokens) rather than "2220".
 
     Preserved: alphanumeric, underscore, hyphen, @, period
-    Replaced with space: parentheses, &, |, !, :, <, >, ', *
+    Replaced with space: parentheses, &, |, !, :, <, >, ', *, backslash
     """
-    return re.sub(r"[()&|!:<>\'*]", " ", word).strip()
+    return re.sub(r"[()&|!:<>'*\\]", " ", word).strip()
 
 
 def _tokenize(value: str) -> list[dict]:

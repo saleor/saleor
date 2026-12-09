@@ -58,6 +58,27 @@ def test_parse_search_query_single_word():
     assert parse_search_query("coffee") == "coffee:*"
 
 
+@pytest.mark.parametrize(
+    ("_case", "value", "expected"),
+    [
+        ("quoted_word", '"tee\\"', "tee"),
+        ("quoted_phrase", '"a b\\"', "(a <-> b)"),
+        ("unquoted_word", "tee\\", "tee:*"),
+        ("unclosed_phrase", '"a b\\', "(a <-> b)"),
+        ("negated_phrase", '-"a b\\"', "!(a <-> b)"),
+        ("between_words", "a\\b", "a:* & b:*"),
+        ("only_backslash", "\\", None),
+        ("quoted_backslash", '"\\"', None),
+    ],
+)
+def test_parse_search_query_backslashes(_case, value: str, expected: str | None):
+    # when
+    result = parse_search_query(value)
+
+    # then
+    assert result == expected
+
+
 def test_parse_search_query_multiple_words_implicit_and():
     assert parse_search_query("coffee shop") == "coffee:* & shop:*"
 
