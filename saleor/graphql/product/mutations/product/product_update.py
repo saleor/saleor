@@ -65,6 +65,9 @@ class ProductUpdate(ModelWithExtRefMutation):
     def clean_input(cls, info: ResolveInfo, instance, data, **kwargs):
         cleaned_input = super().clean_input(info, instance, data, **kwargs)
 
+        cleaner.clean_product_references(
+            cleaned_input, cleaner.fetch_product_references([cleaned_input])
+        )
         cleaner.clean_description(cleaned_input)
         cleaner.clean_weight(cleaned_input)
         cleaner.clean_slug(cleaned_input, instance)

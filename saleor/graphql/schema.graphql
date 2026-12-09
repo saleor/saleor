@@ -19014,6 +19014,13 @@ type Mutation {
     input: CategoryInput!
 
     """
+    External reference of the parent category. Can't be combined with `parent`.
+    
+    Added in Saleor 3.23.
+    """
+    parentExternalReference: String
+
+    """
     ID of the parent category. If empty, category will be top level category.
     """
     parent: ID
@@ -19105,8 +19112,17 @@ type Mutation {
     """ID of a collection."""
     collectionId: ID
 
-    """List of product IDs."""
-    products: [ID!]!
+    """
+    List of product external references. Can't be combined with `products`.
+    
+    Added in Saleor 3.23.
+    """
+    productExternalReferences: [String!]
+
+    """
+    List of product IDs. Can't be combined with `productExternalReferences`.
+    """
+    products: [ID!]
   ): CollectionAddProducts @doc(category: "Products")
 
   """
@@ -19182,8 +19198,17 @@ type Mutation {
     """ID of a collection."""
     collectionId: ID
 
-    """List of product IDs."""
-    products: [ID!]!
+    """
+    List of product external references. Can't be combined with `products`.
+    
+    Added in Saleor 3.23.
+    """
+    productExternalReferences: [String!]
+
+    """
+    List of product IDs. Can't be combined with `productExternalReferences`.
+    """
+    products: [ID!]
   ): CollectionRemoveProducts @doc(category: "Products")
 
   """
@@ -25941,11 +25966,25 @@ input ProductCreateInput @doc(category: "Products") {
   """ID of the product's category."""
   category: ID
 
+  """
+  External reference of the product's category. Can't be combined with `category`.
+  
+  Added in Saleor 3.23.
+  """
+  categoryExternalReference: String
+
   """Determine if taxes are being charged for the product."""
   chargeTaxes: Boolean @deprecated(reason: "Use `Channel.taxConfiguration` to configure whether tax collection is enabled.")
 
   """List of IDs of collections that the product belongs to."""
   collections: [ID!]
+
+  """
+  List of external references of collections that the product belongs to. Can't be combined with `collections`.
+  
+  Added in Saleor 3.23.
+  """
+  collectionExternalReferences: [String!]
 
   """
   Product description.
@@ -26158,11 +26197,25 @@ input ProductBulkCreateInput @doc(category: "Products") {
   """ID of the product's category."""
   category: ID
 
+  """
+  External reference of the product's category. Can't be combined with `category`.
+  
+  Added in Saleor 3.23.
+  """
+  categoryExternalReference: String
+
   """Determine if taxes are being charged for the product."""
   chargeTaxes: Boolean @deprecated(reason: "Use `Channel.taxConfiguration` to configure whether tax collection is enabled.")
 
   """List of IDs of collections that the product belongs to."""
   collections: [ID!]
+
+  """
+  List of external references of collections that the product belongs to. Can't be combined with `collections`.
+  
+  Added in Saleor 3.23.
+  """
+  collectionExternalReferences: [String!]
 
   """
   Product description.
@@ -26448,11 +26501,25 @@ input ProductInput @doc(category: "Products") {
   """ID of the product's category."""
   category: ID
 
+  """
+  External reference of the product's category. Can't be combined with `category`.
+  
+  Added in Saleor 3.23.
+  """
+  categoryExternalReference: String
+
   """Determine if taxes are being charged for the product."""
   chargeTaxes: Boolean @deprecated(reason: "Use `Channel.taxConfiguration` to configure whether tax collection is enabled.")
 
   """List of IDs of collections that the product belongs to."""
   collections: [ID!]
+
+  """
+  List of external references of collections that the product belongs to. Can't be combined with `collections`.
+  
+  Added in Saleor 3.23.
+  """
+  collectionExternalReferences: [String!]
 
   """
   Product description.

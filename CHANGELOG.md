@@ -79,6 +79,11 @@ permissions.
   - Discounts: `voucherCataloguesAdd` and `voucherCataloguesRemove` accept `externalReference`; `promotionRuleCreate` accepts `promotionExternalReference` in its input.
   - Collections: `collectionAddProducts`, `collectionRemoveProducts` and `collectionReorderProducts` accept `collectionExternalReference`.
   - Errors for an invalid or unknown ID keep their current `field`: `voucherId` in `voucherCataloguesAdd` / `voucherCataloguesRemove` and `id` in `productVariantStocksCreate` / `productVariantStocksUpdate` / `productVariantStocksDelete`. Errors for an external reference are reported on the external reference argument (e.g. `externalReference`, `variantExternalReference`).
+- Product inputs and catalogue mutations can now reference categories, collections and products by external reference instead of ID:
+  - `productCreate`, `productUpdate` and `productBulkCreate` accept `categoryExternalReference` and `collectionExternalReferences`. Each replaces its ID counterpart (`category`, `collections`), so passing both returns an `INVALID` error.
+  - `categoryCreate` accepts `parentExternalReference` instead of `parent`.
+  - `collectionAddProducts` and `collectionRemoveProducts` accept `productExternalReferences` instead of `products`; exactly one of them must be given, and `products` is no longer required.
+  - Unknown references return a `NOT_FOUND` error on the external reference field, one per missing reference.
 
 ### Webhooks
 
