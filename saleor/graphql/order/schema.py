@@ -241,7 +241,15 @@ class OrderQueries(graphene.ObjectType):
             kwargs, OrderSortField.RANK, "OrderSortingInput", info
         )
         search = kwargs.get("search")
-        qs = resolve_orders(info, channel)
+        requestor = get_user_or_app_from_context(info.context)
+        requestor_has_access_to_all = has_one_of_permissions(
+            requestor, [OrderPermissions.MANAGE_ORDERS]
+        )
+        qs = resolve_orders(
+            info,
+            channel,
+            requestor_has_access_to_all=requestor_has_access_to_all,
+        )
         if search:
             qs = prefix_search(qs, search)
         qs = filter_connection_queryset(
