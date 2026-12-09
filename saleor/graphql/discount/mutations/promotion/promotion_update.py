@@ -55,6 +55,8 @@ class PromotionUpdate(ModelWithExtRefMutation):
         permissions = (DiscountPermissions.MANAGE_DISCOUNTS,)
         error_type_class = PromotionUpdateError
         doc_category = DOC_CATEGORY_DISCOUNTS
+        support_meta_field = True
+        support_private_meta_field = True
         webhook_events_info = [
             WebhookEventInfo(
                 type=WebhookEventAsyncType.PROMOTION_UPDATED,
@@ -76,8 +78,10 @@ class PromotionUpdate(ModelWithExtRefMutation):
         previous_end_date = instance.end_date
         data: dict = data["input"]
         cleaned_input: dict = cls.clean_input(info, instance, data)
+        metadata, private_metadata = cls.clean_metadata_input(cleaned_input)
         with transaction.atomic():
             instance = cls.construct_instance(instance, cleaned_input)
+            cls.validate_and_update_metadata(instance, metadata, private_metadata)
             cls.clean_instance(info, instance)
             clear_promotion_old_sale_id(instance)
             cls.save(info, instance, cleaned_input)
