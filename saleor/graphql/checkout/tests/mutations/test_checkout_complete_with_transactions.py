@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models.aggregates import Sum
 from django.test import override_settings
 from django.utils import timezone
+from freezegun import freeze_time
 from prices import TaxedMoney
 
 from .....account.models import Address
@@ -25,7 +26,7 @@ from .....checkout.fetch import (
 )
 from .....checkout.models import Checkout, CheckoutDelivery, CheckoutLine
 from .....checkout.payment_utils import update_checkout_payment_statuses
-from .....checkout.utils import add_voucher_to_checkout
+from .....checkout.utils import add_voucher_to_checkout, invalidate_checkout
 from .....core.taxes import TaxError, zero_money, zero_taxed_money
 from .....discount import DiscountType, DiscountValueType, RewardValueType
 from .....discount.models import (
@@ -44,17 +45,21 @@ from .....payment.model_helpers import get_subtotal
 from .....payment.transaction_item_calculations import recalculate_transaction_amounts
 from .....plugins.manager import PluginsManager, get_plugins_manager
 from .....product.models import (
+    Product,
     ProductChannelListing,
     ProductVariantChannelListing,
     VariantChannelListingPromotionRule,
 )
+from .....product.utils.variant_prices import update_discounted_prices_for_promotion
 from .....shipping.models import ShippingMethod
+from .....tax import TaxCalculationStrategy
 from .....tests import race_condition
 from .....warehouse.models import Reservation, Stock, WarehouseClickAndCollectOption
 from .....warehouse.tests.utils import get_available_quantity_for_stock
 from ....core.enums import PromoCodeRejectionReason
 from ....core.utils import to_global_id_or_none
 from ....tests.utils import get_graphql_content
+from .test_checkout_lines_update import MUTATION_CHECKOUT_LINES_UPDATE
 
 MUTATION_CHECKOUT_COMPLETE = """
     mutation checkoutComplete(
@@ -195,6 +200,95 @@ def prepare_checkout_for_test(
     checkout.save()
 
     return checkout
+
+
+@freeze_time("2026-01-15 12:00:00+00:00")
+def test_complete_with_voucher_rounded_to_zero_after_promotion_change(
+    user_api_client,
+    checkout_with_item,
+    product,
+    catalogue_promotion,
+    voucher_percentage,
+    address_usa,
+    transaction_item_generator,
+    transaction_events_generator,
+):
+    # given
+    checkout = checkout_with_item
+    product_type = product.product_type
+    product_type.is_shipping_required = False
+    product_type.save(update_fields=["is_shipping_required"])
+    tax_configuration = checkout.channel.tax_configuration
+    tax_configuration.tax_calculation_strategy = TaxCalculationStrategy.FLAT_RATES
+    tax_configuration.prices_entered_with_tax = True
+    tax_configuration.save(
+        update_fields=["tax_calculation_strategy", "prices_entered_with_tax"]
+    )
+    catalogue_promotion.start_date = timezone.now() - datetime.timedelta(days=1)
+    catalogue_promotion.end_date = timezone.now() + datetime.timedelta(days=1)
+    catalogue_promotion.save(update_fields=["start_date", "end_date"])
+    voucher = voucher_percentage
+    voucher.start_date = timezone.now() - datetime.timedelta(days=1)
+    voucher.usage_limit = 5
+    voucher.save(update_fields=["start_date", "usage_limit"])
+    code = voucher.codes.get()
+    assert code.used == 0
+    line = checkout.lines.get()
+    listing = line.variant.channel_listings.get(channel=checkout.channel)
+    assert line.quantity == 3
+    assert listing.price_amount == Decimal("10.00")
+    assert checkout.currency == "USD"
+    rule = catalogue_promotion.rules.get(reward_value_type=RewardValueType.PERCENTAGE)
+    products = Product.objects.filter(pk=product.pk)
+    update_discounted_prices_for_promotion(products)
+    manager = get_plugins_manager(allow_replica=False)
+    lines, _ = fetch_checkout_lines(checkout)
+    checkout_info = fetch_checkout_info(checkout, lines, manager)
+    invalidate_checkout(checkout_info, lines, manager, save=True)
+    add_voucher_to_checkout(manager, checkout_info, lines, voucher, code)
+    checkout.refresh_from_db()
+    assert checkout.discount_amount == Decimal("2.70")
+    rule.reward_value = Decimal("99.9")
+    rule.save(update_fields=["reward_value"])
+    update_discounted_prices_for_promotion(products)
+
+    # when
+    response = user_api_client.post_graphql(
+        MUTATION_CHECKOUT_LINES_UPDATE,
+        {
+            "id": to_global_id_or_none(checkout),
+            "lines": [{"variantId": to_global_id_or_none(line.variant), "quantity": 3}],
+        },
+    )
+    data = get_graphql_content(response)["data"]["checkoutLinesUpdate"]
+    assert data["errors"] == []
+    checkout.refresh_from_db()
+    checkout_discount = checkout.discount_amount
+    prepare_checkout_for_test(
+        checkout,
+        address_usa,
+        address_usa,
+        None,
+        transaction_item_generator,
+        transaction_events_generator,
+    )
+    response = user_api_client.post_graphql(
+        MUTATION_CHECKOUT_COMPLETE, {"id": to_global_id_or_none(checkout)}
+    )
+    data = get_graphql_content(response)["data"]["checkoutComplete"]
+    assert data["errors"] == []
+
+    # then
+    order = Order.objects.get()
+    code.refresh_from_db()
+    assert checkout_discount == Decimal("0.00")
+    assert order.voucher == voucher
+    assert order.voucher_code == code.code
+    assert code.used == 1
+    assert order.total.gross.amount == Decimal("0.03")
+    assert order.total.net.amount == Decimal("0.03")
+    assert order.total_charged == order.total.gross
+    assert order.discounts.count() == 0
 
 
 def test_checkout_without_any_transaction(
