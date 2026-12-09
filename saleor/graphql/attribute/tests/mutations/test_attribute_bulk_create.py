@@ -941,3 +941,63 @@ def test_attribute_bulk_create_customer_attribute_without_permission(
     assert len(errors) == 1
     assert errors[0]["code"] == AttributeBulkCreateErrorCode.REQUIRED.name
     assert not Attribute.objects.filter(slug="loyalty-level").exists()
+
+
+def test_with_metadata(
+    staff_api_client, permission_manage_product_types_and_attributes
+):
+    # given
+    staff_api_client.user.user_permissions.add(
+        permission_manage_product_types_and_attributes
+    )
+    metadata = {"public-key": "public-value"}
+    private_metadata = {"private-key": "private-value"}
+    valid_name = "Attribute with metadata"
+    invalid_name = "Attribute with empty metadata key"
+    attributes = [
+        {
+            "name": valid_name,
+            "type": AttributeTypeEnum.PRODUCT_TYPE.name,
+            "metadata": [
+                {"key": key, "value": value} for key, value in metadata.items()
+            ],
+            "privateMetadata": [
+                {"key": key, "value": value} for key, value in private_metadata.items()
+            ],
+        },
+        {
+            "name": invalid_name,
+            "type": AttributeTypeEnum.PRODUCT_TYPE.name,
+            "privateMetadata": [{"key": "", "value": "value"}],
+        },
+    ]
+
+    # when
+    response = staff_api_client.post_graphql(
+        ATTRIBUTE_BULK_CREATE_MUTATION,
+        {
+            "attributes": attributes,
+            "errorPolicy": ErrorPolicyEnum.REJECT_FAILED_ROWS.name,
+        },
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeBulkCreate"]
+    assert data["count"] == 1
+    valid_result, invalid_result = data["results"]
+    assert valid_result["errors"] == []
+    assert valid_result["attribute"]["name"] == valid_name
+    assert invalid_result == {
+        "errors": [
+            {
+                "path": "privateMetadata",
+                "code": AttributeBulkCreateErrorCode.REQUIRED.name,
+                "message": "Metadata key cannot be empty.",
+            }
+        ],
+        "attribute": None,
+    }
+    attribute = Attribute.objects.get(name=valid_name)
+    assert attribute.metadata == metadata
+    assert attribute.private_metadata == private_metadata
+    assert Attribute.objects.filter(name=invalid_name).exists() is False

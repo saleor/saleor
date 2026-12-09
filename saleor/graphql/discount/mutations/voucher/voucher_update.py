@@ -37,6 +37,8 @@ class VoucherUpdate(VoucherCreate, ModelWithExtRefMutation):
         permissions = (DiscountPermissions.MANAGE_DISCOUNTS,)
         error_type_class = DiscountError
         error_type_field = "discount_errors"
+        support_meta_field = True
+        support_private_meta_field = True
         webhook_events_info = [
             WebhookEventInfo(
                 type=WebhookEventAsyncType.VOUCHER_UPDATED,
@@ -162,11 +164,17 @@ class VoucherUpdate(VoucherCreate, ModelWithExtRefMutation):
 
     @classmethod
     def post_save_action(  # type: ignore[override]
-        cls, info: ResolveInfo, instance, codes_instances, cleaned_input
+        cls,
+        info: ResolveInfo,
+        instance,
+        codes_instances,
+        cleaned_input,
+        *,
+        metadata_updated: bool = False,
     ):
         manager = get_plugin_manager_promise(info.context).get()
 
-        if cleaned_input:
+        if cleaned_input or metadata_updated:
             cls.call_event(manager.voucher_updated, instance, instance.code)
         if codes_instances:
             cls.call_event(manager.voucher_codes_created, codes_instances)

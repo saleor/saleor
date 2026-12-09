@@ -132,6 +132,8 @@ class AttributeBulkUpdate(BaseMutation):
         description = "Updates attributes."
         doc_category = DOC_CATEGORY_ATTRIBUTES
         error_type_class = AttributeBulkUpdateError
+        support_meta_field = True
+        support_private_meta_field = True
         webhook_events_info = [
             WebhookEventInfo(
                 type=WebhookEventAsyncType.ATTRIBUTE_UPDATED,
@@ -501,10 +503,14 @@ class AttributeBulkUpdate(BaseMutation):
             fields = cleaned_input["fields"]
             remove_values = fields.pop("remove_values", [])
             add_values = fields.pop("add_values", [])
+            metadata_updated = False
 
             if fields:
                 try:
+                    metadata, private_metadata = cls.clean_metadata_input(fields)
                     attr = cls.construct_instance(attr, fields)
+                    cls.validate_and_update_metadata(attr, metadata, private_metadata)
+                    metadata_updated = bool(metadata.items or private_metadata.items)
                     cls.clean_instance(info, attr)
                 except ValidationError as exc:
                     for key, errors in exc.error_dict.items():
@@ -532,6 +538,7 @@ class AttributeBulkUpdate(BaseMutation):
                 "remove_values": remove_values,
                 "add_values": [],
                 "attribute_updated": True if fields else False,
+                "metadata_updated": metadata_updated,
                 "reference_types_updated": reference_types_update_data,
             }
 
@@ -675,6 +682,7 @@ class AttributeBulkUpdate(BaseMutation):
     @classmethod
     def save(cls, instances_data_with_errors_list: list[dict]):
         attributes_to_update: list = []
+        attributes_with_metadata_to_update: list = []
         values_to_create: list = []
         values_to_remove: list = []
         updated_attributes: list = []
@@ -693,6 +701,8 @@ class AttributeBulkUpdate(BaseMutation):
                 attributes_to_update.append(attribute)
             else:
                 updated_attributes.append(attribute)
+            if attribute_data.get("metadata_updated"):
+                attributes_with_metadata_to_update.append(attribute)
 
             values_to_remove.extend(attribute_data["remove_values"])
             values_to_create.extend(attribute_data["add_values"])
@@ -729,6 +739,11 @@ class AttributeBulkUpdate(BaseMutation):
                     "filterable_in_dashboard",
                     "external_reference",
                 ],
+            )
+            # Metadata is written only for rows that change it, so a concurrent
+            # metadata update of the other rows is not overwritten.
+            models.Attribute.objects.bulk_update(
+                attributes_with_metadata_to_update, ["metadata", "private_metadata"]
             )
             locked_ids = (
                 attribute_value_qs_select_for_update()

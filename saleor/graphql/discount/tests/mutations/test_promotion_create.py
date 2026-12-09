@@ -2297,3 +2297,100 @@ def test_promotion_create_without_catalogue_predicate(
     assert error["rulesLimitExceedBy"] is None
     assert error["giftsLimit"] is None
     assert error["giftsLimitExceedBy"] is None
+
+
+PROMOTION_CREATE_WITH_METADATA_MUTATION = """
+    mutation promotionCreate($input: PromotionCreateInput!) {
+        promotionCreate(input: $input) {
+            promotion {
+                id
+            }
+            errors {
+                field
+                code
+                message
+            }
+        }
+    }
+"""
+
+
+def test_create_with_metadata(staff_api_client, permission_manage_discounts, mocker):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.promotion_created")
+    promotion_input = {
+        "name": "Promotion with metadata",
+        "type": PromotionTypeEnum.CATALOGUE.name,
+    }
+    metadata = {"public-key": "public-value"}
+    private_metadata = {"private-key": "private-value"}
+    variables = {
+        "input": {
+            **promotion_input,
+            "metadata": [
+                {"key": key, "value": value} for key, value in metadata.items()
+            ],
+            "privateMetadata": [
+                {"key": key, "value": value} for key, value in private_metadata.items()
+            ],
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PROMOTION_CREATE_WITH_METADATA_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["promotionCreate"]
+    assert data["errors"] == []
+    instance = Promotion.objects.get(name=promotion_input["name"])
+    assert data["promotion"] == {
+        "id": graphene.Node.to_global_id("Promotion", instance.pk)
+    }
+    assert instance.metadata == metadata
+    assert instance.private_metadata == private_metadata
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_create_with_empty_metadata_key(
+    _case, input_field, staff_api_client, permission_manage_discounts, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.promotion_created")
+    promotion_input = {
+        "name": "Promotion with metadata",
+        "type": PromotionTypeEnum.CATALOGUE.name,
+    }
+    variables = {
+        "input": {**promotion_input, input_field: [{"key": "", "value": "value"}]}
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PROMOTION_CREATE_WITH_METADATA_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["promotionCreate"]
+    assert data["promotion"] is None
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": PromotionCreateErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+        }
+    ]
+    assert Promotion.objects.filter(name=promotion_input["name"]).exists() is False
+    webhook.assert_not_called()

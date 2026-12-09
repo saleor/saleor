@@ -834,3 +834,85 @@ def test_update_voucher_usage_limit_order_with_given_voucher_code_exists(
     errors = content["data"]["voucherUpdate"]["errors"]
     assert not errors
     assert content["data"]["voucherUpdate"]["voucher"]["usageLimit"] == usage_limit
+
+
+def test_update_with_metadata(
+    staff_api_client, voucher, permission_manage_discounts, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.voucher_updated")
+    voucher.store_value_in_metadata({"existing-key": "existing-value"})
+    voucher.store_value_in_private_metadata({"existing-private-key": "value"})
+    voucher.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Voucher", voucher.pk),
+        "input": {
+            "metadata": [{"key": "public-key", "value": "public-value"}],
+            "privateMetadata": [{"key": "private-key", "value": "private-value"}],
+        },
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        UPDATE_VOUCHER_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["voucherUpdate"]
+    assert data["errors"] == []
+    voucher.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert voucher.metadata == {
+        "existing-key": "existing-value",
+        "public-key": "public-value",
+    }
+    assert voucher.private_metadata == {
+        "existing-private-key": "value",
+        "private-key": "private-value",
+    }
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_update_with_empty_metadata_key(
+    _case, input_field, staff_api_client, voucher, permission_manage_discounts, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.voucher_updated")
+    original_metadata = {"existing-key": "existing-value"}
+    voucher.store_value_in_metadata(original_metadata)
+    voucher.store_value_in_private_metadata(original_metadata)
+    voucher.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Voucher", voucher.pk),
+        "input": {input_field: [{"key": "", "value": "value"}]},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        UPDATE_VOUCHER_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["voucherUpdate"]
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": DiscountErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+            "voucherCodes": None,
+        }
+    ]
+    voucher.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert voucher.metadata == original_metadata
+    assert voucher.private_metadata == original_metadata
+    webhook.assert_not_called()

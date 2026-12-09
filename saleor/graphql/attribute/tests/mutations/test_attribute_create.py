@@ -1929,3 +1929,87 @@ def test_create_customer_attribute_without_customer_type_permission(
     # then
     assert_no_permission(response)
     assert not Attribute.objects.filter(slug=slugify(attribute_name)).exists()
+
+
+def test_create_with_metadata(
+    staff_api_client, permission_manage_product_types_and_attributes, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.attribute_created")
+    attribute_input = {
+        "name": "Attribute with metadata",
+        "type": AttributeTypeEnum.PRODUCT_TYPE.name,
+    }
+    metadata = {"public-key": "public-value"}
+    private_metadata = {"private-key": "private-value"}
+    variables = {
+        "input": {
+            **attribute_input,
+            "metadata": [
+                {"key": key, "value": value} for key, value in metadata.items()
+            ],
+            "privateMetadata": [
+                {"key": key, "value": value} for key, value in private_metadata.items()
+            ],
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        CREATE_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_product_types_and_attributes],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeCreate"]
+    assert data["errors"] == []
+    instance = Attribute.objects.get(name=attribute_input["name"])
+    assert instance.metadata == metadata
+    assert instance.private_metadata == private_metadata
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_create_with_empty_metadata_key(
+    _case,
+    input_field,
+    staff_api_client,
+    permission_manage_product_types_and_attributes,
+    mocker,
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.attribute_created")
+    attribute_input = {
+        "name": "Attribute with metadata",
+        "type": AttributeTypeEnum.PRODUCT_TYPE.name,
+    }
+    variables = {
+        "input": {**attribute_input, input_field: [{"key": "", "value": "value"}]}
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        CREATE_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_product_types_and_attributes],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["attributeCreate"]
+    assert data["attribute"] is None
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": AttributeErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+        }
+    ]
+    assert Attribute.objects.filter(name=attribute_input["name"]).exists() is False
+    webhook.assert_not_called()

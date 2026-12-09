@@ -10,12 +10,13 @@ from ....product.utils.search_helpers import (
 from ....webhook.event_types import WebhookEventAsyncType
 from ...core import ResolveInfo
 from ...core.context import ChannelContext
-from ...core.descriptions import ADDED_IN_322, DEPRECATED_IN_3X_INPUT
+from ...core.descriptions import ADDED_IN_322, ADDED_IN_323, DEPRECATED_IN_3X_INPUT
 from ...core.doc_category import DOC_CATEGORY_ATTRIBUTES
 from ...core.enums import MeasurementUnitsEnum
 from ...core.mutations import ModelWithExtRefMutation
 from ...core.types import AttributeError, BaseInputObjectType, NonNullList
 from ...core.utils import WebhookEventInfo
+from ...meta.inputs import MetadataInput, MetadataInputDescription
 from ...plugins.dataloaders import get_plugin_manager_promise
 from ..descriptions import (
     DASHBOARD_FLAG_DEPRECATION_REASON,
@@ -108,6 +109,22 @@ class AttributeUpdateInput(BaseInputObjectType):
             + ADDED_IN_322
         ),
     )
+    metadata = NonNullList(
+        MetadataInput,
+        description=(
+            "Fields required to update the attribute metadata. "
+            f"{MetadataInputDescription.PUBLIC_METADATA_INPUT}" + ADDED_IN_323
+        ),
+        required=False,
+    )
+    private_metadata = NonNullList(
+        MetadataInput,
+        description=(
+            "Fields required to update the attribute private metadata. "
+            f"{MetadataInputDescription.PRIVATE_METADATA_INPUT}" + ADDED_IN_323
+        ),
+        required=False,
+    )
 
     class Meta:
         doc_category = DOC_CATEGORY_ATTRIBUTES
@@ -148,6 +165,8 @@ class AttributeUpdate(AttributeMixin, ModelWithExtRefMutation):
         )
         error_type_class = AttributeError
         error_type_field = "attribute_errors"
+        support_meta_field = True
+        support_private_meta_field = True
         webhook_events_info = [
             WebhookEventInfo(
                 type=WebhookEventAsyncType.ATTRIBUTE_UPDATED,
@@ -192,6 +211,7 @@ class AttributeUpdate(AttributeMixin, ModelWithExtRefMutation):
         cls.clean_attribute(instance, cleaned_input)
         cls.clean_values(cleaned_input, instance)
         remove_values = cls.clean_remove_values(cleaned_input, instance)
+        metadata, private_metadata = cls.clean_metadata_input(cleaned_input)
         product_ids = get_product_ids_to_search_index_update_for_attribute_values(
             remove_values
         )
@@ -201,6 +221,7 @@ class AttributeUpdate(AttributeMixin, ModelWithExtRefMutation):
 
         # Construct the attribute
         instance = cls.construct_instance(instance, cleaned_input)
+        cls.validate_and_update_metadata(instance, metadata, private_metadata)
         cls.clean_instance(info, instance)
 
         # Commit it
