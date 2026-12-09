@@ -413,7 +413,8 @@ def refund_gift_card_transaction(
 ):
     """Refund funds to a gift card which previously were charged from the same gift card.
 
-    If gift card no longer exists refund fails.
+    If gift card no longer exists, or nothing charged is left to refund, refund fails.
+    The refunded amount is capped to the charged amount left on the transaction.
     """
     amount = request_event.amount_value
 
@@ -432,41 +433,50 @@ def refund_gift_card_transaction(
         )
         return
 
-    try:
-        with transaction.atomic():
-            gift_card = (
-                GiftCard.objects.filter(id=transaction_item.gift_card_id)
-                .select_for_update()
-                .get()
-            )
-            previous_balance = gift_card.current_balance_amount
-            gift_card.current_balance_amount = F("current_balance_amount") + amount
-            gift_card.save(update_fields=["current_balance_amount"])
+    with transaction.atomic():
+        gift_card = (
+            GiftCard.objects.filter(id=transaction_item.gift_card_id)
+            .select_for_update()
+            .first()
+        )
+        if gift_card is not None:
+            # The charged value read by the caller can be outdated when two refunds
+            # of the same transaction run at the same time. Every refund waits for
+            # the gift card lock above and saves its result before releasing it, so
+            # the value read here already includes the refunds that went first.
+            charged_value = TransactionItem.objects.values_list(
+                "charged_value", flat=True
+            ).get(pk=transaction_item.pk)
+            if charged_value <= 0:
+                response["message"] = "No charged amount left to refund."
+            else:
+                amount = min(amount, charged_value)
+                previous_balance = gift_card.current_balance_amount
+                gift_card.current_balance_amount = (
+                    F("current_balance_amount") + amount
+                )
+                gift_card.save(update_fields=["current_balance_amount"])
 
-            gift_card_refunded_in_order_event(
-                gift_card=gift_card,
-                order=transaction_item.order,
-                previous_balance=previous_balance,
-                current_balance=previous_balance + amount,
-                user=user,
-                app=app,
-            )
-    except GiftCard.DoesNotExist:
-        # Gift card must have been just deleted.
-        # Eat the exception, failure response dict is already prepared.
-        pass
-    else:
-        response = {
-            "result": TransactionEventType.REFUND_SUCCESS.upper(),
-            "pspReference": str(uuid4()),
-            "amount": amount,
-        }
+                gift_card_refunded_in_order_event(
+                    gift_card=gift_card,
+                    order=transaction_item.order,
+                    previous_balance=previous_balance,
+                    current_balance=previous_balance + amount,
+                    user=user,
+                    app=app,
+                )
 
-        if amount >= transaction_item.charged_value:
-            response["actions"] = []
+                response = {
+                    "result": TransactionEventType.REFUND_SUCCESS.upper(),
+                    "pspReference": str(uuid4()),
+                    "amount": amount,
+                }
 
-    create_transaction_event_from_request_and_webhook_response(
-        request_event,
-        None,
-        transaction_webhook_response=response,
-    )
+                if amount >= charged_value:
+                    response["actions"] = []
+
+        create_transaction_event_from_request_and_webhook_response(
+            request_event,
+            None,
+            transaction_webhook_response=response,
+        )
