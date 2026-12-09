@@ -1145,7 +1145,7 @@ def test_staff_query_user_by_id_without_permission_for_federation(
     assert content["data"]["_entities"] == [None]
 
 
-def test_app_with_matching_user_id_can_query_user_for_federation(customer_user):
+def test_app_with_matching_user_id_cannot_query_user_for_federation(customer_user):
     # given
     app = App.objects.create(
         pk=customer_user.pk,

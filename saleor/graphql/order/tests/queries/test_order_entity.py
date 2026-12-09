@@ -82,7 +82,7 @@ def test_staff_query_order_by_id_without_permission_for_federation(
     assert content["data"]["_entities"] == [None]
 
 
-def test_app_without_manage_orders_permission_can_query_order_for_federation(
+def test_app_without_manage_orders_permission_cannot_query_order_for_federation(
     app_api_client, fulfilled_order, permission_manage_orders
 ):
     # given
