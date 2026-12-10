@@ -80,5 +80,5 @@ The following releases of Saleor are currently supported.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| ≥ 3.22  | :white_check_mark: |
-| < 3.22  | :x:                |
+| ≥ 3.23  | :white_check_mark: |
+| < 3.23  | :x:                |
