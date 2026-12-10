@@ -412,28 +412,41 @@ def deallocate_stock(
             not_dellocated_lines.append(order_line)
 
     allocations_before_update = list(
-        Allocation.objects.filter(
-            id__in=[a.id for a in allocations_to_update]
-        ).annotate_stock_available_quantity()
+        Allocation.objects.filter(id__in=[a.id for a in allocations_to_update])
+        .select_related("stock")
+        .annotate_stock_available_quantity()
     )
 
     Allocation.objects.bulk_update(allocations_to_update, ["quantity_allocated"])
+
+    # One grouped query instead of one `available_quantity_for_stock` per allocation.
+    allocated_by_stock: dict[int, int] = dict(
+        Allocation.objects.filter(
+            stock_id__in={a.stock_id for a in allocations_before_update}
+        )
+        .values("stock_id")
+        .annotate(total_allocated=Sum("quantity_allocated"))
+        .values_list("stock_id", "total_allocated")
+    )
 
     legacy_stock_availability = (
         site_settings.use_legacy_shipping_zone_stock_availability
     )
     back_in_stock_stocks: list[Stock] = []
     for allocation_before_update in allocations_before_update:
-        available_stock_now = Allocation.objects.available_quantity_for_stock(
-            allocation_before_update.stock
+        stock = allocation_before_update.stock
+        available_stock_now = max(
+            stock.quantity - (allocated_by_stock.get(stock.pk) or 0), 0
         )
         if (
             allocation_before_update.stock_available_quantity <= 0
             and available_stock_now > 0
         ):
             transaction.on_commit(
-                lambda: trigger_product_variant_back_in_stock(
-                    allocation_before_update.stock, requestor=requestor
+                partial(
+                    trigger_product_variant_back_in_stock,
+                    allocation_before_update.stock,
+                    requestor=requestor,
                 )
             )
             back_in_stock_stocks.append(allocation_before_update.stock)
@@ -786,11 +799,15 @@ def deallocate_stock_for_orders(
         site_settings.use_legacy_shipping_zone_stock_availability
     )
     back_in_stock_stocks: list[Stock] = []
-    for allocation in allocations_for_back_in_stock.annotate_stock_available_quantity():
+    for allocation in allocations_for_back_in_stock.select_related(
+        "stock"
+    ).annotate_stock_available_quantity():
         if allocation.stock_available_quantity <= 0:
             transaction.on_commit(
-                lambda: trigger_product_variant_back_in_stock(
-                    allocation.stock, requestor=requestor
+                partial(
+                    trigger_product_variant_back_in_stock,
+                    allocation.stock,
+                    requestor=requestor,
                 )
             )
             back_in_stock_stocks.append(allocation.stock)
