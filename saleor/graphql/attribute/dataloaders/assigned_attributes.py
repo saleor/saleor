@@ -136,6 +136,7 @@ class AttributeByProductIdAndAttributeSlugLoader(
         product_ids = [product_id for product_id, _ in keys]
         attribute_slugs = [attribute_slug for _, attribute_slug in keys]
 
+        @allow_writer_in_context(self.context)
         def with_attributes_and_products(
             data: tuple[list[product_models.Product], list[Attribute]],
         ):
@@ -199,6 +200,7 @@ class AttributeByProductVariantIdAndAttributeSlugLoader(
         variant_ids = [variant_id for variant_id, _ in keys]
         attribute_slugs = [attribute_slug for _, attribute_slug in keys]
 
+        @allow_writer_in_context(self.context)
         def with_attributes_and_products(
             data: tuple[list[product_models.Product], list[Attribute]],
         ):
@@ -471,6 +473,7 @@ class AttributeByPageIdAndAttributeSlugLoader(
         page_ids = [page_id for page_id, _ in keys]
         attribute_slugs = [attribute_slug for _, attribute_slug in keys]
 
+        @allow_writer_in_context(self.context)
         def with_pages_and_attributes(
             data: tuple[list[page_models.Page], list[Attribute]],
         ):
