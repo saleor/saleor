@@ -41,9 +41,9 @@ class UserAvatarUpdate(BaseMutation):
         data["image"] = info.context.FILES.get(data["image"])
         image_data = clean_image_file(data, "image", AccountErrorCode)
         if user.avatar:
-            user.avatar.delete()
+            user.avatar.delete(save=False)
             thumbnail_models.Thumbnail.objects.filter(user_id=user.id).delete()
         user.avatar = image_data
-        user.save()
+        user.save(update_fields=["avatar", "updated_at"])
 
         return UserAvatarUpdate(user=user)

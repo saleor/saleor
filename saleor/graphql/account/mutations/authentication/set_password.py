@@ -109,8 +109,9 @@ class SetPassword(CreateToken):
             password_validation.validate_password(password, user)
         except ValidationError as e:
             raise ValidationError({"password": e}) from e
-        fields_to_save = ["password", "updated_at"]
+        fields_to_save = ["password", "is_password_change_required", "updated_at"]
         user.set_password(password)
+        user.is_password_change_required = False
         # To reset the password user need to process the token sent separately by email,
         # so we can be sure that the user has access to email account and can be
         # confirmed.

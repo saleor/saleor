@@ -1486,3 +1486,53 @@ def test_user_orders_where_filter_no_permission(
 
     # then
     assert_no_permission(response)
+
+
+USER_IS_PASSWORD_CHANGE_REQUIRED_QUERY = """
+    query User($id: ID!) {
+        user(id: $id) {
+            isPasswordChangeRequired
+        }
+    }
+"""
+
+
+@pytest.mark.parametrize("is_password_change_required", [True, False])
+def test_query_user_is_password_change_required(
+    is_password_change_required,
+    staff_api_client,
+    permission_manage_staff,
+    admin_user,
+):
+    # given
+    admin_user.is_password_change_required = is_password_change_required
+    admin_user.save(update_fields=["is_password_change_required"])
+    staff_api_client.user.user_permissions.add(permission_manage_staff)
+    variables = {"id": graphene.Node.to_global_id("User", admin_user.pk)}
+
+    # when
+    response = staff_api_client.post_graphql(
+        USER_IS_PASSWORD_CHANGE_REQUIRED_QUERY,
+        variables,
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["user"]
+    assert data["isPasswordChangeRequired"] is is_password_change_required
+
+
+def test_query_user_is_password_change_required_without_manage_staff(
+    staff_api_client, permission_manage_users, customer_user
+):
+    # given
+    staff_api_client.user.user_permissions.add(permission_manage_users)
+    variables = {"id": graphene.Node.to_global_id("User", customer_user.pk)}
+
+    # when
+    response = staff_api_client.post_graphql(
+        USER_IS_PASSWORD_CHANGE_REQUIRED_QUERY,
+        variables,
+    )
+
+    # then
+    assert_no_permission(response)

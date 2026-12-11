@@ -466,6 +466,15 @@ class User(ModelObjectType[models.User]):
         required=True,
         description="Determines if user has confirmed email.",
     )
+    is_password_change_required = PermissionsField(
+        graphene.Boolean,
+        required=True,
+        description=(
+            "Determines if the user must set a new password, after a password reset "
+            "was forced with `staffForcePasswordReset`." + ADDED_IN_323
+        ),
+        permissions=[AccountPermissions.MANAGE_STAFF],
+    )
     addresses = NonNullList(
         Address, description="List of all user's addresses.", required=True
     )
@@ -800,6 +809,10 @@ class User(ModelObjectType[models.User]):
     @staticmethod
     def resolve_note(root: models.User, _info: ResolveInfo):
         return root.note
+
+    @staticmethod
+    def resolve_is_password_change_required(root: models.User, _info: ResolveInfo):
+        return root.is_password_change_required
 
     @staticmethod
     def resolve_events(root: models.User, info: ResolveInfo):

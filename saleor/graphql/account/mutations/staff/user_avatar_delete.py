@@ -26,6 +26,7 @@ class UserAvatarDelete(BaseMutation):
     def perform_mutation(cls, _root, info: ResolveInfo, /):
         user = info.context.user
         user = cast(models.User, user)
-        user.avatar.delete()
+        user.avatar.delete(save=False)
+        user.save(update_fields=["avatar", "updated_at"])
         thumbnail_models.Thumbnail.objects.filter(user_id=user.id).delete()
         return UserAvatarDelete(user=user)

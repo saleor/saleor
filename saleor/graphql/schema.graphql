@@ -3454,6 +3454,15 @@ type User implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   """Determines if user has confirmed email."""
   isConfirmed: Boolean!
 
+  """
+  Determines if the user must set a new password, after a password reset was forced with `staffForcePasswordReset`.
+  
+  Added in Saleor 3.23.
+  
+  Requires one of the following permissions: MANAGE_STAFF.
+  """
+  isPasswordChangeRequired: Boolean!
+
   """List of all user's addresses."""
   addresses: [Address!]!
 
@@ -23609,6 +23618,27 @@ type Mutation {
   ): StaffDelete @doc(category: "Users") @webhookEventsInfo(asyncEvents: [STAFF_DELETED], syncEvents: [])
 
   """
+  Logs a staff user out of all sessions and invalidates their password. The user receives an email with a link to set a new password and can't log in with a password until they do. Fails for a user with a pending reset; they can request a new link with `requestPasswordReset`. Only users with a password can be targeted; users signing in through an external identity provider (OIDC) must be signed out at the provider.
+  
+  Added in Saleor 3.23. 
+  
+  Requires one of the following permissions: MANAGE_STAFF.
+  
+  Triggers the following webhook events:
+  - NOTIFY_USER (async): A notification for setting a new password.
+  - STAFF_SET_PASSWORD_REQUESTED (async): Setting a new password for the staff account is requested.
+  """
+  staffForcePasswordReset(
+    """ID of a staff user."""
+    id: ID!
+
+    """
+    URL of a view where the user should be redirected to set a new password. URL in RFC 1808 format.
+    """
+    redirectUrl: String!
+  ): StaffForcePasswordReset @doc(category: "Users") @webhookEventsInfo(asyncEvents: [NOTIFY_USER, STAFF_SET_PASSWORD_REQUESTED], syncEvents: [])
+
+  """
   Deletes staff users. Apps are not allowed to perform this mutation. 
   
   Requires one of the following permissions: MANAGE_STAFF.
@@ -36058,6 +36088,46 @@ type StaffDelete @doc(category: "Users") @webhookEventsInfo(asyncEvents: [STAFF_
   staffErrors: [StaffError!]! @deprecated(reason: "Use `errors` field instead.")
   errors: [StaffError!]!
   user: User
+}
+
+"""
+Logs a staff user out of all sessions and invalidates their password. The user receives an email with a link to set a new password and can't log in with a password until they do. Fails for a user with a pending reset; they can request a new link with `requestPasswordReset`. Only users with a password can be targeted; users signing in through an external identity provider (OIDC) must be signed out at the provider.
+
+Added in Saleor 3.23. 
+
+Requires one of the following permissions: MANAGE_STAFF.
+
+Triggers the following webhook events:
+- NOTIFY_USER (async): A notification for setting a new password.
+- STAFF_SET_PASSWORD_REQUESTED (async): Setting a new password for the staff account is requested.
+"""
+type StaffForcePasswordReset @doc(category: "Users") @webhookEventsInfo(asyncEvents: [NOTIFY_USER, STAFF_SET_PASSWORD_REQUESTED], syncEvents: []) {
+  """The staff user that was logged out."""
+  user: User
+  errors: [StaffForcePasswordResetError!]!
+}
+
+type StaffForcePasswordResetError @doc(category: "Users") {
+  """
+  Name of a field that caused the error. A value of `null` indicates that the error isn't associated with a particular field.
+  """
+  field: String
+
+  """The error message."""
+  message: String
+
+  """The error code."""
+  code: StaffForcePasswordResetErrorCode!
+}
+
+enum StaffForcePasswordResetErrorCode @doc(category: "Users") {
+  GRAPHQL_ERROR
+  INVALID
+  NO_PASSWORD
+  NOT_FOUND
+  NOT_STAFF_USER
+  OUT_OF_SCOPE_USER
+  PASSWORD_RESET_PENDING
 }
 
 """
