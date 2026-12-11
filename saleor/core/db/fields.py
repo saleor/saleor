@@ -2,11 +2,12 @@ from collections.abc import Callable
 from decimal import Decimal
 from functools import total_ordering
 
-import orjson
 from django.core import validators
 from django.db.models import Field, JSONField
 from django.db.models.expressions import Expression
 from prices import Money, TaxedMoney
+
+from ..utils.json_serializer import json_encode
 
 
 class SanitizedJSONField(JSONField):
@@ -26,9 +27,7 @@ class SanitizedJSONField(JSONField):
         """Sanitize the value for saving using the passed sanitizer."""
         if isinstance(value, Expression):
             return value
-        return orjson.dumps(
-            self._sanitizer_method(value), option=orjson.OPT_UTC_Z
-        ).decode("utf-8")
+        return json_encode(self._sanitizer_method(value))
 
 
 @total_ordering
