@@ -90,7 +90,7 @@ def default_serializer(obj):
             r = r.removesuffix("+00:00") + "Z"
         return r
 
-    if isinstance(obj, datetime.date):
+    if isinstance(obj, datetime.date | datetime.time):
         return obj.isoformat()
 
     raise TypeError
