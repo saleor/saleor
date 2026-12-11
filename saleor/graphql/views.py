@@ -8,8 +8,9 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.cache import cache
-from django.core.exceptions import RequestDataTooBig
+from django.core.exceptions import ImproperlyConfigured, RequestDataTooBig
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
+from django.http import JsonResponse as BuiltinJSONResponse
 from django.shortcuts import render
 from django.views.generic import View
 from graphql import GraphQLBackend, GraphQLDocument, GraphQLSchema
@@ -84,7 +85,7 @@ def default_serializer(obj):
     raise TypeError
 
 
-class JsonResponse(HttpResponse):
+class JsonResponseMeteorJSON(HttpResponse):
     def __init__(
         self,
         data,
@@ -99,6 +100,18 @@ class JsonResponse(HttpResponse):
         kwargs.setdefault("content_type", "application/json")
         data = json_encode(data, default=default_serializer)
         super().__init__(content=data, **kwargs)
+
+
+T_JSON_RESPONSE = JsonResponseMeteorJSON | BuiltinJSONResponse
+
+
+def get_json_response_cls() -> type[T_JSON_RESPONSE]:
+    match settings.JSON_ENCODER:
+        case "meteorjson":
+            return JsonResponseMeteorJSON
+        case "builtin":
+            return BuiltinJSONResponse
+    raise ImproperlyConfigured("Unknown JSON encoding mode", settings.JSON_ENCODER)
 
 
 class GraphQLView(View):
@@ -188,11 +201,11 @@ class GraphQLView(View):
             },
         )
 
-    def _handle_query(self, request: HttpRequest) -> JsonResponse:
+    def _handle_query(self, request: HttpRequest) -> T_JSON_RESPONSE:
         try:
             data = self.parse_body(request)
         except RequestDataTooBig:
-            return JsonResponse(
+            return get_json_response_cls()(
                 data={
                     "errors": [
                         self.format_error(
@@ -203,7 +216,7 @@ class GraphQLView(View):
                 status=413,
             )
         except ValueError:
-            return JsonResponse(
+            return get_json_response_cls()(
                 data={
                     "errors": [
                         self.format_error(GraphQLError("Unable to parse query."))
@@ -216,7 +229,7 @@ class GraphQLView(View):
         if isinstance(data, list):
             batch_size = len(data)
             if batch_size > settings.GRAPHQL_BATCH_MAX_COUNT:
-                return JsonResponse(
+                return get_json_response_cls()(
                     data={
                         "errors": [
                             self.format_error(
@@ -235,9 +248,9 @@ class GraphQLView(View):
             status_code = max((code for response, code in responses), default=200)
         else:
             result, status_code = self.get_response(request, data)
-        return JsonResponse(data=result, status=status_code, safe=False)
+        return get_json_response_cls()(data=result, status=status_code, safe=False)
 
-    def handle_query(self, request: HttpRequest) -> JsonResponse:
+    def handle_query(self, request: HttpRequest) -> T_JSON_RESPONSE:
         request_start_time = time.monotonic()
         with (
             tracer.extract_context(request.headers) as context,
