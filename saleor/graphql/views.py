@@ -606,9 +606,8 @@ class GraphQLView(View):
             operation_name = None
 
         if request.content_type == "multipart/form-data":
-            # Note: cast() are lying, this is a bug
-            operations = cast(dict, json_decode(data.get("operations", "{}")))
-            files_map = cast(dict, json_decode(data.get("map", "{}")))
+            operations = json_decode(data.get("operations", "{}"))
+            files_map = json_decode(data.get("map", "{}"))
             for file_key in files_map:
                 # file key is which file it is in the form-data
                 file_instances = files_map[file_key]
