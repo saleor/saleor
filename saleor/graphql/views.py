@@ -1,16 +1,17 @@
+import datetime
 import decimal
 import hashlib
 import importlib
 import time
+import uuid
 from inspect import isclass
 from typing import Any, cast
 from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.cache import cache
-from django.core.exceptions import ImproperlyConfigured, RequestDataTooBig
+from django.core.exceptions import RequestDataTooBig
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.http import JsonResponse as BuiltinJSONResponse
 from django.shortcuts import render
 from django.views.generic import View
 from graphql import GraphQLBackend, GraphQLDocument, GraphQLSchema
@@ -80,12 +81,22 @@ STOREFRONT_TRAFFIC_BLOCKED_RESPONSE: GraphQLOperationResult = {
 
 
 def default_serializer(obj):
-    if isinstance(obj, decimal.Decimal):
+    if isinstance(obj, decimal.Decimal | uuid.UUID):
         return str(obj)
+
+    if isinstance(obj, datetime.datetime):
+        r = obj.isoformat()
+        if r.endswith("+00:00"):
+            r = r.removesuffix("+00:00") + "Z"
+        return r
+
+    if isinstance(obj, datetime.date):
+        return obj.isoformat()
+
     raise TypeError
 
 
-class JsonResponseMeteorJSON(HttpResponse):
+class JsonResponse(HttpResponse):
     def __init__(
         self,
         data,
@@ -100,18 +111,6 @@ class JsonResponseMeteorJSON(HttpResponse):
         kwargs.setdefault("content_type", "application/json")
         data = json_encode(data, default=default_serializer)
         super().__init__(content=data, **kwargs)
-
-
-T_JSON_RESPONSE = JsonResponseMeteorJSON | BuiltinJSONResponse
-
-
-def get_json_response_cls() -> type[T_JSON_RESPONSE]:
-    match settings.JSON_ENCODER:
-        case "meteorjson":
-            return JsonResponseMeteorJSON
-        case "builtin":
-            return BuiltinJSONResponse
-    raise ImproperlyConfigured("Unknown JSON encoding mode", settings.JSON_ENCODER)
 
 
 class GraphQLView(View):
@@ -201,11 +200,11 @@ class GraphQLView(View):
             },
         )
 
-    def _handle_query(self, request: HttpRequest) -> T_JSON_RESPONSE:
+    def _handle_query(self, request: HttpRequest) -> JsonResponse:
         try:
             data = self.parse_body(request)
         except RequestDataTooBig:
-            return get_json_response_cls()(
+            return JsonResponse(
                 data={
                     "errors": [
                         self.format_error(
@@ -216,7 +215,7 @@ class GraphQLView(View):
                 status=413,
             )
         except ValueError:
-            return get_json_response_cls()(
+            return JsonResponse(
                 data={
                     "errors": [
                         self.format_error(GraphQLError("Unable to parse query."))
@@ -229,7 +228,7 @@ class GraphQLView(View):
         if isinstance(data, list):
             batch_size = len(data)
             if batch_size > settings.GRAPHQL_BATCH_MAX_COUNT:
-                return get_json_response_cls()(
+                return JsonResponse(
                     data={
                         "errors": [
                             self.format_error(
@@ -248,9 +247,9 @@ class GraphQLView(View):
             status_code = max((code for response, code in responses), default=200)
         else:
             result, status_code = self.get_response(request, data)
-        return get_json_response_cls()(data=result, status=status_code, safe=False)
+        return JsonResponse(data=result, status=status_code, safe=False)
 
-    def handle_query(self, request: HttpRequest) -> T_JSON_RESPONSE:
+    def handle_query(self, request: HttpRequest) -> JsonResponse:
         request_start_time = time.monotonic()
         with (
             tracer.extract_context(request.headers) as context,

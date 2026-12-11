@@ -1,16 +1,15 @@
 import json
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
 import graphene
 import pytest
 from django.core.exceptions import ImproperlyConfigured
-from django.http import JsonResponse as BuiltinJSONResponse
 from graphql.backend.core import GraphQLCoreBackend
 
 from ..core.scalars import JSON
-from ..views import GraphQLView, JsonResponseMeteorJSON, get_json_response_cls
+from ..views import GraphQLView, JsonResponse
 from .utils import get_graphql_content
 
 pytestmark = pytest.mark.parametrize(
@@ -60,22 +59,11 @@ def test_response_serializes_decimal_and_unicode(_case, encoder, decoder):
     name = "Za\u017c\u00f3\u0142\u0107 \U0001f6d2"
 
     # when
-    response = get_json_response_cls()({"amount": amount, "name": name})
+    response = JsonResponse({"amount": amount, "name": name})
 
     # then
     assert response["Content-Type"] == "application/json"
     assert json.loads(response.content) == {"amount": str(amount), "name": name}
-
-
-def test_response_class_matches_encoder(_case, encoder, decoder):
-    # when
-    response_cls = get_json_response_cls()
-
-    # then
-    expected_cls = (
-        BuiltinJSONResponse if encoder == "builtin" else JsonResponseMeteorJSON
-    )
-    assert response_cls is expected_cls
 
 
 @pytest.mark.parametrize(
@@ -86,6 +74,7 @@ def test_response_class_matches_encoder(_case, encoder, decoder):
             UUID("d79368c8-d47c-47e1-a072-08bca05e4d7b"),
             "d79368c8-d47c-47e1-a072-08bca05e4d7b",
         ),
+        ("date", date(2026, 1, 2), "2026-01-02"),
         (
             "naive_datetime",
             datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC).replace(tzinfo=None),
@@ -107,7 +96,7 @@ def test_response_serializes_uuid_and_datetime(
     _case, encoder, decoder, _value_case, value, expected
 ):
     # when
-    response = get_json_response_cls()({"items": [{"value": value}]})
+    response = JsonResponse({"items": [{"value": value}]})
 
     # then
     assert response.status_code == 200
@@ -117,16 +106,13 @@ def test_response_serializes_uuid_and_datetime(
 def test_response_datetime_precision(_case, encoder, decoder):
     # given
     timestamp = datetime(2026, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
-    expected = {
-        "builtin": "2026-01-02T03:04:05.123Z",
-        "meteorjson": "2026-01-02T03:04:05.123456Z",
-    }
+    expected = "2026-01-02T03:04:05.123456Z"
 
     # when
-    response = get_json_response_cls()({"created": timestamp})
+    response = JsonResponse({"created": timestamp})
 
     # then
-    assert json.loads(response.content) == {"created": expected[encoder]}
+    assert json.loads(response.content) == {"created": expected}
 
 
 class SerializationQuery(graphene.ObjectType):
@@ -185,7 +171,7 @@ def test_unknown_encoder_reports_encoder_setting(_case, encoder, decoder, settin
 
     # when
     with pytest.raises(ImproperlyConfigured) as exc:
-        get_json_response_cls()
+        JsonResponse({"value": "test"})
 
     # then
     assert exc.value.args == ("Unknown JSON encoding mode", unknown_encoder)

@@ -56,13 +56,8 @@ NOT_EXISTS_IDS_CATEGORIES_QUERY = """
 """
 
 
-@pytest.mark.parametrize(
-    ("_case", "backend"),
-    [("builtin", "builtin"), ("meteorjson", "meteorjson")],
-)
-def test_categories_query_ids_not_exists(
-    _case, backend, settings, user_api_client, category
-):
+@pytest.mark.parametrize("backend", ["builtin", "meteorjson"])
+def test_categories_query_ids_not_exists(backend, settings, user_api_client, category):
     settings.JSON_ENCODER = backend
     query = NOT_EXISTS_IDS_CATEGORIES_QUERY
     variables = {"filter": {"ids": ["W3KATGDn3fq3ZH4=", "zH9pYmz7yWD3Hy8="]}}

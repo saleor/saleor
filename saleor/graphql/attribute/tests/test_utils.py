@@ -2644,12 +2644,9 @@ def test_has_input_modified_attribute_values_with_changes_plain_text(
     assert result is True
 
 
-@pytest.mark.parametrize(
-    ("_case", "backend"),
-    [("builtin", "builtin"), ("meteorjson", "meteorjson")],
-)
+@pytest.mark.parametrize("backend", ["builtin", "meteorjson"])
 def test_has_input_modified_attribute_values_no_changes_rich_text(
-    _case, backend, settings, variant, rich_text_attribute
+    backend, settings, variant, rich_text_attribute
 ):
     # given
     settings.JSON_ENCODER = backend
@@ -2681,12 +2678,9 @@ def test_has_input_modified_attribute_values_no_changes_rich_text(
     assert result is False
 
 
-@pytest.mark.parametrize(
-    ("_case", "backend"),
-    [("builtin", "builtin"), ("meteorjson", "meteorjson")],
-)
+@pytest.mark.parametrize("backend", ["builtin", "meteorjson"])
 def test_has_input_modified_attribute_values_with_changes_rich_text(
-    _case, backend, settings, variant, rich_text_attribute
+    backend, settings, variant, rich_text_attribute
 ):
     # given
     settings.JSON_ENCODER = backend
