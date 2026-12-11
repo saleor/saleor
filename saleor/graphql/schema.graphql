@@ -535,11 +535,7 @@ type Query {
     """Where filtering options for product variants."""
     where: ProductVariantWhereInput
 
-    """
-    Search product variants.
-    
-    Added in Saleor 3.22.
-    """
+    """Search product variants."""
     search: String
 
     """Sort products variants."""
@@ -647,8 +643,6 @@ type Query {
   """
   List of transactions. For apps with `MANAGE_ORDERS` permission, returns all transactions. For apps with just `HANDLE_PAYMENTS` permission, returns only transactions created by that app. For staff users, returns transactions from orders and checkouts in channels they have access to.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: HANDLE_PAYMENTS, MANAGE_ORDERS.
   """
   transactions(
@@ -690,11 +684,7 @@ type Query {
     """Language code of the page slug, omit to use primary slug."""
     slugLanguageCode: LanguageCodeEnum
 
-    """
-    Slug of a channel for which the data should be returned.
-    
-    Added in Saleor 3.22.
-    """
+    """Slug of a channel for which the data should be returned."""
     channel: String
   ): Page @doc(category: "Pages")
 
@@ -706,25 +696,13 @@ type Query {
     """Filtering options for pages."""
     filter: PageFilterInput @deprecated(reason: "+ Use `where` and `search` instead.")
 
-    """
-    Search pages. Overrides filter.search input.
-    
-    Added in Saleor 3.22.
-    """
+    """Search pages. Overrides filter.search input."""
     search: String
 
-    """
-    Where filtering options for pages.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for pages."""
     where: PageWhereInput
 
-    """
-    Slug of a channel for which the data should be returned.
-    
-    Added in Saleor 3.22.
-    """
+    """Slug of a channel for which the data should be returned."""
     channel: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -823,21 +801,13 @@ type Query {
     """Filtering options for orders."""
     filter: OrderFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for orders."""
     where: OrderWhereInput
 
     """Slug of a channel for which the data should be returned."""
     channel: String
 
-    """
-    Search orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Search orders."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -869,18 +839,10 @@ type Query {
     """Filtering options for draft orders."""
     filter: OrderDraftFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for draft orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for draft orders."""
     where: DraftOrderWhereInput
 
-    """
-    Search orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Search orders."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -1556,21 +1518,13 @@ type Query {
     """Filtering options for customers."""
     filter: CustomerFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for customers.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for customers."""
     where: CustomerWhereInput
 
     """Sort customers."""
     sortBy: UserSortingInput
 
-    """
-    Search customers.
-    
-    Added in Saleor 3.22.
-    """
+    """Search customers."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -3050,8 +3004,6 @@ type App implements Node & ObjectWithMetadata @doc(category: "Apps") {
   """
   List of problems associated with this app.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: AUTHENTICATED_APP, MANAGE_APPS.
   """
   problems(
@@ -3207,23 +3159,15 @@ type AppExtension implements Node @doc(category: "Apps") {
 
   """
   Name of the extension mount point in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   mountName: String!
 
   """
   Name of the extension target in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   targetName: String!
 
-  """
-  App extension settings.
-  
-  Added in Saleor 3.22.
-  """
+  """App extension settings."""
   settings: JSON!
 
   """
@@ -3242,88 +3186,44 @@ type AppExtension implements Node @doc(category: "Apps") {
 
 scalar JSON
 
-"""
-Represents a problem associated with an app.
-
-Added in Saleor 3.22.
-"""
+"""Represents a problem associated with an app."""
 type AppProblem implements Node @doc(category: "Apps") {
-  """
-  The ID of the app problem.
-  
-  Added in Saleor 3.22.
-  """
+  """The ID of the app problem."""
   id: ID!
 
-  """
-  The date and time when the problem was created.
-  
-  Added in Saleor 3.22.
-  """
+  """The date and time when the problem was created."""
   createdAt: DateTime!
 
-  """
-  The date and time when the problem was last updated.
-  
-  Added in Saleor 3.22.
-  """
+  """The date and time when the problem was last updated."""
   updatedAt: DateTime!
 
-  """
-  Number of occurrences.
-  
-  Added in Saleor 3.22.
-  """
+  """Number of occurrences."""
   count: Int!
 
-  """
-  Whether the problem has reached critical threshold.
-  
-  Added in Saleor 3.22.
-  """
+  """Whether the problem has reached critical threshold."""
   isCritical: Boolean!
 
   """
   Dismissal information. Null if the problem has not been dismissed.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: AUTHENTICATED_APP, MANAGE_APPS.
   """
   dismissed: AppProblemDismissed
 
-  """
-  The problem message.
-  
-  Added in Saleor 3.22.
-  """
+  """The problem message."""
   message: String!
 
-  """
-  Key identifying the type of problem.
-  
-  Added in Saleor 3.22.
-  """
+  """Key identifying the type of problem."""
   key: String!
 }
 
-"""
-Dismissal information for an app problem.
-
-Added in Saleor 3.22.
-"""
+"""Dismissal information for an app problem."""
 type AppProblemDismissed {
-  """
-  Whether the problem was dismissed by an App or a User.
-  
-  Added in Saleor 3.22.
-  """
+  """Whether the problem was dismissed by an App or a User."""
   by: AppProblemDismissedByEnum!
 
   """
   The user who dismissed this problem. Null if dismissed by an app or the user was deleted.
-  
-  Added in Saleor 3.22.
   
   Requires one of the following permissions: MANAGE_STAFF.
   """
@@ -3331,8 +3231,6 @@ type AppProblemDismissed {
 
   """
   Email of the user who dismissed this problem. Preserved even if the user is deleted.
-  
-  Added in Saleor 3.22.
   
   Requires one of the following permissions: AUTHENTICATED_STAFF_USER.
   """
@@ -3489,11 +3387,7 @@ type User implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   List of user's orders. The query will not initiate any external requests, including filtering available shipping methods, or performing external tax calculations. Requires one of the following permissions: MANAGE_STAFF, OWNER.
   """
   orders(
-    """
-    Where filtering options for orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for orders."""
     where: CustomerOrderWhereInput
 
     """Return the elements in the list that come before the specified cursor."""
@@ -3604,38 +3498,22 @@ type User implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   ): [StoredPaymentMethod!]
 }
 
-"""
-An object with attributes.
-
-Added in Saleor 3.22.
-"""
+"""An object with attributes."""
 interface ObjectWithAttributes @doc(category: "Attributes") {
-  """
-  Get a single attribute attached to the object by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to the object by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute @doc(category: "Attributes")
 
-  """
-  List of attributes assigned to the object.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to the object."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
   ): [AssignedAttribute!]!
 }
 
-"""
-Represents an attribute assigned to an object.
-
-Added in Saleor 3.22.
-"""
+"""Represents an attribute assigned to an object."""
 interface AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -3686,8 +3564,6 @@ type Attribute implements Node & ObjectWithMetadata @doc(category: "Attributes")
 
   """
   The reference types (product or page type) that are used to narrow down the choices of reference objects.
-  
-  Added in Saleor 3.22.
   """
   referenceTypes(
     """
@@ -3718,18 +3594,10 @@ type Attribute implements Node & ObjectWithMetadata @doc(category: "Attributes")
     """Filtering options for attribute choices."""
     filter: AttributeValueFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for attribute choices.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for attribute choices."""
     where: AttributeValueWhereInput
 
-    """
-    Search attribute choices.
-    
-    Added in Saleor 3.22.
-    """
+    """Search attribute choices."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -4072,21 +3940,13 @@ type Product implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(ca
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Get a single attribute attached to product by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to product by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute
 
-  """
-  List of attributes assigned to this product.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to this product."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
@@ -7442,21 +7302,13 @@ type ProductVariant implements Node & ObjectWithMetadata & ObjectWithAttributes 
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Get a single attribute attached to product by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to product by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute
 
-  """
-  List of attributes assigned to this variant.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to this variant."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
@@ -9351,15 +9203,11 @@ type CheckoutSettings {
 
   """
   The time in minutes to wait after a checkout is fully paid before automatically completing it.
-  
-  Added in Saleor 3.22.
   """
   automaticCompletionDelay: Minute
 
   """
-  The date time defines the earliest checkout creation date on which fully paid checkouts can begin to be automatically completed. 
-  
-  Added in Saleor 3.22.
+  The date time defines the earliest checkout creation date on which fully paid checkouts can begin to be automatically completed.
   """
   automaticCompletionCutOffDate: DateTime
 
@@ -10168,11 +10016,7 @@ input ProductVariantWhereInput @doc(category: "Products") {
   """Filter by when was the most recent update."""
   updatedAt: DateTimeRangeInput
 
-  """
-  Filter by attributes associated with the variant.
-  
-  Added in Saleor 3.22.
-  """
+  """Filter by attributes associated with the variant."""
   attributes: [AssignedAttributeWhereInput!]
 
   """
@@ -12007,25 +11851,13 @@ type TransactionItem implements Node & ObjectWithMetadata @doc(category: "Paymen
   """
   externalUrl: String!
 
-  """
-  The payment method used for this transaction.
-  
-  Added in Saleor 3.22.
-  """
+  """The payment method used for this transaction."""
   paymentMethodDetails: PaymentMethodDetails
 
-  """
-  Reason of the refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason of the refund."""
   reason: String
 
-  """
-  Reason `Page` (Model) for refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason `Page` (Model) for refund."""
   reasonReference: Page
 }
 
@@ -12774,21 +12606,13 @@ type Page implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Get a single attribute attached to page by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to page by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute
 
-  """
-  List of attributes assigned to this page.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to this page."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
@@ -13133,11 +12957,7 @@ type TransactionSummary @doc(category: "Payments") {
   canceledAmount: Money!
 }
 
-"""
-Represents a payment method used for a transaction.
-
-Added in Saleor 3.22.
-"""
+"""Represents a payment method used for a transaction."""
 interface PaymentMethodDetails {
   """Name of the payment method."""
   name: String!
@@ -13707,18 +13527,10 @@ type OrderGrantedRefund @doc(category: "Orders") {
   """Refund amount."""
   amount: Money!
 
-  """
-  Reason of the refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason of the refund."""
   reason: String
 
-  """
-  Reason Model (Page) reference for refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason Model (Page) reference for refund."""
   reasonReference: Page
 
   """
@@ -13799,11 +13611,7 @@ type TransactionEvent implements Node @doc(category: "Payments") {
   """Message related to the transaction's event."""
   message: String!
 
-  """
-  Reason model of the transaction refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason model of the transaction refund."""
   reasonReference: Page
 
   """
@@ -15649,8 +15457,6 @@ type Shop implements ObjectWithMetadata {
   """
   When enabled, address fields that are not valid for a given country (according to Google's i18n address data) will be preserved instead of being removed during validation. Validation errors are still returned.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: MANAGE_SETTINGS.
   """
   preserveAllAddressFields: Boolean!
@@ -15680,8 +15486,6 @@ type Shop implements ObjectWithMetadata {
 
   """
   Use legacy update webhook emission. When enabled, update webhooks (e.g. `customerUpdated`,`productVariantUpdated`) are sent even when only metadata changes. When disabled, update webhooks are not sent for metadata-only changes; only metadata-specific webhooks (e.g., `customerMetadataUpdated`, `productVariantMetadataUpdated`) are sent.
-  
-  Added in Saleor 3.22.
   """
   useLegacyUpdateWebhookEmission: Boolean @deprecated
 
@@ -15877,11 +15681,7 @@ enum TimePeriodTypeEnum {
   YEAR
 }
 
-"""
-Refund related settings from site settings.
-
-Added in Saleor 3.22.
-"""
+"""Refund related settings from site settings."""
 type RefundSettings @doc(category: "Orders") {
   """Model type used for refund reasons."""
   reasonReferenceType: PageType
@@ -16360,11 +16160,7 @@ enum OrderSortField @doc(category: "Orders") {
   """Sort orders by fulfillment status."""
   FULFILLMENT_STATUS @deprecated(reason: "Use `STATUS` instead.")
 
-  """
-  Sort orders by order status. 
-  
-  Added in Saleor 3.22.
-  """
+  """Sort orders by order status."""
   STATUS
 }
 
@@ -16551,11 +16347,7 @@ input TransactionFilterInput @doc(category: "Orders") {
   """Filter by payment method details used to pay for the order."""
   paymentMethodDetails: PaymentMethodDetailsFilterInput
 
-  """
-  Filter by PSP reference of transactions.
-  
-  Added in Saleor 3.22.
-  """
+  """Filter by PSP reference of transactions."""
   pspReference: StringFilterInput
 
   """Filter by metadata fields of transactions."""
@@ -17776,18 +17568,10 @@ type AppExtensionCountableEdge @doc(category: "Apps") {
 }
 
 input AppExtensionFilterInput @doc(category: "Apps") {
-  """
-  Plain-text mount name (case insensitive)
-  
-  Added in Saleor 3.22.
-  """
+  """Plain-text mount name (case insensitive)"""
   mountName: [String!]
 
-  """
-  Plain-text target name (case insensitive)
-  
-  Added in Saleor 3.22.
-  """
+  """Plain-text target name (case insensitive)"""
   targetName: String
 }
 
@@ -18445,9 +18229,7 @@ type Mutation {
   ): GiftCardSettingsUpdate @doc(category: "Gift cards")
 
   """
-  Update refund settings across all channels.
-  
-  Added in Saleor 3.22. 
+  Update refund settings across all channels. 
   
   Requires one of the following permissions: MANAGE_SETTINGS.
   """
@@ -18457,9 +18239,7 @@ type Mutation {
   ): RefundSettingsUpdate @doc(category: "Shop")
 
   """
-  Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error.
-  
-  Added in Saleor 3.22. 
+  Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error. 
   
   Requires one of the following permissions: MANAGE_SETTINGS.
   """
@@ -19681,18 +19461,10 @@ type Mutation {
     """The ID of the transaction. One of field id or token is required."""
     id: ID
 
-    """
-    Reason of the refund
-    
-    Added in Saleor 3.22.
-    """
+    """Reason of the refund"""
     refundReason: String
 
-    """
-    ID of a `Page` (Model) to reference in reason.
-    
-    Added in Saleor 3.22.
-    """
+    """ID of a `Page` (Model) to reference in reason."""
     refundReasonReference: ID
 
     """The token of the transaction. One of field id or token is required."""
@@ -19753,11 +19525,7 @@ type Mutation {
     """
     message: String
 
-    """
-    Details of the payment method used for the transaction.
-    
-    Added in Saleor 3.22.
-    """
+    """Details of the payment method used for the transaction."""
     paymentMethodDetails: PaymentMethodDetailsInput
 
     """PSP Reference of the event to report."""
@@ -22531,9 +22299,7 @@ type Mutation {
   ): AppDeactivate @doc(category: "Apps") @webhookEventsInfo(asyncEvents: [APP_STATUS_CHANGED], syncEvents: [])
 
   """
-  Add a problem to the calling app.
-  
-  Added in Saleor 3.22. 
+  Add a problem to the calling app. 
   
   Requires one of the following permissions: AUTHENTICATED_APP.
   """
@@ -22543,9 +22309,7 @@ type Mutation {
   ): AppProblemCreate @doc(category: "Apps")
 
   """
-  Dismiss problems for an app.
-  
-  Added in Saleor 3.22. 
+  Dismiss problems for an app. 
   
   Requires one of the following permissions: MANAGE_APPS, AUTHENTICATED_APP.
   """
@@ -24285,8 +24049,6 @@ input ShopSettingsInput {
 
   """
   When enabled, address fields that are not valid for a given country (according to Google's i18n address data) will be preserved instead of being removed during validation. Validation errors are still returned.
-  
-  Added in Saleor 3.22.
   """
   preserveAllAddressFields: Boolean
 
@@ -24315,8 +24077,6 @@ input ShopSettingsInput {
 
   """
   Use legacy update webhook emission. When enabled, update webhooks (e.g. `customerUpdated`,`productVariantUpdated`) are sent even when only metadata changes. When disabled, update webhooks are not sent for metadata-only changes; only metadata-specific webhooks (e.g., `customerMetadataUpdated`, `productVariantMetadataUpdated`) are sent.
-  
-  Added in Saleor 3.22.
   """
   useLegacyUpdateWebhookEmission: Boolean @deprecated
 
@@ -24423,9 +24183,7 @@ input TimePeriodInputType {
 }
 
 """
-Update refund settings across all channels.
-
-Added in Saleor 3.22. 
+Update refund settings across all channels. 
 
 Requires one of the following permissions: MANAGE_SETTINGS.
 """
@@ -24457,17 +24215,13 @@ enum RefundSettingsErrorCode @doc(category: "Shop") {
 
 input RefundSettingsUpdateInput @doc(category: "Shop") {
   """
-  The ID of a model type, that will be used to reference refund reasons. All models with of this type will be accepted as refund reasons. 
-  
-  Added in Saleor 3.22.
+  The ID of a model type, that will be used to reference refund reasons. All models with of this type will be accepted as refund reasons.
   """
   refundReasonReferenceType: ID!
 }
 
 """
-Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error.
-
-Added in Saleor 3.22. 
+Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error. 
 
 Requires one of the following permissions: MANAGE_SETTINGS.
 """
@@ -25574,11 +25328,7 @@ input AttributeValueInput @doc(category: "Attributes") {
   """File content type."""
   contentType: String
 
-  """
-  ID of the referenced entity for single reference attribute.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of the referenced entity for single reference attribute."""
   reference: ID
 
   """List of entity IDs that will be used as references."""
@@ -25884,11 +25634,7 @@ input BulkAttributeValueInput @doc(category: "Products") {
   """File content type."""
   contentType: String
 
-  """
-  ID of the referenced entity for single reference attribute.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of the referenced entity for single reference attribute."""
   reference: ID
 
   """List of entity IDs that will be used as references."""
@@ -27329,18 +27075,12 @@ input TransactionCreateInput @doc(category: "Payments") {
   """
   externalUrl: String
 
-  """
-  Details of the payment method used for the transaction.
-  
-  Added in Saleor 3.22.
-  """
+  """Details of the payment method used for the transaction."""
   paymentMethodDetails: PaymentMethodDetailsInput
 }
 
 """
 Details of the payment method used for the transaction. One of `card`, `other`, or `giftCard` is required.
-
-Added in Saleor 3.22.
 """
 input PaymentMethodDetailsInput {
   """Details of the card payment method used for the transaction."""
@@ -27501,11 +27241,7 @@ input TransactionUpdateInput @doc(category: "Payments") {
   """
   externalUrl: String
 
-  """
-  Details of the payment method used for the transaction.
-  
-  Added in Saleor 3.22.
-  """
+  """Details of the payment method used for the transaction."""
   paymentMethodDetails: PaymentMethodDetailsInput
 }
 
@@ -28855,11 +28591,7 @@ input OrderGrantRefundCreateInput @doc(category: "Orders") {
   """Reason of the granted refund."""
   reason: String
 
-  """
-  ID of a `Page` (Model) to reference in reason.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of a `Page` (Model) to reference in reason."""
   reasonReference: ID
 
   """Lines to assign to granted refund."""
@@ -28970,11 +28702,7 @@ input OrderGrantRefundUpdateInput @doc(category: "Orders") {
   """Reason of the granted refund."""
   reason: String
 
-  """
-  ID of a `Page` (Model) to reference in reason.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of a `Page` (Model) to reference in reason."""
   reasonReference: ID
 
   """Lines to assign to granted refund."""
@@ -32606,11 +32334,7 @@ input CheckoutSettingsInput @doc(category: "Checkout") {
   """
   automaticallyCompleteFullyPaidCheckouts: Boolean @deprecated(reason: "Use `automatic_completion` instead.")
 
-  """
-  Settings for automatic completion of fully paid checkouts.
-  
-  Added in Saleor 3.22.
-  """
+  """Settings for automatic completion of fully paid checkouts."""
   automaticCompletion: CheckoutAutoCompleteInput
 
   """
@@ -32868,8 +32592,6 @@ input AttributeCreateInput @doc(category: "Attributes") {
   Specifies reference types to narrow down the choices of reference objects. Applicable only for `REFERENCE` and `SINGLE_REFERENCE` attributes with `PRODUCT`, `PRODUCT_VARIANT` and `PAGE` entity types. Accepts `ProductType` IDs for `PRODUCT` and `PRODUCT_VARIANT` entity types, and `PageType` IDs for `PAGE` entity type. If omitted, all objects of the selected entity type are available as attribute values.
   
   A maximum of 100 reference types can be specified.
-  
-  Added in Saleor 3.22.
   """
   referenceTypes: [ID!]
 }
@@ -32967,8 +32689,6 @@ input AttributeUpdateInput @doc(category: "Attributes") {
   Specifies reference types to narrow down the choices of reference objects. Applicable only for `REFERENCE` and `SINGLE_REFERENCE` attributes with `PRODUCT`, `PRODUCT_VARIANT` and `PAGE` entity types. Accepts `ProductType` IDs for `PRODUCT` and `PRODUCT_VARIANT` entity types, and `PageType` IDs for `PAGE` entity type. If omitted, all objects of the selected entity type are available as attribute values.
   
   A maximum of 100 reference types can be specified.
-  
-  Added in Saleor 3.22.
   """
   referenceTypes: [ID!]
 }
@@ -33630,23 +33350,15 @@ type AppManifestExtension @doc(category: "Apps") {
 
   """
   Name of the extension mount point in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   mountName: String!
 
   """
   Name of the extension target in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   targetName: String!
 
-  """
-  App extension settings.
-  
-  Added in Saleor 3.22.
-  """
+  """App extension settings."""
   settings: JSON!
 
   """
@@ -33740,9 +33452,7 @@ type AppDeactivate @doc(category: "Apps") @webhookEventsInfo(asyncEvents: [APP_S
 }
 
 """
-Add a problem to the calling app.
-
-Added in Saleor 3.22. 
+Add a problem to the calling app. 
 
 Requires one of the following permissions: AUTHENTICATED_APP.
 """
@@ -33795,9 +33505,7 @@ input AppProblemCreateInput {
 }
 
 """
-Dismiss problems for an app.
-
-Added in Saleor 3.22. 
+Dismiss problems for an app. 
 
 Requires one of the following permissions: MANAGE_APPS, AUTHENTICATED_APP.
 """
@@ -35583,8 +35291,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when product variant discounted price is recalculated.
   
-  Added in Saleor 3.22.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   productVariantDiscountedPriceUpdated(
@@ -36045,11 +35751,7 @@ type CheckoutMetadataUpdated implements Event @doc(category: "Checkout") {
   checkout: Checkout
 }
 
-"""
-Event sent when product variant discounted price is recalculated.
-
-Added in Saleor 3.22.
-"""
+"""Event sent when product variant discounted price is recalculated."""
 type ProductVariantDiscountedPriceUpdated implements Event @doc(category: "Products") {
   """Time of the event."""
   issuedAt: DateTime
@@ -39461,11 +39163,7 @@ type PaymentMethodProcessTokenizationSession implements Event @doc(category: "Pa
   id: String!
 }
 
-"""
-Represents a card payment method used for a transaction.
-
-Added in Saleor 3.22.
-"""
+"""Represents a card payment method used for a transaction."""
 type CardPaymentMethodDetails implements PaymentMethodDetails {
   """Name of the payment method."""
   name: String!
@@ -39517,21 +39215,13 @@ type GiftCardPaymentMethodDetails implements PaymentMethodDetails {
   isSaleorGiftcard: Boolean!
 }
 
-"""
-Represents a payment method used for a transaction.
-
-Added in Saleor 3.22.
-"""
+"""Represents a payment method used for a transaction."""
 type OtherPaymentMethodDetails implements PaymentMethodDetails {
   """Name of the payment method."""
   name: String!
 }
 
-"""
-Represents a numeric value of an attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a numeric value of an attribute."""
 type AssignedNumericAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39540,11 +39230,7 @@ type AssignedNumericAttribute implements AssignedAttribute @doc(category: "Attri
   value: Float
 }
 
-"""
-Represents text attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents text attribute."""
 type AssignedTextAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39556,11 +39242,7 @@ type AssignedTextAttribute implements AssignedAttribute @doc(category: "Attribut
   translation(languageCode: LanguageCodeEnum!): JSON
 }
 
-"""
-Represents plain text attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents plain text attribute."""
 type AssignedPlainTextAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39572,11 +39254,7 @@ type AssignedPlainTextAttribute implements AssignedAttribute @doc(category: "Att
   translation(languageCode: LanguageCodeEnum!): String
 }
 
-"""
-Represents file attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents file attribute."""
 type AssignedFileAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39585,11 +39263,7 @@ type AssignedFileAttribute implements AssignedAttribute @doc(category: "Attribut
   value: File
 }
 
-"""
-Represents a single choice attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a single choice attribute."""
 type AssignedSingleChoiceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39598,11 +39272,7 @@ type AssignedSingleChoiceAttribute implements AssignedAttribute @doc(category: "
   value: AssignedChoiceAttributeValue
 }
 
-"""
-Represents a single choice value of the attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a single choice value of the attribute."""
 type AssignedChoiceAttributeValue @doc(category: "Attributes") {
   """Name of a value displayed in the interface."""
   name: String
@@ -39614,11 +39284,7 @@ type AssignedChoiceAttributeValue @doc(category: "Attributes") {
   translation(languageCode: LanguageCodeEnum!): String
 }
 
-"""
-Represents a multi choice attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a multi choice attribute."""
 type AssignedMultiChoiceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39630,11 +39296,7 @@ type AssignedMultiChoiceAttribute implements AssignedAttribute @doc(category: "A
   ): [AssignedChoiceAttributeValue!]!
 }
 
-"""
-Represents a swatch attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a swatch attribute."""
 type AssignedSwatchAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39643,11 +39305,7 @@ type AssignedSwatchAttribute implements AssignedAttribute @doc(category: "Attrib
   value: AssignedSwatchAttributeValue
 }
 
-"""
-Represents a single swatch value.
-
-Added in Saleor 3.22.
-"""
+"""Represents a single swatch value."""
 type AssignedSwatchAttributeValue @doc(category: "Attributes") {
   """Name of the selected swatch value."""
   name: String
@@ -39661,19 +39319,11 @@ type AssignedSwatchAttributeValue @doc(category: "Attributes") {
   """File associated with the attribute."""
   file: File
 
-  """
-  Translation of the name.
-  
-  Added in Saleor 3.22.
-  """
+  """Translation of the name."""
   translation(languageCode: LanguageCodeEnum!): String
 }
 
-"""
-Represents a boolean attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a boolean attribute."""
 type AssignedBooleanAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39682,11 +39332,7 @@ type AssignedBooleanAttribute implements AssignedAttribute @doc(category: "Attri
   value: Boolean
 }
 
-"""
-Represents a date attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a date attribute."""
 type AssignedDateAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39695,11 +39341,7 @@ type AssignedDateAttribute implements AssignedAttribute @doc(category: "Attribut
   value: Date
 }
 
-"""
-Represents a date time attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a date time attribute."""
 type AssignedDateTimeAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39708,11 +39350,7 @@ type AssignedDateTimeAttribute implements AssignedAttribute @doc(category: "Attr
   value: DateTime
 }
 
-"""
-Represents single page reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single page reference attribute."""
 type AssignedSinglePageReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39721,11 +39359,7 @@ type AssignedSinglePageReferenceAttribute implements AssignedAttribute @doc(cate
   value: Page
 }
 
-"""
-Represents single product reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single product reference attribute."""
 type AssignedSingleProductReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39734,11 +39368,7 @@ type AssignedSingleProductReferenceAttribute implements AssignedAttribute @doc(c
   value: Product
 }
 
-"""
-Represents single product variant reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single product variant reference attribute."""
 type AssignedSingleProductVariantReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39747,11 +39377,7 @@ type AssignedSingleProductVariantReferenceAttribute implements AssignedAttribute
   value: ProductVariant
 }
 
-"""
-Represents single category reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single category reference attribute."""
 type AssignedSingleCategoryReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39760,11 +39386,7 @@ type AssignedSingleCategoryReferenceAttribute implements AssignedAttribute @doc(
   value: Category
 }
 
-"""
-Represents single collection reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single collection reference attribute."""
 type AssignedSingleCollectionReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39773,11 +39395,7 @@ type AssignedSingleCollectionReferenceAttribute implements AssignedAttribute @do
   value: Collection
 }
 
-"""
-Represents multi page reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi page reference attribute."""
 type AssignedMultiPageReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39789,11 +39407,7 @@ type AssignedMultiPageReferenceAttribute implements AssignedAttribute @doc(categ
   ): [Page!]!
 }
 
-"""
-Represents multi product reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi product reference attribute."""
 type AssignedMultiProductReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39805,11 +39419,7 @@ type AssignedMultiProductReferenceAttribute implements AssignedAttribute @doc(ca
   ): [Product!]!
 }
 
-"""
-Represents multi product variant reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi product variant reference attribute."""
 type AssignedMultiProductVariantReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39823,11 +39433,7 @@ type AssignedMultiProductVariantReferenceAttribute implements AssignedAttribute 
   ): [ProductVariant!]!
 }
 
-"""
-Represents multi category reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi category reference attribute."""
 type AssignedMultiCategoryReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -39839,11 +39445,7 @@ type AssignedMultiCategoryReferenceAttribute implements AssignedAttribute @doc(c
   ): [Category!]!
 }
 
-"""
-Represents multi collection reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi collection reference attribute."""
 type AssignedMultiCollectionReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!

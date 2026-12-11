@@ -37,7 +37,6 @@ from .....permission.enums import PaymentPermissions
 from .....webhook.event_types import WebhookEventAsyncType
 from ....app.dataloaders import get_app_promise
 from ....core import ResolveInfo
-from ....core.descriptions import ADDED_IN_322
 from ....core.doc_category import DOC_CATEGORY_PAYMENTS
 from ....core.enums import TransactionEventReportErrorCode
 from ....core.mutations import DeprecatedModelMutation
@@ -143,8 +142,7 @@ class TransactionEventReport(DeprecatedModelMutation):
             required=False,
         )
         payment_method_details = PaymentMethodDetailsInput(
-            description="Details of the payment method used for the transaction."
-            + ADDED_IN_322,
+            description="Details of the payment method used for the transaction.",
             required=False,
         )
 

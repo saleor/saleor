@@ -16,7 +16,6 @@ from ...attribute.shared_filters import (
 )
 from ...channel.filters import get_channel_slug_from_filter_data
 from ...core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     ADDED_IN_324,
 )
@@ -122,7 +121,7 @@ class ProductVariantWhere(MetadataWhereFilterBase):
     attributes = ListObjectTypeWhereFilter(
         input_class=AssignedAttributeWhereInput,
         method="filter_attributes",
-        help_text="Filter by attributes associated with the variant." + ADDED_IN_322,
+        help_text="Filter by attributes associated with the variant.",
     )
     stock_availability = EnumWhereFilter(
         input_class=StockAvailability,

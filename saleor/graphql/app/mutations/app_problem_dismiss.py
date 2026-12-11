@@ -14,7 +14,6 @@ from ....core.tracing import traced_atomic_transaction
 from ....permission.auth_filters import AuthorizationFilters
 from ....permission.enums import AppPermission
 from ...core import ResolveInfo
-from ...core.descriptions import ADDED_IN_322
 from ...core.doc_category import DOC_CATEGORY_APPS
 from ...core.mutations import BaseMutation
 from ...core.types import BaseInputObjectType, Error, NonNullList
@@ -107,7 +106,7 @@ class AppProblemDismiss(BaseMutation):
         )
 
     class Meta:
-        description = "Dismiss problems for an app." + ADDED_IN_322
+        description = "Dismiss problems for an app."
         doc_category = DOC_CATEGORY_APPS
         permissions = (
             AppPermission.MANAGE_APPS,
