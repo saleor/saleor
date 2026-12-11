@@ -67,7 +67,6 @@ from ...core.context import (
     get_database_connection_name,
 )
 from ...core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     DEPRECATED_PRODUCT_RATING,
@@ -337,14 +336,13 @@ class ProductVariant(ChannelContextType[models.ProductVariant]):
             description="Slug of the attribute",
             required=True,
         ),
-        description="Get a single attribute attached to product by attribute slug."
-        + ADDED_IN_322,
+        description="Get a single attribute attached to product by attribute slug.",
     )
 
     assigned_attributes = NonNullList(
         AssignedAttribute,
         required=True,
-        description="List of attributes assigned to this variant." + ADDED_IN_322,
+        description="List of attributes assigned to this variant.",
         limit=PositiveInt(
             description=(
                 "Maximum number of attributes to return. "
@@ -929,13 +927,12 @@ class Product(ChannelContextType[models.Product]):
             description="Slug of the attribute",
             required=True,
         ),
-        description="Get a single attribute attached to product by attribute slug."
-        + ADDED_IN_322,
+        description="Get a single attribute attached to product by attribute slug.",
     )
     assigned_attributes = NonNullList(
         AssignedAttribute,
         required=True,
-        description="List of attributes assigned to this product." + ADDED_IN_322,
+        description="List of attributes assigned to this product.",
         limit=PositiveInt(
             description=(
                 "Maximum number of attributes to return. "

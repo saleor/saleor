@@ -1,7 +1,7 @@
 from django.db.models import CharField, ExpressionWrapper, OuterRef, QuerySet, Subquery
 
 from ...payment.models import Payment
-from ..core.descriptions import ADDED_IN_322, DEPRECATED_LEGACY_PAYMENTS
+from ..core.descriptions import DEPRECATED_LEGACY_PAYMENTS
 from ..core.doc_category import DOC_CATEGORY_ORDERS
 from ..core.types import BaseEnum, SortInputObjectType
 
@@ -33,7 +33,7 @@ class OrderSortField(BaseEnum):
             OrderSortField.CUSTOMER.name: "customer.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
             OrderSortField.PAYMENT.name: "payment status.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
             OrderSortField.FULFILLMENT_STATUS.name: "fulfillment status.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
-            OrderSortField.STATUS.name: f"order status. {ADDED_IN_322}",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
+            OrderSortField.STATUS.name: "order status.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
         }
         if self.name in descriptions:
             return f"Sort orders by {descriptions[self.name]}"

@@ -2,7 +2,6 @@ import graphene
 
 from ....permission.enums import SitePermissions
 from ...core import ResolveInfo
-from ...core.descriptions import ADDED_IN_322
 from ...core.doc_category import DOC_CATEGORY_ORDERS
 from ...core.mutations import BaseMutation
 from ...core.types.common import RefundReasonReferenceTypeClearError
@@ -16,10 +15,7 @@ class RefundReasonReferenceTypeClear(BaseMutation):
     )
 
     class Meta:
-        description = (
-            "Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error."
-            + ADDED_IN_322
-        )
+        description = "Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error."
         doc_category = DOC_CATEGORY_ORDERS
         permissions = (SitePermissions.MANAGE_SETTINGS,)
         error_type_class = RefundReasonReferenceTypeClearError

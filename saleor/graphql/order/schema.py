@@ -13,7 +13,6 @@ from ..core.connection import (
 )
 from ..core.context import get_database_connection_name
 from ..core.descriptions import (
-    ADDED_IN_322,
     DEFAULT_DEPRECATION_REASON,
     DEPRECATED_IN_3X_INPUT,
     DEPRECATED_LEGACY_PAYMENTS,
@@ -143,13 +142,11 @@ class OrderQueries(graphene.ObjectType):
                 "Use `where` filter instead."
             )
         ),
-        where=OrderWhereInput(
-            description="Where filtering options for orders." + ADDED_IN_322
-        ),
+        where=OrderWhereInput(description="Where filtering options for orders."),
         channel=graphene.String(
             description="Slug of a channel for which the data should be returned."
         ),
-        search=graphene.String(description="Search orders." + ADDED_IN_322),
+        search=graphene.String(description="Search orders."),
         description=(
             "List of orders. The query will not initiate any external requests, "
             "including filtering available shipping methods, or performing external "
@@ -170,9 +167,9 @@ class OrderQueries(graphene.ObjectType):
             )
         ),
         where=DraftOrderWhereInput(
-            description="Where filtering options for draft orders." + ADDED_IN_322
+            description="Where filtering options for draft orders."
         ),
-        search=graphene.String(description="Search orders." + ADDED_IN_322),
+        search=graphene.String(description="Search orders."),
         description=(
             "List of draft orders. The query will not initiate any external requests, "
             "including filtering available shipping methods, or performing external "
