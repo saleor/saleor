@@ -1,9 +1,16 @@
 import json
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
+from uuid import UUID
 
+import graphene
 import pytest
+from django.core.exceptions import ImproperlyConfigured
+from django.http import JsonResponse as BuiltinJSONResponse
+from graphql.backend.core import GraphQLCoreBackend
 
-from ..views import GraphQLView, JsonResponse
+from ..core.scalars import JSON
+from ..views import GraphQLView, JsonResponseMeteorJSON, get_json_response_cls
 from .utils import get_graphql_content
 
 pytestmark = pytest.mark.parametrize(
@@ -53,11 +60,135 @@ def test_response_serializes_decimal_and_unicode(_case, encoder, decoder):
     name = "Za\u017c\u00f3\u0142\u0107 \U0001f6d2"
 
     # when
-    response = JsonResponse({"amount": amount, "name": name})
+    response = get_json_response_cls()({"amount": amount, "name": name})
 
     # then
     assert response["Content-Type"] == "application/json"
     assert json.loads(response.content) == {"amount": str(amount), "name": name}
+
+
+def test_response_class_matches_encoder(_case, encoder, decoder):
+    # when
+    response_cls = get_json_response_cls()
+
+    # then
+    expected_cls = (
+        BuiltinJSONResponse if encoder == "builtin" else JsonResponseMeteorJSON
+    )
+    assert response_cls is expected_cls
+
+
+@pytest.mark.parametrize(
+    ("_value_case", "value", "expected"),
+    [
+        (
+            "uuid",
+            UUID("d79368c8-d47c-47e1-a072-08bca05e4d7b"),
+            "d79368c8-d47c-47e1-a072-08bca05e4d7b",
+        ),
+        (
+            "naive_datetime",
+            datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC).replace(tzinfo=None),
+            "2026-01-02T03:04:05",
+        ),
+        (
+            "utc_datetime",
+            datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC),
+            "2026-01-02T03:04:05Z",
+        ),
+        (
+            "offset_datetime",
+            datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone(timedelta(hours=2))),
+            "2026-01-02T03:04:05+02:00",
+        ),
+    ],
+)
+def test_response_serializes_uuid_and_datetime(
+    _case, encoder, decoder, _value_case, value, expected
+):
+    # when
+    response = get_json_response_cls()({"items": [{"value": value}]})
+
+    # then
+    assert response.status_code == 200
+    assert json.loads(response.content) == {"items": [{"value": expected}]}
+
+
+def test_response_datetime_precision(_case, encoder, decoder):
+    # given
+    timestamp = datetime(2026, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
+    expected = {
+        "builtin": "2026-01-02T03:04:05.123Z",
+        "meteorjson": "2026-01-02T03:04:05.123456Z",
+    }
+
+    # when
+    response = get_json_response_cls()({"created": timestamp})
+
+    # then
+    assert json.loads(response.content) == {"created": expected[encoder]}
+
+
+class SerializationQuery(graphene.ObjectType):
+    payload = JSON()
+
+
+@pytest.mark.parametrize(
+    ("_request_case", "batched"),
+    [("single", False), ("batch", True)],
+)
+def test_graphql_response_serializes_uuid_and_datetime(
+    _case, encoder, decoder, _request_case, batched, settings, rf, db
+):
+    # given
+    settings.GRAPHQL_QUERY_MAX_COMPLEXITY = 0
+    settings.GRAPHQL_BATCH_MAX_COUNT = 2
+    identifier = UUID("d79368c8-d47c-47e1-a072-08bca05e4d7b")
+    timestamp = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    payload = {"query": "{ payload }"}
+    request = rf.post(
+        "/graphql/",
+        [payload, payload] if batched else payload,
+        content_type="application/json",
+    )
+    view = GraphQLView(
+        schema=graphene.Schema(query=SerializationQuery),
+        backend=GraphQLCoreBackend(),
+        root_value={"payload": {"items": [{"uuid": identifier, "created": timestamp}]}},
+        middleware=[],
+    )
+
+    # when
+    response = view._handle_query(request)
+
+    # then
+    expected = {
+        "payload": {
+            "items": [{"uuid": str(identifier), "created": "2026-01-02T03:04:05Z"}]
+        }
+    }
+    assert response.status_code == 200
+    if batched:
+        content = json.loads(response.content)
+        assert len(content) == 2
+        assert [entry["data"] for entry in content] == [expected, expected]
+        assert [entry.get("errors", []) for entry in content] == [[], []]
+    else:
+        content = get_graphql_content(response)
+        assert content["data"] == expected
+
+
+def test_unknown_encoder_reports_encoder_setting(_case, encoder, decoder, settings):
+    # given
+    unknown_encoder = "unknown"
+    settings.JSON_ENCODER = unknown_encoder
+
+    # when
+    with pytest.raises(ImproperlyConfigured) as exc:
+        get_json_response_cls()
+
+    # then
+    assert exc.value.args == ("Unknown JSON encoding mode", unknown_encoder)
 
 
 def test_parse_batched_request(_case, encoder, decoder, rf):
