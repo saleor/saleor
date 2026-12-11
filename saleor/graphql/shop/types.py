@@ -19,8 +19,6 @@ from ..app.types import App
 from ..core import ResolveInfo
 from ..core.context import get_database_connection_name
 from ..core.descriptions import (
-    ADDED_IN_319,
-    ADDED_IN_322,
     ADDED_IN_323,
     DEFAULT_DEPRECATION_REASON,
     DEPRECATED_IN_3X_INPUT,
@@ -97,7 +95,7 @@ class RefundSettings(ModelObjectType[site_models.SiteSettings]):
     )
 
     class Meta:
-        description = "Refund related settings from site settings." + ADDED_IN_322
+        description = "Refund related settings from site settings."
         doc_category = DOC_CATEGORY_ORDERS
         model = site_models.SiteSettings
 
@@ -428,7 +426,7 @@ class Shop(graphene.ObjectType):
             "List of tax apps that can be assigned to the channel. "
             "The list will be calculated by Saleor based on the apps "
             "that are subscribed to webhooks related to tax calculations: "
-            "CHECKOUT_CALCULATE_TAXES" + ADDED_IN_319
+            "CHECKOUT_CALCULATE_TAXES"
         ),
         required=True,
         permissions=[
@@ -443,8 +441,7 @@ class Shop(graphene.ObjectType):
             "When enabled, address fields that are not valid for a given country "
             "(according to Google's i18n address data) will be preserved instead of "
             "being removed during validation. Validation errors are still returned."
-        )
-        + ADDED_IN_322,
+        ),
         permissions=[SitePermissions.MANAGE_SETTINGS],
         required=True,
     )
@@ -501,7 +498,7 @@ class Shop(graphene.ObjectType):
             "`productVariantUpdated`) are sent even when only metadata changes. "
             "When disabled, update webhooks are not sent for metadata-only changes; "
             "only metadata-specific webhooks (e.g., `customerMetadataUpdated`, "
-            "`productVariantMetadataUpdated`) are sent." + ADDED_IN_322
+            "`productVariantMetadataUpdated`) are sent."
         ),
         deprecation_reason=DEFAULT_DEPRECATION_REASON,
     )

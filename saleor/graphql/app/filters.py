@@ -3,7 +3,6 @@ import graphene
 
 from ...app import models
 from ...app.types import AppType
-from ..core.descriptions import ADDED_IN_322
 from ..core.filters import EnumFilter, ListObjectTypeFilter
 from .enums import AppTypeEnum
 
@@ -46,11 +45,11 @@ class AppExtensionFilter(django_filters.FilterSet):
     mountName = ListObjectTypeFilter(
         input_class=graphene.String,
         method=filter_app_extension_mount_name,
-        help_text="Plain-text mount name (case insensitive)" + ADDED_IN_322,
+        help_text="Plain-text mount name (case insensitive)",
     )
     targetName = django_filters.CharFilter(
         method=filter_app_extension_target_name,
-        help_text="Plain-text target name (case insensitive)" + ADDED_IN_322,
+        help_text="Plain-text target name (case insensitive)",
     )
 
     class Meta:

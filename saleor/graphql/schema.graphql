@@ -354,11 +354,7 @@ type Query {
     """Slug of the category"""
     slug: String
 
-    """
-    Language code of the category slug, omit to use primary slug.
-    
-    Added in Saleor 3.21.
-    """
+    """Language code of the category slug, omit to use primary slug."""
     slugLanguageCode: LanguageCodeEnum
 
     """
@@ -379,11 +375,7 @@ type Query {
     """Slug of the collection"""
     slug: String
 
-    """
-    Language code of the collection slug, omit to use primary slug.
-    
-    Added in Saleor 3.21.
-    """
+    """Language code of the collection slug, omit to use primary slug."""
     slugLanguageCode: LanguageCodeEnum
 
     """
@@ -440,11 +432,7 @@ type Query {
     """Slug of the product."""
     slug: String
 
-    """
-    Language code of the product slug, omit to use primary slug.
-    
-    Added in Saleor 3.21.
-    """
+    """Language code of the product slug, omit to use primary slug."""
     slugLanguageCode: LanguageCodeEnum
 
     """External ID of the product."""
@@ -554,11 +542,7 @@ type Query {
     """Where filtering options for product variants."""
     where: ProductVariantWhereInput
 
-    """
-    Search product variants.
-    
-    Added in Saleor 3.22.
-    """
+    """Search product variants."""
     search: String
 
     """Sort products variants."""
@@ -666,8 +650,6 @@ type Query {
   """
   List of transactions. For apps with `MANAGE_ORDERS` permission, returns all transactions. For apps with just `HANDLE_PAYMENTS` permission, returns only transactions created by that app. For staff users, returns transactions from orders and checkouts in channels they have access to.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: HANDLE_PAYMENTS, MANAGE_ORDERS.
   """
   transactions(
@@ -706,18 +688,10 @@ type Query {
     """The slug of the page."""
     slug: String
 
-    """
-    Language code of the page slug, omit to use primary slug.
-    
-    Added in Saleor 3.21.
-    """
+    """Language code of the page slug, omit to use primary slug."""
     slugLanguageCode: LanguageCodeEnum
 
-    """
-    Slug of a channel for which the data should be returned.
-    
-    Added in Saleor 3.22.
-    """
+    """Slug of a channel for which the data should be returned."""
     channel: String
   ): Page @doc(category: "Pages")
 
@@ -729,25 +703,13 @@ type Query {
     """Filtering options for pages."""
     filter: PageFilterInput @deprecated(reason: "+ Use `where` and `search` instead.")
 
-    """
-    Search pages. Overrides filter.search input.
-    
-    Added in Saleor 3.22.
-    """
+    """Search pages. Overrides filter.search input."""
     search: String
 
-    """
-    Where filtering options for pages.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for pages."""
     where: PageWhereInput
 
-    """
-    Slug of a channel for which the data should be returned.
-    
-    Added in Saleor 3.22.
-    """
+    """Slug of a channel for which the data should be returned."""
     channel: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -846,21 +808,13 @@ type Query {
     """Filtering options for orders."""
     filter: OrderFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for orders."""
     where: OrderWhereInput
 
     """Slug of a channel for which the data should be returned."""
     channel: String
 
-    """
-    Search orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Search orders."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -892,18 +846,10 @@ type Query {
     """Filtering options for draft orders."""
     filter: OrderDraftFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for draft orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for draft orders."""
     where: DraftOrderWhereInput
 
-    """
-    Search orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Search orders."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -1579,21 +1525,13 @@ type Query {
     """Filtering options for customers."""
     filter: CustomerFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for customers.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for customers."""
     where: CustomerWhereInput
 
     """Sort customers."""
     sortBy: UserSortingInput
 
-    """
-    Search customers.
-    
-    Added in Saleor 3.22.
-    """
+    """Search customers."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -2320,11 +2258,7 @@ enum WebhookEventTypeEnum @doc(category: "Webhooks") {
   """A voucher metadata is updated."""
   VOUCHER_METADATA_UPDATED
 
-  """
-  A voucher code export is completed.
-  
-  Added in Saleor 3.18.
-  """
+  """A voucher code export is completed."""
   VOUCHER_CODE_EXPORT_COMPLETED @deprecated(reason: "Export functionality is deprecated and will be removed. All data can be fetched via the GraphQL API and parsed into the desired format by apps or external tools.")
 
   """An observability event is created."""
@@ -2945,11 +2879,7 @@ enum WebhookEventTypeAsyncEnum @doc(category: "Webhooks") {
   """A voucher metadata is updated."""
   VOUCHER_METADATA_UPDATED
 
-  """
-  A voucher code export is completed.
-  
-  Added in Saleor 3.18.
-  """
+  """A voucher code export is completed."""
   VOUCHER_CODE_EXPORT_COMPLETED @deprecated(reason: "Export functionality is deprecated and will be removed. All data can be fetched via the GraphQL API and parsed into the desired format by apps or external tools.")
 
   """An observability event is created."""
@@ -2997,11 +2927,7 @@ type App implements Node & ObjectWithMetadata @doc(category: "Apps") {
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Canonical app ID from the manifest
-  
-  Added in Saleor 3.19.
-  """
+  """Canonical app ID from the manifest"""
   identifier: String
 
   """List of the app's permissions."""
@@ -3079,8 +3005,6 @@ type App implements Node & ObjectWithMetadata @doc(category: "Apps") {
   """
   List of problems associated with this app.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: AUTHENTICATED_APP, MANAGE_APPS.
   """
   problems(
@@ -3091,18 +3015,10 @@ type App implements Node & ObjectWithMetadata @doc(category: "Apps") {
   """App's brand data."""
   brand: AppBrand
 
-  """
-  Circuit breaker state, if open, sync webhooks operation is disrupted.
-  
-  Added in Saleor 3.21.
-  """
+  """Circuit breaker state, if open, sync webhooks operation is disrupted."""
   breakerState: CircuitBreakerStateEnum!
 
-  """
-  Circuit breaker last state change date.
-  
-  Added in Saleor 3.21.
-  """
+  """Circuit breaker last state change date."""
   breakerLastStateChange: DateTime
 }
 
@@ -3244,23 +3160,15 @@ type AppExtension implements Node @doc(category: "Apps") {
 
   """
   Name of the extension mount point in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   mountName: String!
 
   """
   Name of the extension target in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   targetName: String!
 
-  """
-  App extension settings.
-  
-  Added in Saleor 3.22.
-  """
+  """App extension settings."""
   settings: JSON!
 
   """
@@ -3279,88 +3187,44 @@ type AppExtension implements Node @doc(category: "Apps") {
 
 scalar JSON
 
-"""
-Represents a problem associated with an app.
-
-Added in Saleor 3.22.
-"""
+"""Represents a problem associated with an app."""
 type AppProblem implements Node @doc(category: "Apps") {
-  """
-  The ID of the app problem.
-  
-  Added in Saleor 3.22.
-  """
+  """The ID of the app problem."""
   id: ID!
 
-  """
-  The date and time when the problem was created.
-  
-  Added in Saleor 3.22.
-  """
+  """The date and time when the problem was created."""
   createdAt: DateTime!
 
-  """
-  The date and time when the problem was last updated.
-  
-  Added in Saleor 3.22.
-  """
+  """The date and time when the problem was last updated."""
   updatedAt: DateTime!
 
-  """
-  Number of occurrences.
-  
-  Added in Saleor 3.22.
-  """
+  """Number of occurrences."""
   count: Int!
 
-  """
-  Whether the problem has reached critical threshold.
-  
-  Added in Saleor 3.22.
-  """
+  """Whether the problem has reached critical threshold."""
   isCritical: Boolean!
 
   """
   Dismissal information. Null if the problem has not been dismissed.
   
-  Added in Saleor 3.22.
-  
   Requires one of the following permissions: AUTHENTICATED_APP, MANAGE_APPS.
   """
   dismissed: AppProblemDismissed
 
-  """
-  The problem message.
-  
-  Added in Saleor 3.22.
-  """
+  """The problem message."""
   message: String!
 
-  """
-  Key identifying the type of problem.
-  
-  Added in Saleor 3.22.
-  """
+  """Key identifying the type of problem."""
   key: String!
 }
 
-"""
-Dismissal information for an app problem.
-
-Added in Saleor 3.22.
-"""
+"""Dismissal information for an app problem."""
 type AppProblemDismissed {
-  """
-  Whether the problem was dismissed by an App or a User.
-  
-  Added in Saleor 3.22.
-  """
+  """Whether the problem was dismissed by an App or a User."""
   by: AppProblemDismissedByEnum!
 
   """
   The user who dismissed this problem. Null if dismissed by an app or the user was deleted.
-  
-  Added in Saleor 3.22.
   
   Requires one of the following permissions: MANAGE_STAFF.
   """
@@ -3368,8 +3232,6 @@ type AppProblemDismissed {
 
   """
   Email of the user who dismissed this problem. Preserved even if the user is deleted.
-  
-  Added in Saleor 3.22.
   
   Requires one of the following permissions: AUTHENTICATED_STAFF_USER.
   """
@@ -3526,11 +3388,7 @@ type User implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   List of user's orders. The query will not initiate any external requests, including filtering available shipping methods, or performing external tax calculations. Requires one of the following permissions: MANAGE_STAFF, OWNER.
   """
   orders(
-    """
-    Where filtering options for orders.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for orders."""
     where: CustomerOrderWhereInput
 
     """Return the elements in the list that come before the specified cursor."""
@@ -3641,38 +3499,22 @@ type User implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   ): [StoredPaymentMethod!]
 }
 
-"""
-An object with attributes.
-
-Added in Saleor 3.22.
-"""
+"""An object with attributes."""
 interface ObjectWithAttributes @doc(category: "Attributes") {
-  """
-  Get a single attribute attached to the object by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to the object by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute @doc(category: "Attributes")
 
-  """
-  List of attributes assigned to the object.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to the object."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
   ): [AssignedAttribute!]!
 }
 
-"""
-Represents an attribute assigned to an object.
-
-Added in Saleor 3.22.
-"""
+"""Represents an attribute assigned to an object."""
 interface AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -3723,8 +3565,6 @@ type Attribute implements Node & ObjectWithMetadata @doc(category: "Attributes")
 
   """
   The reference types (product or page type) that are used to narrow down the choices of reference objects.
-  
-  Added in Saleor 3.22.
   """
   referenceTypes(
     """
@@ -3755,18 +3595,10 @@ type Attribute implements Node & ObjectWithMetadata @doc(category: "Attributes")
     """Filtering options for attribute choices."""
     filter: AttributeValueFilterInput @deprecated(reason: "Use `where` filter instead.")
 
-    """
-    Where filtering options for attribute choices.
-    
-    Added in Saleor 3.22.
-    """
+    """Where filtering options for attribute choices."""
     where: AttributeValueWhereInput
 
-    """
-    Search attribute choices.
-    
-    Added in Saleor 3.22.
-    """
+    """Search attribute choices."""
     search: String
 
     """Return the elements in the list that come before the specified cursor."""
@@ -4134,21 +3966,13 @@ type Product implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(ca
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Get a single attribute attached to product by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to product by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute
 
-  """
-  List of attributes assigned to this product.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to this product."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
@@ -4292,8 +4116,6 @@ type Product implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(ca
 
   """
   List of variants for the product. Requires the following permissions to include the unpublished items: MANAGE_ORDERS, MANAGE_DISCOUNTS, MANAGE_PRODUCTS.
-  
-  Added in Saleor 3.21.
   """
   productVariants(
     """Filtering options for product variant."""
@@ -5050,11 +4872,7 @@ type CategoryTranslation implements Node @doc(category: "Products") {
   """Translated SEO description."""
   seoDescription: String
 
-  """
-  Translated category slug.
-  
-  Added in Saleor 3.21.
-  """
+  """Translated category slug."""
   slug: String
 
   """Translated category name."""
@@ -7451,11 +7269,7 @@ type CategoryTranslatableContent implements Node @doc(category: "Products") {
   """SEO description to translate."""
   seoDescription: String
 
-  """
-  Slug to translate.
-  
-  Added in Saleor 3.21.
-  """
+  """Slug to translate."""
   slug: String
 
   """Name of the category translatable content."""
@@ -7529,21 +7343,13 @@ type ProductVariant implements Node & ObjectWithMetadata & ObjectWithAttributes 
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Get a single attribute attached to product by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to product by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute
 
-  """
-  List of attributes assigned to this variant.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to this variant."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
@@ -7687,8 +7493,6 @@ type ProductVariantChannelListing implements Node @doc(category: "Products") {
   Previous price of the variant in channel. Useful for providing promotion information required by customer protection laws such as EU Omnibus directive.
   
    Warning: This field is not updated automatically. Use Channel Listings mutation to update it manually.
-  
-  Added in Saleor 3.21.
   """
   priorPrice: Money
 
@@ -7827,8 +7631,6 @@ type Channel implements Node & ObjectWithMetadata @doc(category: "Channels") {
   """
   Channel specific tax configuration.
   
-  Added in Saleor 3.20.
-  
   Requires one of the following permissions: AUTHENTICATED_STAFF_USER, AUTHENTICATED_APP.
   """
   taxConfiguration: TaxConfiguration!
@@ -7943,8 +7745,6 @@ type Warehouse implements Node & ObjectWithMetadata @doc(category: "Products") {
 
   """
   Stocks that belong to this warehouse.
-  
-  Added in Saleor 3.20.
   
   Requires one of the following permissions: MANAGE_PRODUCTS, MANAGE_ORDERS.
   """
@@ -9391,16 +9191,12 @@ type OrderSettings {
   """
   Determine if voucher applied on draft order should be count toward voucher usage.
   
-  Added in Saleor 3.18.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   includeDraftOrderInVoucherUsage: Boolean!
 
   """
   Time in hours after which the draft order line price will be refreshed.
-  
-  Added in Saleor 3.21.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -9411,8 +9207,6 @@ type OrderSettings {
   - When legacy propagation is enabled, discounts from these vouchers are represented as `OrderDiscount` objects, attached to the order and returned in the `Order.discounts` field. Additionally, percentage-based vouchers are converted to fixed-value discounts.
   - When legacy propagation is disabled, discounts are represented as `OrderLineDiscount` objects, attached to individual lines and returned in the `OrderLine.discounts` field. In this case, percentage-based vouchers retain their original type.
   In future releases, `OrderLineDiscount` will become the default behavior, and this flag will be deprecated and removed.
-  
-  Added in Saleor 3.21.
   """
   useLegacyLineDiscountPropagation: Boolean!
 }
@@ -9451,22 +9245,16 @@ type CheckoutSettings {
 
   """
   Default `false`. Determines if the paid checkouts should be automatically completed. This setting applies only to checkouts where payment was processed through transactions.When enabled, the checkout will be automatically completed once the checkout `charge_status` reaches `FULL`. This occurs when the total sum of charged and authorized transaction amounts equals or exceeds the checkout's total amount.
-  
-  Added in Saleor 3.20.
   """
   automaticallyCompleteFullyPaidCheckouts: Boolean!
 
   """
   The time in minutes to wait after a checkout is fully paid before automatically completing it.
-  
-  Added in Saleor 3.22.
   """
   automaticCompletionDelay: Minute
 
   """
-  The date time defines the earliest checkout creation date on which fully paid checkouts can begin to be automatically completed. 
-  
-  Added in Saleor 3.22.
+  The date time defines the earliest checkout creation date on which fully paid checkouts can begin to be automatically completed.
   """
   automaticCompletionCutOffDate: DateTime
 
@@ -9487,22 +9275,16 @@ type PaymentSettings {
 
   """
   Determine if the funds for expired checkouts should be released automatically.
-  
-  Added in Saleor 3.20.
   """
   releaseFundsForExpiredCheckouts: Boolean
 
   """
   The time in hours after which funds for expired checkouts will be released.
-  
-  Added in Saleor 3.20.
   """
   checkoutTtlBeforeReleasingFunds: Hour
 
   """
   Specifies the earliest date on which funds for expired checkouts can begin to be released. Expired checkouts dated before this cut-off will not have their funds released. Additionally, no funds will be released for checkouts that are more than one year old, regardless of the cut-off date.
-  
-  Added in Saleor 3.20.
   """
   checkoutReleaseFundsCutOffDate: DateTime
 }
@@ -9575,15 +9357,11 @@ type TaxConfiguration implements Node & ObjectWithMetadata @doc(category: "Taxes
 
   """
   The tax app `App.identifier` that will be used to calculate the taxes for the given channel. Empty value for `TAX_APP` set as `taxCalculationStrategy` means that Saleor will iterate over all installed tax apps. If multiple tax apps exist with provided tax app id use the `App` with newest `created` date. Will become mandatory in 4.0 for `TAX_APP` `taxCalculationStrategy`.
-  
-  Added in Saleor 3.19.
   """
   taxAppId: String
 
   """
   Determines whether to use weighted tax for shipping. When set to true, the tax rate for shipping will be calculated based on the weighted average of tax rates from the order or checkout lines.
-  
-  Added in Saleor 3.21.
   """
   useWeightedTaxForShipping: Boolean
 }
@@ -9613,15 +9391,11 @@ type TaxConfigurationPerCountry @doc(category: "Taxes") {
 
   """
   The tax app `App.identifier` that will be used to calculate the taxes for the given channel and country. If not provided, use the value from the channel's tax configuration.
-  
-  Added in Saleor 3.19.
   """
   taxAppId: String
 
   """
   Determines whether to use weighted tax for shipping. When set to true, the tax rate for shipping will be calculated based on the weighted average of tax rates from the order or checkout lines.
-  
-  Added in Saleor 3.21.
   """
   useWeightedTaxForShipping: Boolean
 }
@@ -9649,8 +9423,6 @@ type VariantPricingInfo @doc(category: "Products") {
 
   """
   The discount amount compared to prior price. Null if product is not on sale or prior price was not provided in VariantChannelListing
-  
-  Added in Saleor 3.21.
   """
   discountPrior: TaxedMoney
 
@@ -9663,11 +9435,7 @@ type VariantPricingInfo @doc(category: "Products") {
   """The price without any discount."""
   priceUndiscounted: TaxedMoney
 
-  """
-  The price prior to discount.
-  
-  Added in Saleor 3.21.
-  """
+  """The price prior to discount."""
   pricePrior: TaxedMoney
 
   """The discounted price in the local currency."""
@@ -9738,8 +9506,6 @@ input AddressInput {
 
   """
   Determine if the address should be validated. By default, Saleor accepts only address inputs matching ruleset from [Google Address Data]{https://chromium-i18n.appspot.com/ssl-address), using [i18naddress](https://github.com/mirumee/google-i18n-address) library. Some mutations may require additional permissions to use the the field. More info about permissions can be found in relevant mutation.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -10187,8 +9953,6 @@ type ProductPricingInfo @doc(category: "Products") {
 
   """
   The discount amount compared to prior price. Null if product is not on sale or prior price was not provided in VariantChannelListing
-  
-  Added in Saleor 3.21.
   """
   discountPrior: TaxedMoney
 
@@ -10204,11 +9968,7 @@ type ProductPricingInfo @doc(category: "Products") {
   """The undiscounted price range of the product variants."""
   priceRangeUndiscounted: TaxedMoneyRange
 
-  """
-  The prior price range of the product variants.
-  
-  Added in Saleor 3.21.
-  """
+  """The prior price range of the product variants."""
   priceRangePrior: TaxedMoneyRange
 
   """
@@ -10343,11 +10103,7 @@ input ProductVariantWhereInput @doc(category: "Products") {
   """Filter by when was the most recent update."""
   updatedAt: DateTimeRangeInput
 
-  """
-  Filter by attributes associated with the variant.
-  
-  Added in Saleor 3.22.
-  """
+  """Filter by attributes associated with the variant."""
   attributes: [AssignedAttributeWhereInput!]
 
   """List of conditions that must be met."""
@@ -10561,11 +10317,7 @@ type CollectionTranslation implements Node @doc(category: "Products") {
   """Translated SEO description."""
   seoDescription: String
 
-  """
-  Translated collection slug.
-  
-  Added in Saleor 3.21.
-  """
+  """Translated collection slug."""
   slug: String
 
   """Translated collection name."""
@@ -10614,11 +10366,7 @@ type CollectionTranslatableContent implements Node @doc(category: "Products") {
   """SEO description to translate."""
   seoDescription: String
 
-  """
-  Slug to translate
-  
-  Added in Saleor 3.21.
-  """
+  """Slug to translate"""
   slug: String
 
   """Collection's name to translate."""
@@ -10687,11 +10435,7 @@ type ProductTranslation implements Node @doc(category: "Products") {
   """Translated SEO description."""
   seoDescription: String
 
-  """
-  Translated product slug.
-  
-  Added in Saleor 3.21.
-  """
+  """Translated product slug."""
   slug: String
 
   """Translated product name."""
@@ -10731,11 +10475,7 @@ type ProductTranslatableContent implements Node @doc(category: "Products") {
   """SEO description to translate."""
   seoDescription: String
 
-  """
-  Slug to translate.
-  
-  Added in Saleor 3.21.
-  """
+  """Slug to translate."""
   slug: String
 
   """Product's name to translate."""
@@ -11142,11 +10882,7 @@ type Checkout implements Node & ObjectWithMetadata @doc(category: "Checkout") {
   """The shipping address of the checkout."""
   shippingAddress: Address
 
-  """
-  The customer note for the checkout. 
-  
-  Added in Saleor 3.21.
-  """
+  """The customer note for the checkout."""
   customerNote: String!
 
   """The note for the checkout."""
@@ -11167,8 +10903,6 @@ type Checkout implements Node & ObjectWithMetadata @doc(category: "Checkout") {
 
   """
   The voucher assigned to the checkout.
-  
-  Added in Saleor 3.18.
   
   Requires one of the following permissions: MANAGE_DISCOUNTS.
   """
@@ -11377,11 +11111,7 @@ type Voucher implements Node & ObjectWithMetadata @doc(category: "Discounts") {
   """
   externalReference: String
 
-  """
-  List of codes available for this voucher.
-  
-  Added in Saleor 3.18.
-  """
+  """List of codes available for this voucher."""
   codes(
     """Return the elements in the list that come before the specified cursor."""
     before: String
@@ -11427,8 +11157,6 @@ type Voucher implements Node & ObjectWithMetadata @doc(category: "Discounts") {
 
   """
   Determine if the voucher codes can be used once or multiple times.
-  
-  Added in Saleor 3.18.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -11579,8 +11307,6 @@ type VoucherCodeCountableEdge @doc(category: "Discounts") {
 
 """
 Represents voucher code.
-
-Added in Saleor 3.18.
 
 Note: this API is currently in Feature Preview and can be subject to changes at later point.
 """
@@ -12029,11 +11755,7 @@ type CheckoutLine implements Node & ObjectWithMetadata @doc(category: "Checkout"
   """The unit price of the checkout line, without discounts."""
   undiscountedUnitPrice: Money!
 
-  """
-  The unit price of the checkout line prior to promotion.
-  
-  Added in Saleor 3.21.
-  """
+  """The unit price of the checkout line prior to promotion."""
   priorUnitPrice: Money
 
   """
@@ -12047,11 +11769,7 @@ type CheckoutLine implements Node & ObjectWithMetadata @doc(category: "Checkout"
   """The sum of the checkout line price, without discounts."""
   undiscountedTotalPrice: Money!
 
-  """
-  The sum of the checkout line price prior to promotion.
-  
-  Added in Saleor 3.21.
-  """
+  """The sum of the checkout line price prior to promotion."""
   priorTotalPrice: Money
 
   """Indicates whether the item need to be delivered."""
@@ -12062,8 +11780,6 @@ type CheckoutLine implements Node & ObjectWithMetadata @doc(category: "Checkout"
 
   """
   Determine if the line is a gift.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -12223,25 +11939,13 @@ type TransactionItem implements Node & ObjectWithMetadata @doc(category: "Paymen
   """
   externalUrl: String!
 
-  """
-  The payment method used for this transaction.
-  
-  Added in Saleor 3.22.
-  """
+  """The payment method used for this transaction."""
   paymentMethodDetails: PaymentMethodDetails
 
-  """
-  Reason of the refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason of the refund."""
   reason: String
 
-  """
-  Reason `Page` (Model) for refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason `Page` (Model) for refund."""
   reasonReference: Page
 }
 
@@ -12251,7 +11955,7 @@ Represents possible actions on payment transaction.
     The following actions are possible:
     CHARGE - Represents the charge action.
     REFUND - Represents a refund action.
-    CANCEL - Represents a cancel action. Added in Saleor 3.12.
+    CANCEL - Represents a cancel action.
 """
 enum TransactionActionEnum @doc(category: "Payments") {
   CHARGE
@@ -12408,11 +12112,7 @@ type Order implements Node & ObjectWithMetadata @doc(category: "Orders") {
   """Shipping method for this order."""
   shippingMethod: ShippingMethod @deprecated(reason: "Use `deliveryMethod` instead.")
 
-  """
-  Undiscounted total price of shipping.
-  
-  Added in Saleor 3.19.
-  """
+  """Undiscounted total price of shipping."""
   undiscountedShippingPrice: Money!
 
   """Total price of shipping."""
@@ -12443,11 +12143,7 @@ type Order implements Node & ObjectWithMetadata @doc(category: "Orders") {
   """Voucher linked to the order."""
   voucher: Voucher
 
-  """
-  Voucher code that was used for Order.
-  
-  Added in Saleor 3.18.
-  """
+  """Voucher code that was used for Order."""
   voucherCode: String
 
   """List of user gift cards."""
@@ -12887,17 +12583,11 @@ type OrderLine implements Node & ObjectWithMetadata @doc(category: "Orders") {
   """
   Determine if the line is a gift.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   isGift: Boolean
 
-  """
-  List of applied discounts
-  
-  Added in Saleor 3.21.
-  """
+  """List of applied discounts"""
   discounts: [OrderLineDiscount!]
 }
 
@@ -13007,21 +12697,13 @@ type Page implements Node & ObjectWithMetadata & ObjectWithAttributes @doc(categ
   """
   metafields(keys: [String!]): Metadata
 
-  """
-  Get a single attribute attached to page by attribute slug.
-  
-  Added in Saleor 3.22.
-  """
+  """Get a single attribute attached to page by attribute slug."""
   assignedAttribute(
     """Slug of the attribute"""
     slug: String!
   ): AssignedAttribute
 
-  """
-  List of attributes assigned to this page.
-  
-  Added in Saleor 3.22.
-  """
+  """List of attributes assigned to this page."""
   assignedAttributes(
     """Maximum number of attributes to return. Default is 100."""
     limit: PositiveInt = 100
@@ -13096,11 +12778,7 @@ type PageTranslation implements Node @doc(category: "Pages") {
   """Translated SEO description."""
   seoDescription: String
 
-  """
-  Translated page slug.
-  
-  Added in Saleor 3.21.
-  """
+  """Translated page slug."""
   slug: String
 
   """Translated page title."""
@@ -13140,11 +12818,7 @@ type PageTranslatableContent implements Node @doc(category: "Pages") {
   """SEO description to translate."""
   seoDescription: String
 
-  """
-  Slug to translate.
-  
-  Added in Saleor 3.21.
-  """
+  """Slug to translate."""
   slug: String
 
   """Page title to translate."""
@@ -13374,11 +13048,7 @@ type TransactionSummary @doc(category: "Payments") {
   canceledAmount: Money!
 }
 
-"""
-Represents a payment method used for a transaction.
-
-Added in Saleor 3.22.
-"""
+"""Represents a payment method used for a transaction."""
 interface PaymentMethodDetails {
   """Name of the payment method."""
   name: String!
@@ -13775,11 +13445,7 @@ type OrderDiscount implements Node @doc(category: "Discounts") {
   """Returns amount of discount."""
   amount: Money! @deprecated(reason: "Use `total` instead.")
 
-  """
-  The amount of discount applied to the order.
-  
-  Added in Saleor 3.21.
-  """
+  """The amount of discount applied to the order."""
   total: Money!
 }
 
@@ -13953,18 +13619,10 @@ type OrderGrantedRefund @doc(category: "Orders") {
   """Refund amount."""
   amount: Money!
 
-  """
-  Reason of the refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason of the refund."""
   reason: String
 
-  """
-  Reason Model (Page) reference for refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason Model (Page) reference for refund."""
   reasonReference: Page
 
   """
@@ -13985,23 +13643,13 @@ type OrderGrantedRefund @doc(category: "Orders") {
 
   """
   Status of the granted refund calculated based on transactionItem assigned to granted refund.
-  
-  Added in Saleor 3.20.
   """
   status: OrderGrantedRefundStatusEnum!
 
-  """
-  List of refund events associated with the granted refund.
-  
-  Added in Saleor 3.20.
-  """
+  """List of refund events associated with the granted refund."""
   transactionEvents: [TransactionEvent!]
 
-  """
-  The transaction assigned to the granted refund.
-  
-  Added in Saleor 3.20.
-  """
+  """The transaction assigned to the granted refund."""
   transaction: TransactionItem
 }
 
@@ -14055,11 +13703,7 @@ type TransactionEvent implements Node @doc(category: "Payments") {
   """Message related to the transaction's event."""
   message: String!
 
-  """
-  Reason model of the transaction refund.
-  
-  Added in Saleor 3.22.
-  """
+  """Reason model of the transaction refund."""
   reasonReference: Page
 
   """
@@ -14082,8 +13726,6 @@ type TransactionEvent implements Node @doc(category: "Payments") {
 
 """
 Represents possible event types.
-
-    Added in Saleor 3.12.
 
     The following types are possible:
     AUTHORIZATION_SUCCESS - represents success authorization.
@@ -15898,16 +15540,12 @@ type Shop implements ObjectWithMetadata {
   """
   List of tax apps that can be assigned to the channel. The list will be calculated by Saleor based on the apps that are subscribed to webhooks related to tax calculations: CHECKOUT_CALCULATE_TAXES
   
-  Added in Saleor 3.19.
-  
   Requires one of the following permissions: AUTHENTICATED_STAFF_USER, MANAGE_APPS.
   """
   availableTaxApps: [App!]!
 
   """
   When enabled, address fields that are not valid for a given country (according to Google's i18n address data) will be preserved instead of being removed during validation. Validation errors are still returned.
-  
-  Added in Saleor 3.22.
   
   Requires one of the following permissions: MANAGE_SETTINGS.
   """
@@ -15943,8 +15581,6 @@ type Shop implements ObjectWithMetadata {
 
   """
   Use legacy update webhook emission. When enabled, update webhooks (e.g. `customerUpdated`,`productVariantUpdated`) are sent even when only metadata changes. When disabled, update webhooks are not sent for metadata-only changes; only metadata-specific webhooks (e.g., `customerMetadataUpdated`, `productVariantMetadataUpdated`) are sent.
-  
-  Added in Saleor 3.22.
   """
   useLegacyUpdateWebhookEmission: Boolean @deprecated
 }
@@ -16135,11 +15771,7 @@ enum TimePeriodTypeEnum {
   YEAR
 }
 
-"""
-Refund related settings from site settings.
-
-Added in Saleor 3.22.
-"""
+"""Refund related settings from site settings."""
 type RefundSettings @doc(category: "Orders") {
   """Model type used for refund reasons."""
   reasonReferenceType: PageType
@@ -16622,11 +16254,7 @@ enum OrderSortField @doc(category: "Orders") {
   """Sort orders by fulfillment status."""
   FULFILLMENT_STATUS @deprecated(reason: "Use `STATUS` instead.")
 
-  """
-  Sort orders by order status. 
-  
-  Added in Saleor 3.22.
-  """
+  """Sort orders by order status."""
   STATUS
 }
 
@@ -16816,11 +16444,7 @@ input TransactionFilterInput @doc(category: "Orders") {
   """Filter by payment method details used to pay for the order."""
   paymentMethodDetails: PaymentMethodDetailsFilterInput
 
-  """
-  Filter by PSP reference of transactions.
-  
-  Added in Saleor 3.22.
-  """
+  """Filter by PSP reference of transactions."""
   pspReference: StringFilterInput
 
   """Filter by metadata fields of transactions."""
@@ -17334,11 +16958,7 @@ enum VoucherSortField {
   """Sort vouchers by code."""
   CODE @deprecated
 
-  """
-  Sort vouchers by name.
-  
-  Added in Saleor 3.18.
-  """
+  """Sort vouchers by name."""
   NAME
 
   """Sort vouchers by start date."""
@@ -17417,8 +17037,6 @@ type Promotion implements Node & ObjectWithMetadata @doc(category: "Discounts") 
   """
   The type of the promotion. Implicate if the discount is applied on catalogue or order level.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   type: PromotionTypeEnum
@@ -17481,8 +17099,6 @@ type PromotionRule implements Node @doc(category: "Discounts") {
   """
   The reward value of the promotion rule. Defines the discount value applied when the rule conditions are met.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   rewardValue: PositiveDecimal
@@ -17492,8 +17108,6 @@ type PromotionRule implements Node @doc(category: "Discounts") {
 
   """
   The type of the predicate that must be met to apply the reward.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -17505,16 +17119,12 @@ type PromotionRule implements Node @doc(category: "Discounts") {
   """
   The checkout/order predicate that must be met to apply the rule reward.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderPredicate: JSON
 
   """
   The reward type of the promotion rule.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -17529,16 +17139,12 @@ type PromotionRule implements Node @doc(category: "Discounts") {
   """
   Product variant IDs available as a gift to choose.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   giftIds: [ID!]
 
   """
   Defines the maximum number of gifts to choose from the gifts list.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -18073,18 +17679,10 @@ type AppExtensionCountableEdge @doc(category: "Apps") {
 }
 
 input AppExtensionFilterInput @doc(category: "Apps") {
-  """
-  Plain-text mount name (case insensitive)
-  
-  Added in Saleor 3.22.
-  """
+  """Plain-text mount name (case insensitive)"""
   mountName: [String!]
 
-  """
-  Plain-text target name (case insensitive)
-  
-  Added in Saleor 3.22.
-  """
+  """Plain-text target name (case insensitive)"""
   targetName: String
 }
 
@@ -18769,9 +18367,7 @@ type Mutation {
   ): GiftCardSettingsUpdate @doc(category: "Gift cards")
 
   """
-  Update refund settings across all channels.
-  
-  Added in Saleor 3.22. 
+  Update refund settings across all channels. 
   
   Requires one of the following permissions: MANAGE_SETTINGS.
   """
@@ -18781,9 +18377,7 @@ type Mutation {
   ): RefundSettingsUpdate @doc(category: "Shop")
 
   """
-  Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error.
-  
-  Added in Saleor 3.22. 
+  Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error. 
   
   Requires one of the following permissions: MANAGE_SETTINGS.
   """
@@ -19999,18 +19593,10 @@ type Mutation {
     """The ID of the transaction. One of field id or token is required."""
     id: ID
 
-    """
-    Reason of the refund
-    
-    Added in Saleor 3.22.
-    """
+    """Reason of the refund"""
     refundReason: String
 
-    """
-    ID of a `Page` (Model) to reference in reason.
-    
-    Added in Saleor 3.22.
-    """
+    """ID of a `Page` (Model) to reference in reason."""
     refundReasonReference: ID
 
     """The token of the transaction. One of field id or token is required."""
@@ -20071,11 +19657,7 @@ type Mutation {
     """
     message: String
 
-    """
-    Details of the payment method used for the transaction.
-    
-    Added in Saleor 3.22.
-    """
+    """Details of the payment method used for the transaction."""
     paymentMethodDetails: PaymentMethodDetailsInput
 
     """PSP Reference of the event to report."""
@@ -21902,9 +21484,7 @@ type Mutation {
   ): VoucherChannelListingUpdate @doc(category: "Discounts") @webhookEventsInfo(asyncEvents: [VOUCHER_UPDATED], syncEvents: [])
 
   """
-  Deletes voucher codes.
-  
-  Added in Saleor 3.18. 
+  Deletes voucher codes. 
   
   Requires one of the following permissions: MANAGE_DISCOUNTS.
   
@@ -21945,9 +21525,7 @@ type Mutation {
   ): ExportGiftCards @doc(category: "Gift cards") @webhookEventsInfo(asyncEvents: [NOTIFY_USER, GIFT_CARD_EXPORT_COMPLETED], syncEvents: []) @deprecated(reason: "Export functionality is deprecated and will be removed. All data can be fetched via the GraphQL API and parsed into the desired format by apps or external tools.")
 
   """
-  Export voucher codes to csv/xlsx file.
-  
-  Added in Saleor 3.18. 
+  Export voucher codes to csv/xlsx file. 
   
   Requires one of the following permissions: MANAGE_DISCOUNTS.
   
@@ -22007,8 +21585,6 @@ type Mutation {
 
     """
     Indicates whether the billing address should be saved to the user’s address book upon checkout completion. If not provided, the default behavior is to save the address.
-    
-    Added in Saleor 3.21.
     """
     saveAddress: Boolean = true
 
@@ -22127,8 +21703,6 @@ type Mutation {
 
   """
   Updates customer note in the existing checkout object.
-  
-  Added in Saleor 3.21.
   
   Triggers the following webhook events:
   - CHECKOUT_UPDATED (async): A checkout was updated.
@@ -22311,8 +21885,6 @@ type Mutation {
 
     """
     Indicates whether the shipping address should be saved to the user’s address book upon checkout completion. If not provided, the default behavior is to save the address.
-    
-    Added in Saleor 3.21.
     """
     saveAddress: Boolean = true
 
@@ -22901,9 +22473,7 @@ type Mutation {
   ): AppDeactivate @doc(category: "Apps") @webhookEventsInfo(asyncEvents: [APP_STATUS_CHANGED], syncEvents: [])
 
   """
-  Add a problem to the calling app.
-  
-  Added in Saleor 3.22. 
+  Add a problem to the calling app. 
   
   Requires one of the following permissions: AUTHENTICATED_APP.
   """
@@ -22913,9 +22483,7 @@ type Mutation {
   ): AppProblemCreate @doc(category: "Apps")
 
   """
-  Dismiss problems for an app.
-  
-  Added in Saleor 3.22. 
+  Dismiss problems for an app. 
   
   Requires one of the following permissions: MANAGE_APPS, AUTHENTICATED_APP.
   """
@@ -22941,9 +22509,7 @@ type Mutation {
   ): AppSelfUpdate @doc(category: "Apps")
 
   """
-  Re-enable sync webhooks for provided app. Can be used to manually re-enable sync webhooks for the app before the cooldown period ends.
-  
-  Added in Saleor 3.21. 
+  Re-enable sync webhooks for provided app. Can be used to manually re-enable sync webhooks for the app before the cooldown period ends. 
   
   Requires one of the following permissions: MANAGE_APPS.
   """
@@ -23189,8 +22755,6 @@ type Mutation {
   accountAddressCreate(
     """
     ID of customer the application is impersonating. The field can be used and is required by apps only. Requires IMPERSONATE_USER and AUTHENTICATED_APP permission.
-    
-    Added in Saleor 3.19.
     """
     customerId: ID
 
@@ -23269,8 +22833,6 @@ type Mutation {
   accountUpdate(
     """
     ID of customer the application is impersonating. The field can be used and is required by apps only. Requires IMPERSONATE_USER and AUTHENTICATED_APP permission.
-    
-    Added in Saleor 3.19.
     """
     customerId: ID
 
@@ -24298,15 +23860,11 @@ input TaxConfigurationUpdateInput @doc(category: "Taxes") {
 
   """
   Determines whether to use weighted tax for shipping. When set to true, the tax rate for shipping will be calculated based on the weighted average of tax rates from the order or checkout lines. Default value is `False`.Can be used only with `taxCalculationStrategy` set to `FLAT_RATES`.
-  
-  Added in Saleor 3.21.
   """
   useWeightedTaxForShipping: Boolean
 
   """
   The tax app `App.identifier` that will be used to calculate the taxes for the given channel. Empty value for `TAX_APP` set as `taxCalculationStrategy` means that Saleor will iterate over all installed tax apps. If multiple tax apps exist with provided tax app id use the `App` with newest `created` date. It's possible to set plugin by using prefix `plugin:` with `PLUGIN_ID` e.g. with Avalara `plugin:mirumee.taxes.avalara`.Will become mandatory in 4.0 for `TAX_APP` `taxCalculationStrategy`.
-  
-  Added in Saleor 3.19.
   """
   taxAppId: String
 }
@@ -24330,15 +23888,11 @@ input TaxConfigurationPerCountryInput @doc(category: "Taxes") {
 
   """
   The tax app `App.identifier` that will be used to calculate the taxes for the given channel and country. If not provided, use the value from the channel's tax configuration.
-  
-  Added in Saleor 3.19.
   """
   taxAppId: String
 
   """
   Determines whether to use weighted tax for shipping. When set to true, the tax rate for shipping will be calculated based on the weighted average of tax rates from the order or checkout lines. Default value is `False`.Can be used only with `taxCalculationStrategy` set to `FLAT_RATES`.
-  
-  Added in Saleor 3.21.
   """
   useWeightedTaxForShipping: Boolean
 }
@@ -24721,8 +24275,6 @@ input ShopSettingsInput {
 
   """
   When enabled, address fields that are not valid for a given country (according to Google's i18n address data) will be preserved instead of being removed during validation. Validation errors are still returned.
-  
-  Added in Saleor 3.22.
   """
   preserveAllAddressFields: Boolean
 
@@ -24751,8 +24303,6 @@ input ShopSettingsInput {
 
   """
   Use legacy update webhook emission. When enabled, update webhooks (e.g. `customerUpdated`,`productVariantUpdated`) are sent even when only metadata changes. When disabled, update webhooks are not sent for metadata-only changes; only metadata-specific webhooks (e.g., `customerMetadataUpdated`, `productVariantMetadataUpdated`) are sent.
-  
-  Added in Saleor 3.22.
   """
   useLegacyUpdateWebhookEmission: Boolean @deprecated
 
@@ -24912,9 +24462,7 @@ input TimePeriodInputType {
 }
 
 """
-Update refund settings across all channels.
-
-Added in Saleor 3.22. 
+Update refund settings across all channels. 
 
 Requires one of the following permissions: MANAGE_SETTINGS.
 """
@@ -24946,17 +24494,13 @@ enum RefundSettingsErrorCode @doc(category: "Shop") {
 
 input RefundSettingsUpdateInput @doc(category: "Shop") {
   """
-  The ID of a model type, that will be used to reference refund reasons. All models with of this type will be accepted as refund reasons. 
-  
-  Added in Saleor 3.22.
+  The ID of a model type, that will be used to reference refund reasons. All models with of this type will be accepted as refund reasons.
   """
   refundReasonReferenceType: ID!
 }
 
 """
-Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error.
-
-Added in Saleor 3.22. 
+Updates RefundSettings. The `Page` (Model) Type will be cleared from `reasonReferenceType`. When it's cleared, passing reason reference to refund mutations is no longer accepted and will raise error. 
 
 Requires one of the following permissions: MANAGE_SETTINGS.
 """
@@ -26064,11 +25608,7 @@ input AttributeValueInput @doc(category: "Attributes") {
   """File content type."""
   contentType: String
 
-  """
-  ID of the referenced entity for single reference attribute.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of the referenced entity for single reference attribute."""
   reference: ID
 
   """List of entity IDs that will be used as references."""
@@ -26377,11 +25917,7 @@ input BulkAttributeValueInput @doc(category: "Products") {
   """File content type."""
   contentType: String
 
-  """
-  ID of the referenced entity for single reference attribute.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of the referenced entity for single reference attribute."""
   reference: ID
 
   """List of entity IDs that will be used as references."""
@@ -26438,8 +25974,6 @@ input ProductVariantChannelListingAddInput @doc(category: "Products") {
 
   """
   Previous price of the variant in channel. Useful for providing promotion information required by customer protection laws such as EU Omnibus directive.
-  
-  Added in Saleor 3.21.
   """
   priorPrice: PositiveDecimal
 
@@ -27870,18 +27404,12 @@ input TransactionCreateInput @doc(category: "Payments") {
   """
   externalUrl: String
 
-  """
-  Details of the payment method used for the transaction.
-  
-  Added in Saleor 3.22.
-  """
+  """Details of the payment method used for the transaction."""
   paymentMethodDetails: PaymentMethodDetailsInput
 }
 
 """
 Details of the payment method used for the transaction. One of `card`, `other`, or `giftCard` is required.
-
-Added in Saleor 3.22.
 """
 input PaymentMethodDetailsInput {
   """Details of the card payment method used for the transaction."""
@@ -28042,11 +27570,7 @@ input TransactionUpdateInput @doc(category: "Payments") {
   """
   externalUrl: String
 
-  """
-  Details of the payment method used for the transaction.
-  
-  Added in Saleor 3.22.
-  """
+  """Details of the payment method used for the transaction."""
   paymentMethodDetails: PaymentMethodDetailsInput
 }
 
@@ -28824,8 +28348,6 @@ input DraftOrderCreateInput @doc(category: "Orders") {
 
   """
   Indicates whether the billing address should be saved to the user’s address book upon draft order completion. Can only be set when a billing address is provided. If not specified along with the address, the default behavior is to not save the address.
-  
-  Added in Saleor 3.21.
   """
   saveBillingAddress: Boolean
 
@@ -28843,8 +28365,6 @@ input DraftOrderCreateInput @doc(category: "Orders") {
 
   """
   Indicates whether the shipping address should be saved to the user’s address book upon draft order completion.Can only be set when a shipping address is provided. If not specified along with the address, the default behavior is to not save the address.
-  
-  Added in Saleor 3.21.
   """
   saveShippingAddress: Boolean
 
@@ -28854,11 +28374,7 @@ input DraftOrderCreateInput @doc(category: "Orders") {
   """ID of the voucher associated with the order."""
   voucher: ID @deprecated(reason: "Use `voucherCode` instead.")
 
-  """
-  A code of the voucher associated with the order.
-  
-  Added in Saleor 3.18.
-  """
+  """A code of the voucher associated with the order."""
   voucherCode: String
 
   """A note from a customer. Visible by customers in the order summary."""
@@ -28876,28 +28392,20 @@ input DraftOrderCreateInput @doc(category: "Orders") {
   externalReference: String
 
   """
-  Order public metadata. 
-  
-  Added in Saleor 3.21. Can be read by any API client authorized to read the object it's attached to.
+  Order public metadata. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   metadata: [MetadataInput!]
 
   """
-  Order private metadata. 
-  
-  Added in Saleor 3.21. Requires permissions to modify and to read the metadata of the object it's attached to.
+  Order private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   privateMetadata: [MetadataInput!]
 
-  """
-  Order language code.
-  
-  Added in Saleor 3.21.
-  """
+  """Order language code."""
   languageCode: LanguageCodeEnum
 
   """Variant line input consisting of variant ID and quantity of products."""
@@ -28974,8 +28482,6 @@ input DraftOrderInput @doc(category: "Orders") {
 
   """
   Indicates whether the billing address should be saved to the user’s address book upon draft order completion. Can only be set when a billing address is provided. If not specified along with the address, the default behavior is to not save the address.
-  
-  Added in Saleor 3.21.
   """
   saveBillingAddress: Boolean
 
@@ -28993,8 +28499,6 @@ input DraftOrderInput @doc(category: "Orders") {
 
   """
   Indicates whether the shipping address should be saved to the user’s address book upon draft order completion.Can only be set when a shipping address is provided. If not specified along with the address, the default behavior is to not save the address.
-  
-  Added in Saleor 3.21.
   """
   saveShippingAddress: Boolean
 
@@ -29004,11 +28508,7 @@ input DraftOrderInput @doc(category: "Orders") {
   """ID of the voucher associated with the order."""
   voucher: ID @deprecated(reason: "Use `voucherCode` instead.")
 
-  """
-  A code of the voucher associated with the order.
-  
-  Added in Saleor 3.18.
-  """
+  """A code of the voucher associated with the order."""
   voucherCode: String
 
   """A note from a customer. Visible by customers in the order summary."""
@@ -29026,28 +28526,20 @@ input DraftOrderInput @doc(category: "Orders") {
   externalReference: String
 
   """
-  Order public metadata. 
-  
-  Added in Saleor 3.21. Can be read by any API client authorized to read the object it's attached to.
+  Order public metadata. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   metadata: [MetadataInput!]
 
   """
-  Order private metadata. 
-  
-  Added in Saleor 3.21. Requires permissions to modify and to read the metadata of the object it's attached to.
+  Order private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   privateMetadata: [MetadataInput!]
 
-  """
-  Order language code.
-  
-  Added in Saleor 3.21.
-  """
+  """Order language code."""
   languageCode: LanguageCodeEnum
 }
 
@@ -29448,11 +28940,7 @@ input OrderGrantRefundCreateInput @doc(category: "Orders") {
   """Reason of the granted refund."""
   reason: String
 
-  """
-  ID of a `Page` (Model) to reference in reason.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of a `Page` (Model) to reference in reason."""
   reasonReference: ID
 
   """Lines to assign to granted refund."""
@@ -29463,8 +28951,6 @@ input OrderGrantRefundCreateInput @doc(category: "Orders") {
 
   """
   The ID of the transaction item related to the granted refund. If `amount` provided in the input, the transaction.chargedAmount needs to be equal or greater than provided `amount`.If `amount` is not provided in the input and calculated automatically by Saleor, the `min(calculatedAmount, transaction.chargedAmount)` will be used. Field required starting from Saleor 3.21.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -29565,11 +29051,7 @@ input OrderGrantRefundUpdateInput @doc(category: "Orders") {
   """Reason of the granted refund."""
   reason: String
 
-  """
-  ID of a `Page` (Model) to reference in reason.
-  
-  Added in Saleor 3.22.
-  """
+  """ID of a `Page` (Model) to reference in reason."""
   reasonReference: ID
 
   """Lines to assign to granted refund."""
@@ -29583,8 +29065,6 @@ input OrderGrantRefundUpdateInput @doc(category: "Orders") {
 
   """
   The ID of the transaction item related to the granted refund. If `amount` provided in the input, the transaction.chargedAmount needs to be equal or greater than provided `amount`.If `amount` is not provided in the input and calculated automatically by Saleor, the `min(calculatedAmount, transaction.chargedAmount)` will be used.Field will be required starting from Saleor 3.21.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -29853,28 +29333,20 @@ input OrderUpdateInput @doc(category: "Orders") {
   externalReference: String
 
   """
-  Order public metadata. 
-  
-  Added in Saleor 3.21.Can be read by any API client authorized to read the object it's attached to.
+  Order public metadata. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   metadata: [MetadataInput!]
 
   """
-  Order private metadata. 
-  
-  Added in Saleor 3.21.Requires permissions to modify and to read the metadata of the object it's attached to.
+  Order private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   privateMetadata: [MetadataInput!]
 
-  """
-  Order language code.
-  
-  Added in Saleor 3.21.
-  """
+  """Order language code."""
   languageCode: LanguageCodeEnum
 }
 
@@ -30045,11 +29517,7 @@ input OrderBulkCreateInput @doc(category: "Orders") {
   """List of gift card codes associated with the order."""
   giftCards: [String!]
 
-  """
-  Code of a voucher associated with the order.
-  
-  Added in Saleor 3.18.
-  """
+  """Code of a voucher associated with the order."""
   voucherCode: String
 
   """List of discounts."""
@@ -30112,11 +29580,7 @@ input OrderBulkCreateOrderLineInput @doc(category: "Orders") {
   """The name of the product."""
   productName: String
 
-  """
-  The SKU of the product.
-  
-  Added in Saleor 3.18.
-  """
+  """The SKU of the product."""
   productSku: String
 
   """Translation of the product variant name."""
@@ -30143,25 +29607,13 @@ input OrderBulkCreateOrderLineInput @doc(category: "Orders") {
   """Price of the order line excluding applied discount."""
   undiscountedTotalPrice: TaxedMoneyInput!
 
-  """
-  Reason of the discount on order line.
-  
-  Added in Saleor 3.19.
-  """
+  """Reason of the discount on order line."""
   unitDiscountReason: String
 
-  """
-  Type of the discount: fixed or percent
-  
-  Added in Saleor 3.19.
-  """
+  """Type of the discount: fixed or percent"""
   unitDiscountType: DiscountValueTypeEnum
 
-  """
-  Value of the discount. Can store fixed value or percent value
-  
-  Added in Saleor 3.19.
-  """
+  """Value of the discount. Can store fixed value or percent value"""
   unitDiscountValue: PositiveDecimal
 
   """The ID of the warehouse, where the line will be allocated."""
@@ -30917,18 +30369,14 @@ input GiftCardCreateInput @doc(category: "Gift cards") {
   expiryDate: Date
 
   """
-  Gift Card public metadata. 
-  
-  Added in Saleor 3.21. Can be read by any API client authorized to read the object it's attached to.
+  Gift Card public metadata. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   metadata: [MetadataInput!]
 
   """
-  Gift Card private metadata. 
-  
-  Added in Saleor 3.21. Requires permissions to modify and to read the metadata of the object it's attached to.
+  Gift Card private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
@@ -31025,18 +30473,14 @@ input GiftCardUpdateInput @doc(category: "Gift cards") {
   expiryDate: Date
 
   """
-  Gift Card public metadata. 
-  
-  Added in Saleor 3.21. Can be read by any API client authorized to read the object it's attached to.
+  Gift Card public metadata. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
   metadata: [MetadataInput!]
 
   """
-  Gift Card private metadata. 
-  
-  Added in Saleor 3.21. Requires permissions to modify and to read the metadata of the object it's attached to.
+  Gift Card private metadata. Requires permissions to modify and to read the metadata of the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
@@ -31367,9 +30811,7 @@ input PromotionCreateInput @doc(category: "Discounts") {
   name: String!
 
   """
-  Defines the promotion type. Implicate the required promotion rules predicate type and whether the promotion rules will give the catalogue or order discount. 
-  
-  Added in Saleor 3.19.
+  Defines the promotion type. Implicate the required promotion rules predicate type and whether the promotion rules will give the catalogue or order discount.
   """
   type: PromotionTypeEnum!
 
@@ -31392,8 +30834,6 @@ input PromotionRuleInput @doc(category: "Discounts") {
   """
   Defines the conditions on the checkout/draft order level that must be met for the reward to be applied.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderPredicate: OrderPredicateInput
@@ -31411,8 +30851,6 @@ input PromotionRuleInput @doc(category: "Discounts") {
   """
   Defines the reward type of the promotion rule.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   rewardType: RewardTypeEnum
@@ -31422,8 +30860,6 @@ input PromotionRuleInput @doc(category: "Discounts") {
 
   """
   Product variant IDs available as a gift to choose.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -31647,8 +31083,6 @@ input PromotionRuleCreateInput {
   """
   Defines the conditions on the checkout/draft order level that must be met for the reward to be applied.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderPredicate: OrderPredicateInput
@@ -31666,8 +31100,6 @@ input PromotionRuleCreateInput {
   """
   Defines the reward type of the promotion rule.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   rewardType: RewardTypeEnum
@@ -31677,8 +31109,6 @@ input PromotionRuleCreateInput {
 
   """
   Product variant IDs available as a gift to choose.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -31760,8 +31190,6 @@ input PromotionRuleUpdateInput {
   """
   Defines the conditions on the checkout/draft order level that must be met for the reward to be applied.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderPredicate: OrderPredicateInput
@@ -31779,8 +31207,6 @@ input PromotionRuleUpdateInput {
   """
   Defines the reward type of the promotion rule.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   rewardType: RewardTypeEnum
@@ -31794,16 +31220,12 @@ input PromotionRuleUpdateInput {
   """
   List of variant IDs available as a gift to add.
   
-  Added in Saleor 3.19.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   addGifts: [ID!]
 
   """
   List of variant IDs available as a gift to remove.
-  
-  Added in Saleor 3.19.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -31915,11 +31337,7 @@ type DiscountError @doc(category: "Discounts") {
   """List of channels IDs which causes the error."""
   channels: [ID!]
 
-  """
-  List of voucher codes which causes the error.
-  
-  Added in Saleor 3.18.
-  """
+  """List of voucher codes which causes the error."""
   voucherCodes: [String!]
 }
 
@@ -32138,8 +31556,6 @@ input VoucherInput @doc(category: "Discounts") {
   """
   List of codes to add.
   
-  Added in Saleor 3.18.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   addCodes: [String!]
@@ -32184,8 +31600,6 @@ input VoucherInput @doc(category: "Discounts") {
   When set to 'True', each voucher code can be used only once; otherwise, codes can be used multiple times depending on `usageLimit`.
   
   The option can only be changed if none of the voucher codes have been used.
-  
-  Added in Saleor 3.18.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -32333,9 +31747,7 @@ input VoucherChannelListingAddInput @doc(category: "Discounts") {
 }
 
 """
-Deletes voucher codes.
-
-Added in Saleor 3.18. 
+Deletes voucher codes. 
 
 Requires one of the following permissions: MANAGE_DISCOUNTS.
 
@@ -32502,9 +31914,7 @@ input ExportGiftCardsInput @doc(category: "Gift cards") {
 }
 
 """
-Export voucher codes to csv/xlsx file.
-
-Added in Saleor 3.18. 
+Export voucher codes to csv/xlsx file. 
 
 Requires one of the following permissions: MANAGE_DISCOUNTS.
 
@@ -32732,8 +32142,6 @@ input CheckoutCreateInput @doc(category: "Checkout") {
 
   """
   Indicates whether the shipping address should be saved to the user’s address book upon checkout completion.Can only be set when a shipping address is provided. If not specified along with the address, the default behavior is to save the address.
-  
-  Added in Saleor 3.21.
   """
   saveShippingAddress: Boolean
 
@@ -32744,8 +32152,6 @@ input CheckoutCreateInput @doc(category: "Checkout") {
 
   """
   Indicates whether the billing address should be saved to the user’s address book upon checkout completion. Can only be set when a billing address is provided. If not specified along with the address, the default behavior is to save the address.
-  
-  Added in Saleor 3.21.
   """
   saveBillingAddress: Boolean
 
@@ -32764,8 +32170,6 @@ input CheckoutCreateInput @doc(category: "Checkout") {
   Checkout public metadata. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
-  
-  Added in Saleor 3.21.
   """
   metadata: [MetadataInput!]
 
@@ -32775,8 +32179,6 @@ input CheckoutCreateInput @doc(category: "Checkout") {
   Requires permissions to modify and to read the metadata of the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
-  
-  Added in Saleor 3.21.
   """
   privateMetadata: [MetadataInput!]
 }
@@ -32912,8 +32314,6 @@ type CheckoutCustomerDetach @doc(category: "Checkout") @webhookEventsInfo(asyncE
 """
 Updates customer note in the existing checkout object.
 
-Added in Saleor 3.21.
-
 Triggers the following webhook events:
 - CHECKOUT_UPDATED (async): A checkout was updated.
 """
@@ -33037,9 +32437,7 @@ input CheckoutLineUpdateInput @doc(category: "Checkout") {
   lineId: ID
 
   """
-  Checkout line public metadata. Will add and update keys. To delete keys use deleteMetadata mutation. 
-  
-  Added in Saleor 3.21. Can be read by any API client authorized to read the object it's attached to.
+  Checkout line public metadata. Will add and update keys. To delete keys use deleteMetadata mutation. Can be read by any API client authorized to read the object it's attached to.
   
   Warning: never store sensitive information, including financial data such as credit card details.
   """
@@ -33381,16 +32779,12 @@ input OrderSettingsInput @doc(category: "Orders") {
   
   Warning:  when switching this setting from `false` to `true`, the vouchers will be disconnected from all draft orders.
   
-  Added in Saleor 3.18.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   includeDraftOrderInVoucherUsage: Boolean
 
   """
   Time in hours after which the draft order line price will be refreshed. Default value is 24 hours. Enter 0 or null to disable.
-  
-  Added in Saleor 3.21.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -33401,8 +32795,6 @@ input OrderSettingsInput @doc(category: "Orders") {
   - When legacy propagation is enabled, discounts from these vouchers are represented as `OrderDiscount` objects, attached to the order and returned in the `Order.discounts` field. Additionally, percentage-based vouchers are converted to fixed-value discounts.
   - When legacy propagation is disabled, discounts are represented as `OrderLineDiscount` objects, attached to individual lines and returned in the `OrderLine.discounts` field. In this case, percentage-based vouchers retain their original type.
   In future releases, `OrderLineDiscount` will become the default behavior, and this flag will be deprecated and removed.
-  
-  Added in Saleor 3.21.
   """
   useLegacyLineDiscountPropagation: Boolean
 }
@@ -33415,16 +32807,10 @@ input CheckoutSettingsInput @doc(category: "Checkout") {
 
   """
   Default `false`. Determines if the paid checkouts should be automatically completed. This setting applies only to checkouts where payment was processed through transactions.When enabled, the checkout will be automatically completed once the checkout `authorize_status` reaches `FULL`. This occurs when the total sum of charged and authorized transaction amounts equals or exceeds the checkout's total amount.
-  
-  Added in Saleor 3.20.
   """
   automaticallyCompleteFullyPaidCheckouts: Boolean @deprecated(reason: "Use `automatic_completion` instead.")
 
-  """
-  Settings for automatic completion of fully paid checkouts.
-  
-  Added in Saleor 3.22.
-  """
+  """Settings for automatic completion of fully paid checkouts."""
   automaticCompletion: CheckoutAutoCompleteInput
 
   """
@@ -33460,22 +32846,16 @@ input PaymentSettingsInput @doc(category: "Payments") {
 
   """
   Determine if the funds for expired checkouts should be released automatically.
-  
-  Added in Saleor 3.20.
   """
   releaseFundsForExpiredCheckouts: Boolean
 
   """
   The time in hours after which funds for expired checkouts will be released.
-  
-  Added in Saleor 3.20.
   """
   checkoutTtlBeforeReleasingFunds: Hour
 
   """
   Specifies the earliest date on which funds for expired checkouts can begin to be released. Expired checkouts dated before this cut-off will not have their funds released. Additionally, no funds will be released for checkouts that are more than one year old, regardless of the cut-off date.
-  
-  Added in Saleor 3.20.
   """
   checkoutReleaseFundsCutOffDate: DateTime
 }
@@ -33724,8 +33104,6 @@ input AttributeCreateInput @doc(category: "Attributes") {
   Specifies reference types to narrow down the choices of reference objects. Applicable only for `REFERENCE` and `SINGLE_REFERENCE` attributes with `PRODUCT`, `PRODUCT_VARIANT` and `PAGE` entity types. Accepts `ProductType` IDs for `PRODUCT` and `PRODUCT_VARIANT` entity types, and `PageType` IDs for `PAGE` entity type. If omitted, all objects of the selected entity type are available as attribute values.
   
   A maximum of 100 reference types can be specified.
-  
-  Added in Saleor 3.22.
   """
   referenceTypes: [ID!]
 }
@@ -33841,8 +33219,6 @@ input AttributeUpdateInput @doc(category: "Attributes") {
   Specifies reference types to narrow down the choices of reference objects. Applicable only for `REFERENCE` and `SINGLE_REFERENCE` attributes with `PRODUCT`, `PRODUCT_VARIANT` and `PAGE` entity types. Accepts `ProductType` IDs for `PRODUCT` and `PRODUCT_VARIANT` entity types, and `PageType` IDs for `PAGE` entity type. If omitted, all objects of the selected entity type are available as attribute values.
   
   A maximum of 100 reference types can be specified.
-  
-  Added in Saleor 3.22.
   """
   referenceTypes: [ID!]
 
@@ -34307,8 +33683,6 @@ input AppInput @doc(category: "Apps") {
 
   """
   Canonical app ID. If not provided, the identifier will be generated based on app.id.
-  
-  Added in Saleor 3.19.
   """
   identifier: String
 
@@ -34524,23 +33898,15 @@ type AppManifestExtension @doc(category: "Apps") {
 
   """
   Name of the extension mount point in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   mountName: String!
 
   """
   Name of the extension target in the dashboard. Value returned in UPPERCASE.
-  
-  Added in Saleor 3.22.
   """
   targetName: String!
 
-  """
-  App extension settings.
-  
-  Added in Saleor 3.22.
-  """
+  """App extension settings."""
   settings: JSON!
 
   """
@@ -34634,9 +34000,7 @@ type AppDeactivate @doc(category: "Apps") @webhookEventsInfo(asyncEvents: [APP_S
 }
 
 """
-Add a problem to the calling app.
-
-Added in Saleor 3.22. 
+Add a problem to the calling app. 
 
 Requires one of the following permissions: AUTHENTICATED_APP.
 """
@@ -34689,9 +34053,7 @@ input AppProblemCreateInput {
 }
 
 """
-Dismiss problems for an app.
-
-Added in Saleor 3.22. 
+Dismiss problems for an app. 
 
 Requires one of the following permissions: MANAGE_APPS, AUTHENTICATED_APP.
 """
@@ -34821,9 +34183,7 @@ input AppSelfUpdateInput @doc(category: "Apps") {
 }
 
 """
-Re-enable sync webhooks for provided app. Can be used to manually re-enable sync webhooks for the app before the cooldown period ends.
-
-Added in Saleor 3.21. 
+Re-enable sync webhooks for provided app. Can be used to manually re-enable sync webhooks for the app before the cooldown period ends. 
 
 Requires one of the following permissions: MANAGE_APPS.
 """
@@ -36239,8 +35599,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when new draft order is created.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   draftOrderCreated(
@@ -36252,8 +35610,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when draft order is updated.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36267,8 +35623,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when draft order is deleted.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   draftOrderDeleted(
@@ -36280,8 +35634,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when new order is created.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36295,8 +35647,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when order is updated.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderUpdated(
@@ -36308,8 +35658,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when order is confirmed.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36323,8 +35671,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Payment has been made. The order may be partially or fully paid.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderPaid(
@@ -36336,8 +35682,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when order is fully paid.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36351,8 +35695,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   The order received a refund. The order may be partially or fully refunded.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderRefunded(
@@ -36364,8 +35706,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   The order is fully refunded.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36379,8 +35719,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when order is fulfilled.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderFulfilled(
@@ -36392,8 +35730,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when order is cancelled.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36407,8 +35743,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when order becomes expired.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderExpired(
@@ -36420,8 +35754,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when order metadata is updated.
-  
-  Added in Saleor 3.20.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36435,8 +35767,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when orders are imported.
   
-  Added in Saleor 3.20.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   orderBulkCreated(
@@ -36448,8 +35778,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when new checkout is created.
-  
-  Added in Saleor 3.21.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36463,8 +35791,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when checkout is updated.
   
-  Added in Saleor 3.21.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   checkoutUpdated(
@@ -36476,8 +35802,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when checkout is fully-paid.
-  
-  Added in Saleor 3.21.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36491,8 +35815,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when checkout is fully authorized.
   
-  Added in Saleor 3.21.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   checkoutFullyAuthorized(
@@ -36505,8 +35827,6 @@ type Subscription @doc(category: "Miscellaneous") {
   """
   Event sent when checkout metadata is updated.
   
-  Added in Saleor 3.21.
-  
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
   checkoutMetadataUpdated(
@@ -36518,8 +35838,6 @@ type Subscription @doc(category: "Miscellaneous") {
 
   """
   Event sent when product variant discounted price is recalculated.
-  
-  Added in Saleor 3.22.
   
   Note: this API is currently in Feature Preview and can be subject to changes at later point.
   """
@@ -36981,11 +36299,7 @@ type CheckoutMetadataUpdated implements Event @doc(category: "Checkout") {
   checkout: Checkout
 }
 
-"""
-Event sent when product variant discounted price is recalculated.
-
-Added in Saleor 3.22.
-"""
+"""Event sent when product variant discounted price is recalculated."""
 type ProductVariantDiscountedPriceUpdated implements Event @doc(category: "Products") {
   """Time of the event."""
   issuedAt: DateTime
@@ -39536,11 +38850,7 @@ type VoucherDeleted implements Event @doc(category: "Discounts") {
   ): Voucher
 }
 
-"""
-Event sent when new voucher codes were created.
-
-Added in Saleor 3.19.
-"""
+"""Event sent when new voucher codes were created."""
 type VoucherCodesCreated implements Event {
   """Time of the event."""
   issuedAt: DateTime
@@ -39558,11 +38868,7 @@ type VoucherCodesCreated implements Event {
   voucherCodes: [VoucherCode!]
 }
 
-"""
-Event sent when voucher codes were deleted.
-
-Added in Saleor 3.19.
-"""
+"""Event sent when voucher codes were deleted."""
 type VoucherCodesDeleted implements Event {
   """Time of the event."""
   issuedAt: DateTime
@@ -39603,8 +38909,6 @@ type VoucherMetadataUpdated implements Event @doc(category: "Discounts") {
 
 """
 Event sent when voucher code export is completed.
-
-Added in Saleor 3.18.
 
 Export functionality is deprecated and will be removed. All data can be fetched via the GraphQL API and parsed into the desired format by apps or external tools.
 """
@@ -40385,11 +39689,7 @@ type PaymentMethodProcessTokenizationSession implements Event @doc(category: "Pa
   id: String!
 }
 
-"""
-Represents a card payment method used for a transaction.
-
-Added in Saleor 3.22.
-"""
+"""Represents a card payment method used for a transaction."""
 type CardPaymentMethodDetails implements PaymentMethodDetails {
   """Name of the payment method."""
   name: String!
@@ -40441,21 +39741,13 @@ type GiftCardPaymentMethodDetails implements PaymentMethodDetails {
   isSaleorGiftcard: Boolean!
 }
 
-"""
-Represents a payment method used for a transaction.
-
-Added in Saleor 3.22.
-"""
+"""Represents a payment method used for a transaction."""
 type OtherPaymentMethodDetails implements PaymentMethodDetails {
   """Name of the payment method."""
   name: String!
 }
 
-"""
-Represents a numeric value of an attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a numeric value of an attribute."""
 type AssignedNumericAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40464,11 +39756,7 @@ type AssignedNumericAttribute implements AssignedAttribute @doc(category: "Attri
   value: Float
 }
 
-"""
-Represents text attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents text attribute."""
 type AssignedTextAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40480,11 +39768,7 @@ type AssignedTextAttribute implements AssignedAttribute @doc(category: "Attribut
   translation(languageCode: LanguageCodeEnum!): JSON
 }
 
-"""
-Represents plain text attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents plain text attribute."""
 type AssignedPlainTextAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40496,11 +39780,7 @@ type AssignedPlainTextAttribute implements AssignedAttribute @doc(category: "Att
   translation(languageCode: LanguageCodeEnum!): String
 }
 
-"""
-Represents file attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents file attribute."""
 type AssignedFileAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40509,11 +39789,7 @@ type AssignedFileAttribute implements AssignedAttribute @doc(category: "Attribut
   value: File
 }
 
-"""
-Represents a single choice attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a single choice attribute."""
 type AssignedSingleChoiceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40522,11 +39798,7 @@ type AssignedSingleChoiceAttribute implements AssignedAttribute @doc(category: "
   value: AssignedChoiceAttributeValue
 }
 
-"""
-Represents a single choice value of the attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a single choice value of the attribute."""
 type AssignedChoiceAttributeValue @doc(category: "Attributes") {
   """Name of a value displayed in the interface."""
   name: String
@@ -40538,11 +39810,7 @@ type AssignedChoiceAttributeValue @doc(category: "Attributes") {
   translation(languageCode: LanguageCodeEnum!): String
 }
 
-"""
-Represents a multi choice attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a multi choice attribute."""
 type AssignedMultiChoiceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40554,11 +39822,7 @@ type AssignedMultiChoiceAttribute implements AssignedAttribute @doc(category: "A
   ): [AssignedChoiceAttributeValue!]!
 }
 
-"""
-Represents a swatch attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a swatch attribute."""
 type AssignedSwatchAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40567,11 +39831,7 @@ type AssignedSwatchAttribute implements AssignedAttribute @doc(category: "Attrib
   value: AssignedSwatchAttributeValue
 }
 
-"""
-Represents a single swatch value.
-
-Added in Saleor 3.22.
-"""
+"""Represents a single swatch value."""
 type AssignedSwatchAttributeValue @doc(category: "Attributes") {
   """Name of the selected swatch value."""
   name: String
@@ -40585,19 +39845,11 @@ type AssignedSwatchAttributeValue @doc(category: "Attributes") {
   """File associated with the attribute."""
   file: File
 
-  """
-  Translation of the name.
-  
-  Added in Saleor 3.22.
-  """
+  """Translation of the name."""
   translation(languageCode: LanguageCodeEnum!): String
 }
 
-"""
-Represents a boolean attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a boolean attribute."""
 type AssignedBooleanAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40606,11 +39858,7 @@ type AssignedBooleanAttribute implements AssignedAttribute @doc(category: "Attri
   value: Boolean
 }
 
-"""
-Represents a date attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a date attribute."""
 type AssignedDateAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40619,11 +39867,7 @@ type AssignedDateAttribute implements AssignedAttribute @doc(category: "Attribut
   value: Date
 }
 
-"""
-Represents a date time attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents a date time attribute."""
 type AssignedDateTimeAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40632,11 +39876,7 @@ type AssignedDateTimeAttribute implements AssignedAttribute @doc(category: "Attr
   value: DateTime
 }
 
-"""
-Represents single page reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single page reference attribute."""
 type AssignedSinglePageReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40645,11 +39885,7 @@ type AssignedSinglePageReferenceAttribute implements AssignedAttribute @doc(cate
   value: Page
 }
 
-"""
-Represents single product reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single product reference attribute."""
 type AssignedSingleProductReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40658,11 +39894,7 @@ type AssignedSingleProductReferenceAttribute implements AssignedAttribute @doc(c
   value: Product
 }
 
-"""
-Represents single product variant reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single product variant reference attribute."""
 type AssignedSingleProductVariantReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40671,11 +39903,7 @@ type AssignedSingleProductVariantReferenceAttribute implements AssignedAttribute
   value: ProductVariant
 }
 
-"""
-Represents single category reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single category reference attribute."""
 type AssignedSingleCategoryReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40684,11 +39912,7 @@ type AssignedSingleCategoryReferenceAttribute implements AssignedAttribute @doc(
   value: Category
 }
 
-"""
-Represents single collection reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents single collection reference attribute."""
 type AssignedSingleCollectionReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40697,11 +39921,7 @@ type AssignedSingleCollectionReferenceAttribute implements AssignedAttribute @do
   value: Collection
 }
 
-"""
-Represents multi page reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi page reference attribute."""
 type AssignedMultiPageReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40713,11 +39933,7 @@ type AssignedMultiPageReferenceAttribute implements AssignedAttribute @doc(categ
   ): [Page!]!
 }
 
-"""
-Represents multi product reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi product reference attribute."""
 type AssignedMultiProductReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40729,11 +39945,7 @@ type AssignedMultiProductReferenceAttribute implements AssignedAttribute @doc(ca
   ): [Product!]!
 }
 
-"""
-Represents multi product variant reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi product variant reference attribute."""
 type AssignedMultiProductVariantReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40747,11 +39959,7 @@ type AssignedMultiProductVariantReferenceAttribute implements AssignedAttribute 
   ): [ProductVariant!]!
 }
 
-"""
-Represents multi category reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi category reference attribute."""
 type AssignedMultiCategoryReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!
@@ -40763,11 +39971,7 @@ type AssignedMultiCategoryReferenceAttribute implements AssignedAttribute @doc(c
   ): [Category!]!
 }
 
-"""
-Represents multi collection reference attribute.
-
-Added in Saleor 3.22.
-"""
+"""Represents multi collection reference attribute."""
 type AssignedMultiCollectionReferenceAttribute implements AssignedAttribute @doc(category: "Attributes") {
   """Attribute assigned to an object."""
   attribute: Attribute!

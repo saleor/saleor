@@ -9,7 +9,7 @@ from ....site import PasswordLoginMode
 from ....site.models import DEFAULT_LIMIT_QUANTITY_PER_CHECKOUT
 from ....webhook.event_types import WebhookEventAsyncType
 from ...core import ResolveInfo
-from ...core.descriptions import ADDED_IN_322, ADDED_IN_323, DEPRECATED_IN_3X_INPUT
+from ...core.descriptions import ADDED_IN_323, DEPRECATED_IN_3X_INPUT
 from ...core.doc_category import DOC_CATEGORY_SHOP
 from ...core.enums import WeightUnitsEnum
 from ...core.mutations import BaseMutation
@@ -101,8 +101,7 @@ class ShopSettingsInput(graphene.InputObjectType):
             "When enabled, address fields that are not valid for a given country "
             "(according to Google's i18n address data) will be preserved instead of "
             "being removed during validation. Validation errors are still returned."
-        )
-        + ADDED_IN_322,
+        ),
     )
     password_login_mode = PasswordLoginModeEnum(
         description="Controls whether password-based authentication is allowed."
@@ -147,9 +146,7 @@ class ShopSettingsInput(graphene.InputObjectType):
             "`productVariantUpdated`) are sent even when only metadata changes. "
             "When disabled, update webhooks are not sent for metadata-only changes; "
             "only metadata-specific webhooks (e.g., `customerMetadataUpdated`, "
-            "`productVariantMetadataUpdated`) are sent."
-            + ADDED_IN_322
-            + DEPRECATED_IN_3X_INPUT
+            "`productVariantMetadataUpdated`) are sent." + DEPRECATED_IN_3X_INPUT
         ),
     )
 
