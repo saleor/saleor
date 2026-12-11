@@ -49,7 +49,7 @@ def _get_json_encoder() -> Callable[..., str]:
             return json.dumps
         case "meteorjson":
             return _serialize_meteorjson
-    raise ImproperlyConfigured("Unknown JSON decoding mode", settings.JSON_ENCODER)
+    raise ImproperlyConfigured("Unknown JSON encoding mode", settings.JSON_ENCODER)
 
 
 def json_decode(body: str | bytes, **opts) -> Any:

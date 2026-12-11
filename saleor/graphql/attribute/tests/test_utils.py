@@ -2644,22 +2644,27 @@ def test_has_input_modified_attribute_values_with_changes_plain_text(
     assert result is True
 
 
+@pytest.mark.parametrize(
+    ("_case", "backend"),
+    [("builtin", "builtin"), ("meteorjson", "meteorjson")],
+)
 def test_has_input_modified_attribute_values_no_changes_rich_text(
-    variant, rich_text_attribute
+    _case, backend, settings, variant, rich_text_attribute
 ):
     # given
+    settings.JSON_ENCODER = backend
     variant.product.product_type.variant_attributes.add(rich_text_attribute)
-    rich_text_value = rich_text_attribute.values.first()
+    rich_text_value = rich_text_attribute.values.get()
     associate_attribute_values_to_instance(
         variant,
-        {rich_text_attribute.id: [rich_text_value]},
+        {rich_text_attribute.pk: [rich_text_value]},
     )
     pre_save_bulk_data = {
         AttributeValueBulkActionEnum.UPDATE_OR_CREATE: {
             rich_text_attribute: [
                 {
                     "attribute": rich_text_attribute,
-                    "slug": f"productvariant-{variant.id}_{rich_text_attribute.id}",
+                    "slug": f"productvariant-{variant.pk}_{rich_text_attribute.pk}",
                     "defaults": {
                         "rich_text": rich_text_value.rich_text,
                         "name": rich_text_value.name,
@@ -2676,28 +2681,32 @@ def test_has_input_modified_attribute_values_no_changes_rich_text(
     assert result is False
 
 
+@pytest.mark.parametrize(
+    ("_case", "backend"),
+    [("builtin", "builtin"), ("meteorjson", "meteorjson")],
+)
 def test_has_input_modified_attribute_values_with_changes_rich_text(
-    variant, rich_text_attribute
+    _case, backend, settings, variant, rich_text_attribute
 ):
     # given
+    settings.JSON_ENCODER = backend
     variant.product.product_type.variant_attributes.add(rich_text_attribute)
-    rich_text_value = rich_text_attribute.values.first()
+    rich_text_value = rich_text_attribute.values.get()
     associate_attribute_values_to_instance(
         variant,
-        {rich_text_attribute.id: [rich_text_value]},
+        {rich_text_attribute.pk: [rich_text_value]},
     )
-    different_rich_text = {
-        "blocks": [{"type": "paragraph", "data": {"text": "New content"}}]
-    }
+    text = "Za\u017c\u00f3\u0142\u0107 \U0001f6d2"
+    different_rich_text = {"blocks": [{"type": "paragraph", "data": {"text": text}}]}
     pre_save_bulk_data = {
         AttributeValueBulkActionEnum.UPDATE_OR_CREATE: {
             rich_text_attribute: [
                 {
                     "attribute": rich_text_attribute,
-                    "slug": f"productvariant-{variant.id}_{rich_text_attribute.id}",
+                    "slug": f"productvariant-{variant.pk}_{rich_text_attribute.pk}",
                     "defaults": {
                         "rich_text": different_rich_text,
-                        "name": "New content"[:200],
+                        "name": text,
                     },
                 }
             ]
