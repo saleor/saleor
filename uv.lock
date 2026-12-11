@@ -2598,7 +2598,7 @@ wheels = [
 
 [[package]]
 name = "saleor"
-version = "3.23.53"
+version = "3.23.54"
 source = { virtual = "." }
 dependencies = [
     { name = "asgiref" },
