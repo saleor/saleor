@@ -126,7 +126,7 @@ def test_get_discount_for_checkout_value_entire_order_voucher(
     subtotal = Money(total, "USD")
     monkeypatch.setattr(
         "saleor.checkout.base_calculations.base_checkout_subtotal",
-        lambda *args: subtotal,
+        lambda *args, **kwargs: subtotal,
     )
     manager = get_plugins_manager(allow_replica=False)
     lines = [
@@ -292,7 +292,7 @@ def test_get_discount_for_checkout_value_specific_product_voucher(
     subtotal = sum(prices, start=Money(0, "USD"))
     monkeypatch.setattr(
         "saleor.checkout.base_calculations.base_checkout_subtotal",
-        lambda *args: subtotal,
+        lambda *args, **kwargs: subtotal,
     )
     lines = [
         CheckoutLineInfo(
@@ -409,7 +409,7 @@ def test_get_discount_for_checkout_entire_order_voucher_not_applicable(
     subtotal = Money(total, "USD")
     monkeypatch.setattr(
         "saleor.checkout.base_calculations.base_checkout_subtotal",
-        lambda *args: subtotal,
+        lambda *args, **kwargs: subtotal,
     )
     manager = get_plugins_manager(allow_replica=False)
     checkout_info = CheckoutInfo(
@@ -573,7 +573,7 @@ def test_get_discount_for_checkout_specific_products_voucher_not_applicable(
     )
     monkeypatch.setattr(
         "saleor.checkout.base_calculations.base_checkout_subtotal",
-        lambda *args: Money(total, "USD"),
+        lambda *args, **kwargs: Money(total, "USD"),
     )
 
     manager = get_plugins_manager(allow_replica=False)
@@ -739,7 +739,7 @@ def test_get_discount_for_checkout_shipping_voucher_limited_countries(
     shipping_total = TaxedMoney(net=Money(10, "USD"), gross=Money(10, "USD"))
     monkeypatch.setattr(
         "saleor.checkout.utils.base_calculations.base_checkout_subtotal",
-        lambda *args: subtotal,
+        lambda *args, **kwargs: subtotal,
     )
     checkout = Mock(
         get_subtotal=Mock(return_value=subtotal),
@@ -1315,6 +1315,73 @@ def test_recalculate_checkout_discount_voucher_not_applicable(
     assert not checkout.voucher_code
     assert not checkout.discount_name
     assert checkout.discount == zero_money(checkout.channel.currency_code)
+
+
+def _apply_voucher_and_refetch(checkout, voucher, manager):
+    lines, _ = fetch_checkout_lines(checkout)
+    checkout_info = fetch_checkout_info(checkout, lines, manager)
+    add_voucher_to_checkout(
+        manager, checkout_info, lines, voucher, voucher.codes.first()
+    )
+    # Refetch so the lines carry the applied voucher, as on the next request.
+    lines, _ = fetch_checkout_lines(checkout)
+    return lines, fetch_checkout_info(checkout, lines, manager)
+
+
+def test_recalculate_checkout_discount_specific_product_voucher_min_spent_pre_voucher(
+    checkout_with_item, voucher_specific_product_type, channel_USD
+):
+    # given
+    checkout = checkout_with_item
+    voucher = voucher_specific_product_type
+    manager = get_plugins_manager(allow_replica=False)
+    lines, _ = fetch_checkout_lines(checkout)
+    undiscounted_subtotal = base_calculations.base_checkout_subtotal(
+        lines, channel_USD, checkout.currency
+    )
+    voucher.channel_listings.filter(channel=channel_USD).update(
+        min_spent_amount=undiscounted_subtotal.amount
+    )
+    lines, checkout_info = _apply_voucher_and_refetch(checkout, voucher, manager)
+    assert (
+        base_calculations.base_checkout_subtotal(lines, channel_USD, checkout.currency)
+        < undiscounted_subtotal
+    )
+
+    # when
+    recalculate_checkout_discount(manager, checkout_info, lines)
+
+    # then
+    checkout.refresh_from_db()
+    assert checkout.voucher_code == voucher.codes.first().code
+    assert checkout.discount > zero_money(checkout.currency)
+
+
+def test_add_voucher_to_checkout_min_spent_ignores_previous_specific_product_voucher(
+    checkout_with_item, voucher_specific_product_type, voucher, channel_USD
+):
+    # given
+    checkout = checkout_with_item
+    manager = get_plugins_manager(allow_replica=False)
+    lines, _ = fetch_checkout_lines(checkout)
+    undiscounted_subtotal = base_calculations.base_checkout_subtotal(
+        lines, channel_USD, checkout.currency
+    )
+    voucher.channel_listings.filter(channel=channel_USD).update(
+        min_spent_amount=undiscounted_subtotal.amount
+    )
+    lines, checkout_info = _apply_voucher_and_refetch(
+        checkout, voucher_specific_product_type, manager
+    )
+
+    # when
+    add_voucher_to_checkout(
+        manager, checkout_info, lines, voucher, voucher.codes.first()
+    )
+
+    # then
+    checkout.refresh_from_db()
+    assert checkout.voucher_code == voucher.codes.first().code
 
 
 def test_recalculate_checkout_discount_expired_voucher(checkout_with_voucher, voucher):
