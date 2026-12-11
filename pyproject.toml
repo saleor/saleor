@@ -81,7 +81,7 @@ dependencies = [
     "python-magic-bin>=0.4.14,<0.5 ; sys_platform == 'win32'",
     "nh3>=0.2.20",
     "idna>=3.18",
-    "orjson>=3.11.9",
+    "meteorjson>=3.13.0",
 ]
 
 [project.urls]
@@ -160,6 +160,7 @@ cryptography = "2026-12-02T00:11:00Z" # https://pypi.org/pypi/cryptography/51.0.
 authlib = "2026-11-20T09:32:00Z" # https://pypi.org/pypi/authlib/1.9.10/json
 django = "2026-12-02T12:56:00Z" # https://pypi.org/pypi/django/5.2.20/json
 soupsieve = "2026-12-01T16:03:00Z" # https://pypi.org/pypi/soupsieve/4.1.4/json
+meteorjson = "2026-12-09T17:06:00Z" # https://pypi.org/pypi/meteorjson/3.13.0/json
 
 [tool.pytest]
 addopts = [

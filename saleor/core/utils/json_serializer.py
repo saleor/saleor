@@ -1,3 +1,10 @@
+import json
+from collections.abc import Callable
+from typing import Any
+
+import meteorjson
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.core.serializers.json import DjangoJSONEncoder
 from django.core.serializers.json import Serializer as JsonSerializer
 from measurement.measures import Weight
@@ -20,3 +27,36 @@ class CustomJsonEncoder(DjangoJSONEncoder):
         if isinstance(obj, Weight):
             return f"{obj.value}:{obj.unit}"
         return super().default(obj)
+
+
+def _serialize_meteorjson(s: Any, **opts) -> str:
+    opts.setdefault("option", meteorjson.OPT_UTC_Z)
+    return meteorjson.dumps(s, **opts).decode("utf-8")
+
+
+def _get_json_decoder() -> Callable[..., Any]:
+    match settings.JSON_DECODER:
+        case "builtin":
+            return json.loads
+        case "meteorjson":
+            return meteorjson.loads
+    raise ImproperlyConfigured("Unknown JSON decoding mode", settings.JSON_DECODER)
+
+
+def _get_json_encoder() -> Callable[..., str]:
+    match settings.JSON_ENCODER:
+        case "builtin":
+            return json.dumps
+        case "meteorjson":
+            return _serialize_meteorjson
+    raise ImproperlyConfigured("Unknown JSON decoding mode", settings.JSON_ENCODER)
+
+
+def json_decode(body: str | bytes, **opts) -> Any:
+    if isinstance(body, bytes):
+        body = body.decode("utf-8")
+    return _get_json_decoder()(body, **opts)
+
+
+def json_encode(data: Any, **opts) -> str:
+    return _get_json_encoder()(data, **opts)

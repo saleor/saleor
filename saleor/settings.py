@@ -481,6 +481,10 @@ AUTH_PASSWORD_VALIDATORS = [
     }
 ]
 
+# One of: "builtin" (recommended) or "meteorjson"
+JSON_ENCODER = os.environ.get("JSON_ENCODER", "builtin")
+JSON_DECODER = os.environ.get("JSON_DECODER", "builtin")
+
 DEFAULT_COUNTRY: str = os.environ.get("DEFAULT_COUNTRY", "US")
 DEFAULT_DECIMAL_PLACES = 3
 DEFAULT_MAX_DIGITS = 20
