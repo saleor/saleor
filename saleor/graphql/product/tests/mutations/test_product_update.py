@@ -3908,3 +3908,55 @@ def test_update_product_with_non_unique_external_reference(
     assert error["field"] == "externalReference"
     assert error["code"] == ProductErrorCode.UNIQUE.name
     assert error["message"] == "Product with this External reference already exists."
+
+
+PRODUCT_UPDATE_WITH_ASSIGNED_ATTRIBUTE_MUTATION = """
+mutation updateProduct($id: ID!, $name: String!, $attrSlug: String!) {
+  productUpdate(id: $id, input: { name: $name }) {
+    product {
+      assignedAttribute(slug: $attrSlug) {
+        attribute {
+          slug
+        }
+        ... on AssignedSingleChoiceAttribute {
+          value {
+            slug
+          }
+        }
+      }
+    }
+    errors {
+      field
+      message
+    }
+  }
+}
+"""
+
+
+def test_update_product_returns_assigned_attribute(
+    staff_api_client, product, permission_manage_products
+):
+    # given
+    product_attribute = product.product_type.product_attributes.get()
+    expected_value = product.attributevalues.get().value
+    variables = {
+        "id": graphene.Node.to_global_id("Product", product.pk),
+        "name": "New name",
+        "attrSlug": product_attribute.slug,
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_UPDATE_WITH_ASSIGNED_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productUpdate"]
+    assert data["errors"] == []
+    assigned_attribute = data["product"]["assignedAttribute"]
+    assert assigned_attribute["attribute"]["slug"] == product_attribute.slug
+    assert assigned_attribute["value"]["slug"] == expected_value.slug
