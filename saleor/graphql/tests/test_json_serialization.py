@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -75,6 +75,9 @@ def test_response_serializes_decimal_and_unicode(_case, encoder, decoder):
             "d79368c8-d47c-47e1-a072-08bca05e4d7b",
         ),
         ("date", date(2026, 1, 2), "2026-01-02"),
+        ("time", time(3, 4, 5), "03:04:05"),
+        ("midnight", time(0, 0), "00:00:00"),
+        ("time_with_microseconds", time(3, 4, 5, 123456), "03:04:05.123456"),
         (
             "naive_datetime",
             datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC).replace(tzinfo=None),
@@ -92,7 +95,7 @@ def test_response_serializes_decimal_and_unicode(_case, encoder, decoder):
         ),
     ],
 )
-def test_response_serializes_uuid_and_datetime(
+def test_response_serializes_uuid_and_temporal_values(
     _case, encoder, decoder, _value_case, value, expected
 ):
     # when
