@@ -682,7 +682,7 @@ def recalculate_checkout_discount(
             checkout_info,
             lines,
         )
-        if discount:
+        if discount is not None:
             subtotal = base_calculations.base_checkout_subtotal(
                 lines,
                 checkout_info.channel,
