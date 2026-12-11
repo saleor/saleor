@@ -2086,3 +2086,54 @@ def test_page_update_reference_attribute_sets_search_index_dirty_in_product(
     assert "extra" in updated_search_vector
     # Verify search index dirty flag is reset
     assert product.search_index_dirty is False
+
+
+PAGE_UPDATE_WITH_ASSIGNED_ATTRIBUTE_MUTATION = """
+mutation updatePage($id: ID!, $title: String!, $attrSlug: String!) {
+  pageUpdate(id: $id, input: { title: $title }) {
+    page {
+      assignedAttribute(slug: $attrSlug) {
+        attribute {
+          slug
+        }
+        ... on AssignedSingleChoiceAttribute {
+          value {
+            slug
+          }
+        }
+      }
+    }
+    errors {
+      field
+      message
+    }
+  }
+}
+"""
+
+
+def test_update_page_returns_assigned_attribute(
+    staff_api_client, page, size_page_attribute, permission_manage_pages
+):
+    # given
+    expected_value = size_page_attribute.values.get(slug="10")
+    variables = {
+        "id": graphene.Node.to_global_id("Page", page.pk),
+        "title": "New title",
+        "attrSlug": size_page_attribute.slug,
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PAGE_UPDATE_WITH_ASSIGNED_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_pages],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["pageUpdate"]
+    assert data["errors"] == []
+    assigned_attribute = data["page"]["assignedAttribute"]
+    assert assigned_attribute["attribute"]["slug"] == size_page_attribute.slug
+    assert assigned_attribute["value"]["slug"] == expected_value.slug
