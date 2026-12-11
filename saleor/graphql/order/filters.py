@@ -21,7 +21,7 @@ from ...product.models import ProductVariant
 from ...warehouse.models import Stock, Warehouse
 from ..account.filters import AddressFilterInput, filter_address
 from ..channel.filters import get_currency_from_filter_data
-from ..core.descriptions import ADDED_IN_322, DEPRECATED_PREORDER_INPUT
+from ..core.descriptions import DEPRECATED_PREORDER_INPUT
 from ..core.doc_category import DOC_CATEGORY_ORDERS
 from ..core.filters import (
     GlobalIDMultipleChoiceFilter,
@@ -613,7 +613,7 @@ class TransactionFilterInput(BaseInputObjectType):
         description="Filter by payment method details used to pay for the order.",
     )
     psp_reference = StringFilterInput(
-        description="Filter by PSP reference of transactions." + ADDED_IN_322,
+        description="Filter by PSP reference of transactions.",
     )
     metadata = MetadataFilterInput(
         description="Filter by metadata fields of transactions."
@@ -958,7 +958,7 @@ class CustomerOrderWhereInput(WhereInputObjectType):
     class Meta:
         doc_category = DOC_CATEGORY_ORDERS
         filterset_class = CustomerOrderWhere
-        descriptions = "Filtering options for customer orders." + ADDED_IN_322
+        descriptions = "Filtering options for customer orders."
 
 
 class OrderWhere(MetadataWhereBase):

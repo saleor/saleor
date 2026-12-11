@@ -15,7 +15,7 @@ from ...attribute.shared_filters import (
     filter_objects_by_attributes,
     validate_attribute_value_input,
 )
-from ...core.descriptions import ADDED_IN_322, ADDED_IN_323, DEPRECATED_PREORDER_INPUT
+from ...core.descriptions import ADDED_IN_323, DEPRECATED_PREORDER_INPUT
 from ...core.doc_category import DOC_CATEGORY_PRODUCTS
 from ...core.filters import (
     FilterInputObjectType,
@@ -133,7 +133,7 @@ class ProductVariantWhere(MetadataWhereFilterBase):
     attributes = ListObjectTypeWhereFilter(
         input_class=AssignedAttributeWhereInput,
         method="filter_attributes",
-        help_text="Filter by attributes associated with the variant." + ADDED_IN_322,
+        help_text="Filter by attributes associated with the variant.",
     )
 
     class Meta:

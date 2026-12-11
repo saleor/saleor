@@ -15,7 +15,6 @@ from ....app.models import AppProblem
 from ....core.tracing import traced_atomic_transaction
 from ....permission.auth_filters import AuthorizationFilters
 from ...core import ResolveInfo
-from ...core.descriptions import ADDED_IN_322
 from ...core.doc_category import DOC_CATEGORY_APPS
 from ...core.mutations import BaseMutation
 from ...core.scalars import Minute, PositiveInt
@@ -101,7 +100,7 @@ class AppProblemCreate(BaseMutation):
         )
 
     class Meta:
-        description = "Add a problem to the calling app." + ADDED_IN_322
+        description = "Add a problem to the calling app."
         doc_category = DOC_CATEGORY_APPS
         permissions = (AuthorizationFilters.AUTHENTICATED_APP,)
         error_type_class = AppProblemCreateError

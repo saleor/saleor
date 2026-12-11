@@ -4,7 +4,6 @@ from ...permission.enums import OrderPermissions, PaymentPermissions
 from ..core import ResolveInfo
 from ..core.connection import create_connection_slice, filter_connection_queryset
 from ..core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_LEGACY_PAYMENTS,
 )
@@ -118,7 +117,7 @@ class PaymentQueries(graphene.ObjectType):
             "For apps with just `HANDLE_PAYMENTS` permission, "
             "returns only transactions created by that app. "
             "For staff users, returns transactions from orders and checkouts "
-            "in channels they have access to." + ADDED_IN_322
+            "in channels they have access to."
         ),
         permissions=[
             PaymentPermissions.HANDLE_PAYMENTS,
