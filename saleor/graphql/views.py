@@ -1,12 +1,13 @@
+import datetime
 import decimal
 import hashlib
 import importlib
 import time
+import uuid
 from inspect import isclass
 from typing import Any, cast
 from urllib.parse import urljoin
 
-import orjson
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import RequestDataTooBig
@@ -33,6 +34,7 @@ from requests_hardened.ip_filter import InvalidIPAddress
 from .. import __version__ as saleor_version
 from ..core.exceptions import PermissionDenied
 from ..core.telemetry import Scope, SpanKind, saleor_attributes, tracer
+from ..core.utils.json_serializer import json_decode, json_encode
 from ..webhook import observability
 from . import GraphQLOperationResult
 from .api import API_PATH, schema
@@ -79,8 +81,18 @@ STOREFRONT_TRAFFIC_BLOCKED_RESPONSE: GraphQLOperationResult = {
 
 
 def default_serializer(obj):
-    if isinstance(obj, decimal.Decimal):
+    if isinstance(obj, decimal.Decimal | uuid.UUID):
         return str(obj)
+
+    if isinstance(obj, datetime.datetime):
+        r = obj.isoformat()
+        if r.endswith("+00:00"):
+            r = r.removesuffix("+00:00") + "Z"
+        return r
+
+    if isinstance(obj, datetime.date | datetime.time):
+        return obj.isoformat()
+
     raise TypeError
 
 
@@ -97,7 +109,7 @@ class JsonResponse(HttpResponse):
                 "safe parameter to False."
             )
         kwargs.setdefault("content_type", "application/json")
-        data = orjson.dumps(data, option=orjson.OPT_UTC_Z, default=default_serializer)
+        data = json_encode(data, default=default_serializer)
         super().__init__(content=data, **kwargs)
 
 
@@ -588,7 +600,7 @@ class GraphQLView(View):
         if content_type == "application/graphql":
             return {"query": request.body.decode("utf-8")}
         if content_type == "application/json":
-            body = orjson.loads(request.body)
+            body = json_decode(request.body)
             if isinstance(body, dict) or isinstance(body, list):
                 return body
 
@@ -606,8 +618,8 @@ class GraphQLView(View):
             operation_name = None
 
         if request.content_type == "multipart/form-data":
-            operations = orjson.loads(data.get("operations", "{}"))
-            files_map = orjson.loads(data.get("map", "{}"))
+            operations = json_decode(data.get("operations", "{}"))
+            files_map = json_decode(data.get("map", "{}"))
             for file_key in files_map:
                 # file key is which file it is in the form-data
                 file_instances = files_map[file_key]

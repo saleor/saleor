@@ -4,7 +4,6 @@ from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 
 import graphene
-import orjson
 from django.conf import settings
 from django.db.models import Model as DjangoModel
 from django.db.models import Q, QuerySet
@@ -16,6 +15,7 @@ from graphql_relay.connection.connectiontypes import Edge, PageInfo
 from graphql_relay.utils import unbase64
 
 from ...channel.exceptions import ChannelNotDefined, NoDefaultChannel
+from ...core.utils.json_serializer import json_decode, json_encode
 from ..channel.utils import get_default_channel_slug_or_graphql_error
 from ..core.context import ChannelContext, ChannelQsContext
 from ..core.enums import OrderDirection
@@ -35,16 +35,16 @@ WHERE_NAME = "_WHERE_NAME"
 WHERE_FILTERSET_CLASS = "_WHERE_FILTERSET_CLASS"
 
 
-def to_global_cursor(values):
+def to_global_cursor(values) -> str:
     if not isinstance(values, Iterable):
         values = [values]
     values = [value if value is None else str(value) for value in values]
-    return b64encode(orjson.dumps(values, option=orjson.OPT_UTC_Z)).decode("utf-8")
+    return b64encode(json_encode(values).encode("utf-8")).decode("utf-8")
 
 
 def from_global_cursor(cursor) -> list[str]:
     values = unbase64(cursor)
-    parsed = orjson.loads(values)
+    parsed = json_decode(values)
     if not isinstance(parsed, list):
         raise ValueError("Cursor must decode to a JSON array.")
     return parsed
@@ -539,11 +539,7 @@ def filter_qs(
 
     filterset = filterset_class(filter_input, queryset=queryset, request=request)
     if not filterset.is_valid():
-        raise GraphQLError(
-            orjson.dumps(
-                filterset.errors.get_json_data(), option=orjson.OPT_UTC_Z
-            ).decode("utf-8")
-        )
+        raise GraphQLError(json_encode(filterset.errors.get_json_data()))
 
     if isinstance(iterable, ChannelQsContext):
         return ChannelQsContext(filterset.qs, iterable.channel_slug)
