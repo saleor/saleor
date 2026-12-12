@@ -1,24 +1,91 @@
 import logging
-from typing import TYPE_CHECKING, Any, Union
+from functools import lru_cache
+from typing import TYPE_CHECKING, Any, NamedTuple, Union
 
 from django.conf import settings
+from graphql import parse
+from graphql.error import GraphQLSyntaxError
+from graphql.language.ast import BooleanValue, OperationDefinition, Variable
 from promise import Promise
 
 from ...app.models import App
-from ...core.taxes import TaxData, TaxDataError
+from ...core.taxes import TaxCalculationSkipped, TaxData, TaxDataError
 from ...webhook.transport.synchronous.transport import (
     trigger_webhook_sync_promise,
 )
 from ...webhook.utils import get_webhooks_for_event
+from ..utils import get_tax_app_address_id
 from .parser import parse_tax_data
+from .subscription import get_tax_subscription_field
 
 if TYPE_CHECKING:
     from ...account.models import User
     from ...app.models import App
     from ...checkout.models import Checkout
     from ...order.models import Order
+    from ...webhook.models import Webhook
 
 logger = logging.getLogger(__name__)
+
+
+class TaxWebhookRequirements(NamedTuple):
+    """Conditions a taxable object must meet to be sent to a tax webhook."""
+
+    require_lines: bool = False
+    require_address: bool = False
+
+
+@lru_cache(maxsize=256)
+def get_tax_webhook_requirements(subscription_query: str) -> TaxWebhookRequirements:
+    """Read `requireLines` / `requireAddress` arguments from a tax subscription.
+
+    A variable argument resolves to its default value, because webhook subscriptions
+    run without variables. Omitted or `null` arguments, variables without a default,
+    and subscriptions using the `event` field keep the legacy behavior: the webhook is
+    always called. The result depends only on the query string, so caching it in the
+    process is safe.
+    """
+    try:
+        document = parse(subscription_query)
+    except GraphQLSyntaxError:
+        return TaxWebhookRequirements()
+    field = get_tax_subscription_field(document)
+    if field is None:
+        return TaxWebhookRequirements()
+    variable_defaults = {
+        variable_definition.variable.name.value: variable_definition.default_value
+        for definition in document.definitions
+        if isinstance(definition, OperationDefinition)
+        for variable_definition in definition.variable_definitions or []
+    }
+    arguments = {}
+    for argument in field.arguments or []:
+        value = argument.value
+        if isinstance(value, Variable):
+            value = variable_defaults.get(value.name.value)
+        if isinstance(value, BooleanValue):
+            arguments[argument.name.value] = value.value
+    return TaxWebhookRequirements(
+        require_lines=arguments.get("requireLines") is True,
+        require_address=arguments.get("requireAddress") is True,
+    )
+
+
+def should_skip_tax_webhook(
+    webhook: "Webhook", lines_count: int, has_address: bool
+) -> bool:
+    if not webhook.subscription_query:
+        return False
+    requirements = get_tax_webhook_requirements(webhook.subscription_query)
+    skip = (requirements.require_lines and lines_count == 0) or (
+        requirements.require_address and not has_address
+    )
+    if skip:
+        logger.debug(
+            "Tax webhook %s skipped: requirements of its subscription are not met.",
+            webhook.pk,
+        )
+    return skip
 
 
 def get_taxes(
@@ -76,6 +143,10 @@ def get_taxes_for_app_identifier(
         logger.warning(msg)
         return Promise.reject(TaxDataError(msg))
 
+    has_address = get_tax_app_address_id(subscribable_object) is not None
+    if should_skip_tax_webhook(webhook, expected_lines_count, has_address):
+        return Promise.reject(TaxCalculationSkipped("Tax calculation skipped."))
+
     tax_webhook_promise = trigger_webhook_sync_promise(
         event_type=event_type,
         webhook=webhook,
@@ -111,8 +182,11 @@ def get_taxes_from_all_webhooks(
         subscribable_object.channel.slug,
     )
 
+    has_address = get_tax_app_address_id(subscribable_object) is not None
     tax_webhook_promises = []
     for webhook in webhooks:
+        if should_skip_tax_webhook(webhook, expected_lines_count, has_address):
+            continue
         tax_webhook_promises.append(
             trigger_webhook_sync_promise(
                 event_type=event_type,

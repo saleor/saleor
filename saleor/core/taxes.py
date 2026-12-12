@@ -18,6 +18,15 @@ class TaxDataError(Exception):
         self.errors = errors or []
 
 
+class TaxCalculationSkipped(TaxDataError):
+    """Tax app opted out of the calculation for the given checkout or order.
+
+    The app declares it with `requireLines` / `requireAddress` arguments of its
+    subscription. The object gets untaxed base prices and no tax error. It subclasses
+    `TaxDataError` so that a handler unaware of skipping falls back to the error flow.
+    """
+
+
 def zero_money(currency: str) -> Money:
     """Return a money object set to zero.
 

@@ -2886,6 +2886,34 @@ channels_argument = graphene.Argument(
 )
 
 
+def calculate_taxes_resolver(root, info, require_lines=None, require_address=None):
+    """Return the event as is.
+
+    `requireLines` and `requireAddress` are evaluated before the webhook is called,
+    see `saleor.tax.webhooks.shared.should_skip_tax_webhook`.
+    """
+    return Observable.from_([root])
+
+
+require_lines_argument = graphene.Argument(
+    graphene.Boolean,
+    description=(
+        "When true, the webhook is not called for objects without lines; the object "
+        "gets untaxed base prices and no tax error. When null or omitted, the "
+        "webhook is always called."
+    ),
+)
+
+require_address_argument = graphene.Argument(
+    graphene.Boolean,
+    description=(
+        "When true, the webhook is not called for objects without shipping and "
+        "billing address; the object gets untaxed base prices and no tax error. "
+        "When null or omitted, the webhook is always called."
+    ),
+)
+
+
 class Subscription(SubscriptionObjectType):
     event = graphene.Field(
         Event,
@@ -3094,6 +3122,29 @@ class Subscription(SubscriptionObjectType):
         resolver=default_channel_filterable_resolver,
         channels=channels_argument,
         doc_category=DOC_CATEGORY_PRODUCTS,
+    )
+
+    checkout_calculate_taxes = BaseField(
+        CalculateTaxes,
+        description=(
+            "Synchronous webhook for calculating checkout taxes. The payload has the "
+            "same shape as for the `event` subscription." + ADDED_IN_323
+        ),
+        resolver=calculate_taxes_resolver,
+        require_lines=require_lines_argument,
+        require_address=require_address_argument,
+        doc_category=DOC_CATEGORY_TAXES,
+    )
+    order_calculate_taxes = BaseField(
+        CalculateTaxes,
+        description=(
+            "Synchronous webhook for calculating order taxes. The payload has the "
+            "same shape as for the `event` subscription." + ADDED_IN_323
+        ),
+        resolver=calculate_taxes_resolver,
+        require_lines=require_lines_argument,
+        require_address=require_address_argument,
+        doc_category=DOC_CATEGORY_TAXES,
     )
 
     class Meta:

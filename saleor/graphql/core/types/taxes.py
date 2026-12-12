@@ -15,7 +15,7 @@ from ....discount.utils.voucher import is_order_level_voucher
 from ....order.base_calculations import base_order_subtotal
 from ....order.models import Order, OrderLine
 from ....order.utils import get_order_country
-from ....tax.utils import get_charge_taxes
+from ....tax.utils import get_charge_taxes, get_tax_app_address_id
 from ...account.dataloaders import AddressByIdLoader
 from ...channel.dataloaders.by_self import ChannelByIdLoader
 from ...channel.types import Channel
@@ -327,7 +327,7 @@ class TaxableObject(BaseObjectType):
 
     @staticmethod
     def resolve_address(root: Checkout | Order, info: ResolveInfo):
-        address_id = root.shipping_address_id or root.billing_address_id
+        address_id = get_tax_app_address_id(root)
         if not address_id:
             return None
         return AddressByIdLoader(info.context).load(address_id)

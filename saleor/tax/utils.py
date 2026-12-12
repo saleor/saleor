@@ -13,7 +13,7 @@ from . import TaxCalculationStrategy
 
 if TYPE_CHECKING:
     from ..checkout.fetch import CheckoutInfo, CheckoutLineInfo
-    from ..checkout.models import CheckoutLine
+    from ..checkout.models import Checkout, CheckoutLine
     from ..order.models import Order, OrderLine
     from .models import TaxConfiguration, TaxConfigurationPerCountry
 
@@ -400,3 +400,8 @@ def get_shipping_tax_class_kwargs_for_order(tax_class: Optional["TaxClass"]):
         "shipping_tax_class_private_metadata": tax_class.private_metadata,
         "shipping_tax_class_metadata": tax_class.metadata,
     }
+
+
+def get_tax_app_address_id(taxable_object: "Checkout | Order") -> int | None:
+    """Return the address sent to tax apps: shipping address, then billing address."""
+    return taxable_object.shipping_address_id or taxable_object.billing_address_id

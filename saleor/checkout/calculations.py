@@ -15,6 +15,7 @@ from ..core.db.connection import (
 )
 from ..core.prices import quantize_price
 from ..core.taxes import (
+    TaxCalculationSkipped,
     TaxData,
     TaxDataError,
     TaxDataErrorMessage,
@@ -344,6 +345,9 @@ def promise_calculate_taxes_with_error_handling(
     def process_error(e: Exception):
         if not isinstance(e, TaxDataError):
             raise e
+        if isinstance(e, TaxCalculationSkipped):
+            _set_checkout_base_prices(checkout, checkout_info, lines)
+            return
         if str(e) != TaxDataErrorMessage.EMPTY:
             extra = checkout_info_for_logs(checkout_info, lines)
             if getattr(e, "errors", None):
@@ -670,7 +674,7 @@ def _get_promised_taxes_for_checkout(
     from .webhooks import calculate_taxes as checkout_calculate_taxes
 
     def process_error(e: Exception):
-        if isinstance(e, TaxDataError):
+        if isinstance(e, TaxDataError) and not isinstance(e, TaxCalculationSkipped):
             log_address_if_validation_skipped_for_checkout(checkout_info, logger)
         return Promise.reject(e)
 
