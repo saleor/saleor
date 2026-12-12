@@ -110,7 +110,7 @@ class CheckoutAddPromoCode(BaseMutation):
             checkout_info,
             lines,
             manager,
-            recalculate_discount=False,
+            recalculate_discount=True,
             save=False,
         )
         checkout.save(update_fields=shipping_update_fields + invalidate_update_fields)

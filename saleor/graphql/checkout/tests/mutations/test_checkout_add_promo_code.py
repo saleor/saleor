@@ -15,13 +15,15 @@ from .....checkout.error_codes import CheckoutErrorCode
 from .....checkout.fetch import fetch_checkout_info, fetch_checkout_lines
 from .....checkout.tests.utils import add_variant_to_checkout
 from .....core.models import EventDelivery
-from .....discount import DiscountValueType, VoucherType
+from .....discount import DiscountType, DiscountValueType, PromotionType, RewardValueType, VoucherType
+from .....discount.models import CheckoutLineDiscount, Promotion, PromotionRule
 from .....plugins.manager import get_plugins_manager
 from .....product.models import (
     Collection,
     ProductChannelListing,
     ProductVariantChannelListing,
 )
+from .....product.utils.variants import fetch_variants_for_promotion_rules
 from .....tests import race_condition
 from .....warehouse.models import Stock
 from .....webhook.event_types import WebhookEventAsyncType
@@ -1464,3 +1466,92 @@ def test_add_promo_code_with_price_override_set(
     assert data["checkout"]["voucherCode"] == voucher.code
     assert data["checkout"]["discount"]["amount"] == expected_discount
     assert data["checkout"]["subtotalPrice"]["gross"]["amount"] == expected_subtotal
+
+
+def test_entire_order_voucher_with_catalogue_promotion(
+    api_client, checkout_with_item, voucher
+):
+    """Regression test for issue #19999.
+
+    When a product has a catalogue promotion applied, an entire-order voucher
+    discount should be computed from the discounted prices, not the pre-promotion
+    prices. This test verifies that recalculate_discount=True is called when
+    adding a promo code to checkout.
+    """
+    # given
+    checkout = checkout_with_item
+    channel = checkout.channel
+    line = checkout.lines.first()
+    variant = line.variant
+
+    # Convert voucher to entire-order type for testing
+    voucher.type = VoucherType.ENTIRE_ORDER
+    voucher.discount_value_type = DiscountValueType.PERCENTAGE
+    voucher.channel_listings.filter(channel=channel).update(discount_value=Decimal("25"))
+    voucher.save()
+
+    # Create a 10% catalogue promotion on the product
+    promotion = Promotion.objects.create(
+        name="Test catalogue promotion",
+        type=PromotionType.CATALOGUE,
+    )
+    rule = promotion.rules.create(
+        catalogue_predicate={
+            "productPredicate": {
+                "ids": [graphene.Node.to_global_id("Product", variant.product.id)]
+            }
+        },
+        reward_value_type=RewardValueType.PERCENTAGE,
+        reward_value=Decimal(10),
+    )
+    rule.channels.add(channel)
+    fetch_variants_for_promotion_rules(promotion.rules.all())
+
+    # Apply the catalogue promotion to the variant
+    variant_channel_listing = variant.channel_listings.get(channel=channel)
+    original_price = variant_channel_listing.price_amount
+    catalogue_discount_per_unit = original_price * Decimal("0.10")  # 10% discount
+    variant_channel_listing.discounted_price_amount = original_price - catalogue_discount_per_unit
+    variant_channel_listing.save(
+        update_fields=["discounted_price_amount", "prior_price_amount"]
+    )
+
+    # Create a checkout line discount for the catalogue promotion
+    CheckoutLineDiscount.objects.create(
+        line=line,
+        type=DiscountType.PROMOTION,
+        value_type=DiscountValueType.PERCENTAGE,
+        value=Decimal(10),
+        amount_value=catalogue_discount_per_unit * line.quantity,
+        currency=channel.currency_code,
+        promotion_rule=rule,
+    )
+
+    # Refresh the line to get updated discounted price
+    line.refresh_from_db()
+
+    # Calculate expected subtotal after catalogue promotion
+    # 3 items at $10 each = $30, 10% off = $27 subtotal
+    discounted_price_per_unit = original_price - catalogue_discount_per_unit
+    subtotal_after_catalogue_promo = discounted_price_per_unit * line.quantity
+
+    expected_voucher_discount = subtotal_after_catalogue_promo * Decimal("0.25")
+
+    # when
+    variables = {
+        "id": to_global_id_or_none(checkout),
+        "promoCode": voucher.code,
+    }
+    response = api_client.post_graphql(MUTATION_CHECKOUT_ADD_PROMO_CODE, variables)
+    content = get_graphql_content(response)
+    data = content["data"]["checkoutAddPromoCode"]
+
+    # then
+    assert not data["errors"]
+    assert data["checkout"]["voucherCode"] == voucher.code
+
+    # The voucher discount should be calculated from the post-catalogue-promotion price
+    # ($27 subtotal - 25% = $6.75 discount)
+    # NOT from the pre-promotion price ($30 subtotal - 25% = $7.50 discount)
+    actual_discount = data["checkout"]["discount"]["amount"]
+    assert actual_discount == expected_voucher_discount
