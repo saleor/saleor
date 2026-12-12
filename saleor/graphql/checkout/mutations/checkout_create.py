@@ -36,7 +36,6 @@ from ..types import Checkout
 from .utils import (
     PRICE_OVERRIDE_REASON_INPUT_DESCRIPTION,
     apply_gift_reward_if_applicable_on_checkout_creation,
-    check_lines_quantity,
     check_permissions_for_custom_prices,
     get_variants_and_total_quantities,
     group_lines_input_on_add,
@@ -44,6 +43,7 @@ from .utils import (
     validate_variants_are_published,
     validate_variants_available_for_purchase,
 )
+from .utils_quantity_availability_adjustment import check_lines_quantity
 
 if TYPE_CHECKING:
     from ....account.models import Address

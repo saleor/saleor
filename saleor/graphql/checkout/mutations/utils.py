@@ -18,7 +18,7 @@ from ....checkout import models
 from ....checkout.delivery_context import is_shipping_required
 from ....checkout.error_codes import CheckoutErrorCode
 from ....checkout.fetch import CheckoutLineInfo
-from ....core.exceptions import InsufficientStock, PermissionDenied
+from ....core.exceptions import PermissionDenied
 from ....discount import DiscountType, DiscountValueType
 from ....discount.interface import DiscountInfo
 from ....discount.models import CheckoutLineDiscount, PromotionRule
@@ -30,7 +30,6 @@ from ....discount.utils.promotion import (
 from ....permission.enums import CheckoutPermissions
 from ....product import models as product_models
 from ....product.models import ProductChannelListing, ProductVariant
-from ....warehouse.availability import check_stock_and_preorder_quantity_bulk
 from ...core import ResolveInfo
 from ...core.descriptions import ADDED_IN_323
 from ...core.validators import validate_one_of_args_is_in_mutation
@@ -90,73 +89,6 @@ def get_variants_and_total_quantities(
             variants_total_quantity_map[variant] += quantity
 
     return variants_total_quantity_map.keys(), variants_total_quantity_map.values()
-
-
-def check_lines_quantity(
-    variants,
-    quantities,
-    country,
-    channel_slug,
-    global_quantity_limit,
-    *,
-    calculate_stocks_with_shipping_zones: bool,
-    delivery_method_info=None,
-    allow_zero_quantity=False,
-    existing_lines=None,
-    replace=False,
-    check_reservations=False,
-):
-    """Clean quantities and check if stock is sufficient for each checkout line.
-
-    By default, zero quantity is not allowed,
-    but if this validation is used for updating existing checkout lines,
-    allow_zero_quantities can be set to True
-    and checkout lines with this quantity can be later removed.
-    """
-
-    for quantity in quantities:
-        if not allow_zero_quantity and quantity <= 0:
-            raise ValidationError(
-                {
-                    "quantity": ValidationError(
-                        "The quantity should be higher than zero.",
-                        code=CheckoutErrorCode.ZERO_QUANTITY.value,
-                    )
-                }
-            )
-
-        if allow_zero_quantity and quantity < 0:
-            raise ValidationError(
-                {
-                    "quantity": ValidationError(
-                        "The quantity should be higher or equal zero.",
-                        code=CheckoutErrorCode.ZERO_QUANTITY.value,
-                    )
-                }
-            )
-    try:
-        check_stock_and_preorder_quantity_bulk(
-            variants,
-            country,
-            quantities,
-            channel_slug,
-            global_quantity_limit,
-            delivery_method_info=delivery_method_info,
-            existing_lines=existing_lines,
-            replace=replace,
-            check_reservations=check_reservations,
-            include_shipping_zones=calculate_stocks_with_shipping_zones,
-        )
-    except InsufficientStock as e:
-        errors = [
-            ValidationError(
-                f"Could not add items {item.variant}. "
-                f"Only {max(item.available_quantity, 0)} remaining in stock.",
-                code=e.code.value,
-            )
-            for item in e.items
-        ]
-        raise ValidationError({"quantity": errors}) from e
 
 
 def get_not_available_variants_for_purchase(
@@ -358,6 +290,17 @@ def group_lines_input_on_add(
                 grouped_checkout_lines_data.append(line_data)
 
         if (quantity := line.get("quantity")) is not None:
+            # Checked per input: once summed by variant, a non-positive quantity
+            # can hide behind a positive one.
+            if quantity <= 0:
+                raise ValidationError(
+                    {
+                        "quantity": ValidationError(
+                            "The quantity should be higher than zero.",
+                            code=CheckoutErrorCode.ZERO_QUANTITY.value,
+                        )
+                    }
+                )
             line_data.quantity += quantity
             line_data.quantity_to_update = True
 

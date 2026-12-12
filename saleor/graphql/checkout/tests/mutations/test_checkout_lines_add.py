@@ -1916,7 +1916,7 @@ def test_checkout_lines_add_too_many(user_api_client, checkout_with_item, stock)
             "field": "quantity",
             "message": "Cannot add more than 50 times this item: SKU_A.",
             "code": "QUANTITY_GREATER_THAN_LIMIT",
-            "variants": None,
+            "variants": [variant_id],
         }
     ]
 
@@ -1944,7 +1944,7 @@ def test_checkout_lines_add_too_many_when_variant_in_multiple_lines(
             "field": "quantity",
             "message": "Cannot add more than 50 times this item: SKU_A.",
             "code": "QUANTITY_GREATER_THAN_LIMIT",
-            "variants": None,
+            "variants": [variant_id],
         }
     ]
 
@@ -1979,7 +1979,7 @@ def test_checkout_lines_add_too_many_after_two_trials(
             "field": "quantity",
             "message": "Cannot add more than 50 times this item: SKU_A.",
             "code": "QUANTITY_GREATER_THAN_LIMIT",
-            "variants": None,
+            "variants": [variant_id],
         }
     ]
 
