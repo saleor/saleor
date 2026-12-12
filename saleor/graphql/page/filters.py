@@ -13,6 +13,7 @@ from ..attribute.shared_filters import (
     filter_objects_by_attributes,
     validate_attribute_value_input,
 )
+from ..core.descriptions import ADDED_IN_323
 from ..core.doc_category import DOC_CATEGORY_PAGES
 from ..core.filters import (
     FilterInputObjectType,
@@ -158,6 +159,10 @@ class PageWhereInput(WhereInputObjectType):
 
 
 class PageTypeFilter(django_filters.FilterSet):
+    ids = GlobalIDMultipleChoiceFilter(
+        method=filter_by_id("PageType"),
+        help_text="Filter by page type IDs." + ADDED_IN_323,
+    )
     search = django_filters.CharFilter(method=filter_page_type_search)
     slugs = ListObjectTypeFilter(input_class=graphene.String, method=filter_slug_list)
 
