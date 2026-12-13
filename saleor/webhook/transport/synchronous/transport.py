@@ -64,10 +64,20 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+TRANSACTION_REQUEST_INTERRUPTED_MESSAGE = (
+    "The request was interrupted before Saleor received a response, so its "
+    "outcome is unknown. Check the payment provider before requesting it again."
+)
+
+
 @app.task(
     bind=True,
     retry_backoff=10,
     retry_kwargs={"max_retries": 5},
+    # Acknowledge the message only after the task finishes, so a task whose
+    # worker dies is delivered again instead of being lost.
+    acks_late=True,
+    reject_on_worker_lost=True,
 )
 @allow_writer()
 def handle_transaction_request_task(self, delivery_id, request_event_id) -> None:
@@ -86,6 +96,9 @@ def handle_transaction_request_task(self, delivery_id, request_event_id) -> None
             delivery_id,
         )
         return
+    if _has_interrupted_attempt(delivery):
+        _fail_interrupted_transaction_request(delivery, request_event)
+        return
     attempt = create_attempt(delivery, self.request.id)
     response, response_data = _send_webhook_request_sync(delivery, attempt=attempt)
     if response.response_status_code and response.response_status_code >= 500:
@@ -96,6 +109,35 @@ def handle_transaction_request_task(self, delivery_id, request_event_id) -> None
         delivery.webhook.app,
         response_data,
     )
+
+
+def _has_interrupted_attempt(delivery: EventDelivery) -> bool:
+    """Return True when an earlier run of the task stopped mid-request.
+
+    An attempt stays PENDING only when the worker running it died before the
+    response was saved. The request may have reached the payment app already,
+    so sending it again could, for example, refund the customer twice.
+    """
+    return delivery.attempts.filter(status=EventDeliveryStatus.PENDING).exists()
+
+
+def _fail_interrupted_transaction_request(
+    delivery: EventDelivery, request_event: TransactionEvent
+) -> None:
+    logger.warning(
+        "Transaction-request delivery with id: %s was interrupted by a previous "
+        "run. Marking the request event with id: %s as failed.",
+        delivery.id,
+        request_event.id,
+    )
+    delivery.attempts.filter(status=EventDeliveryStatus.PENDING).update(
+        status=EventDeliveryStatus.FAILED
+    )
+    delivery_update(delivery, EventDeliveryStatus.FAILED)
+    create_failed_transaction_event(
+        request_event, cause=TRANSACTION_REQUEST_INTERRUPTED_MESSAGE
+    )
+    recalculate_refundable_for_checkout(request_event.transaction, request_event)
 
 
 def _send_webhook_request_sync(

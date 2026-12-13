@@ -78,6 +78,7 @@ All notable, unreleased changes to this project will be documented in this file.
 
 ### Fixes
 
+- Fixed transaction action requests (refund, charge, cancel) being lost when the Celery worker running `handle_transaction_request_task` dies. The task is now acknowledged only after it finishes, so it is delivered again instead of being dropped. When the new run finds that an earlier run stopped in the middle of sending the request, it does not send it a second time; it marks the delivery and the request as failed, so the merchant can see the request did not finish and check the payment provider. - #20073 by @AmanBhangre
 - Fixed `update_discounted_prices_for_promotion` recalculating the discounted prices of every channel listing of the given products when `only_dirty_products` is set. The `discounted_price_dirty` filter was built but never applied, so listings that were not marked dirty were recalculated too.
 - Fixed migration `account.0103_create_default_customer_type` to respect `POPULATE_DEFAULTS`; the default customer type is no longer created when defaults are disabled, and the post-migration assignment task skips when none exists.
 - Fixed `appCreate` and `appUpdate` failing with an unhandled error when `permissions` was `null` or omitted. `appCreate` now creates an app with no permissions, and `appUpdate` leaves the app's existing permissions untouched. Passing an empty list to `appUpdate` still clears them.
