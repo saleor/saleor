@@ -43,25 +43,7 @@ def update_discounted_prices_for_promotion(
     Returns a list of VariantDiscountedPriceChange for variants whose discounted price
     changed.
     """
-    variant_qs = ProductVariant.objects.using(
-        settings.DATABASE_CONNECTION_REPLICA_NAME
-    ).filter(Exists(products.filter(id=OuterRef("product_id"))))
-    rules_info_per_variant = get_variants_to_promotion_rules_map(variant_qs)
-    product_to_variant_listings_per_channel_map = (
-        _get_product_to_variant_channel_listings_per_channel_map(variant_qs)
-    )
-    variant_listing_to_listing_rule_per_rule_map = (
-        _get_variant_listings_to_listing_rule_per_rule_id_map(variant_qs)
-    )
-
-    changed_products_listings_to_update = []
-    changed_variants_listings_to_update = []
-
-    changed_variant_listing_promotion_rule_to_create = []
-    changed_variant_listing_promotion_rule_to_update = []
-
     changed_variant_prices: list[VariantDiscountedPriceChange] = []
-
     product_channel_listings = (
         ProductChannelListing.objects.using(settings.DATABASE_CONNECTION_REPLICA_NAME)
         .filter(Exists(products.filter(id=OuterRef("product_id"))))
@@ -71,6 +53,48 @@ def update_discounted_prices_for_promotion(
         product_channel_listings = product_channel_listings.filter(
             discounted_price_dirty=True
         )
+
+
+    # Bound the number of product/channel pairs loaded at once, even when a
+    # product has thousands of channel listings.
+    batch: list[ProductChannelListing] = []
+    for listing in product_channel_listings.order_by("channel_id", "pk").iterator(
+        chunk_size=100
+    ):
+        if batch and (len(batch) >= 100 or batch[0].channel_id != listing.channel_id):
+            changed_variant_prices.extend(_update_discounted_prices_batch(products, batch))
+            batch = []
+        batch.append(listing)
+    if batch:
+        changed_variant_prices.extend(_update_discounted_prices_batch(products, batch))
+    return changed_variant_prices
+
+
+def _update_discounted_prices_batch(
+    products: ProductsQueryset, product_channel_listings: list[ProductChannelListing]
+) -> list[VariantDiscountedPriceChange]:
+    channel_id = product_channel_listings[0].channel_id
+    product_ids = [listing.product_id for listing in product_channel_listings]
+    variant_qs = ProductVariant.objects.using(
+        settings.DATABASE_CONNECTION_REPLICA_NAME
+    ).filter(
+        Exists(products.filter(id=OuterRef("product_id"))), product_id__in=product_ids
+    )
+    rules_info_per_variant = get_variants_to_promotion_rules_map(variant_qs)
+    product_to_variant_listings_per_channel_map = (
+        _get_product_to_variant_channel_listings_per_channel_map(variant_qs, channel_id)
+    )
+    variant_listing_to_listing_rule_per_rule_map = (
+        _get_variant_listings_to_listing_rule_per_rule_id_map(variant_qs, channel_id)
+    )
+
+    changed_products_listings_to_update = []
+    changed_variants_listings_to_update = []
+
+    changed_variant_listing_promotion_rule_to_create = []
+    changed_variant_listing_promotion_rule_to_update = []
+
+    changed_variant_prices: list[VariantDiscountedPriceChange] = []
 
     for product_channel_listing in product_channel_listings:
         product_id = product_channel_listing.product_id
@@ -200,10 +224,13 @@ def _create_variant_listing_promotion_rule(variant_listing_promotion_rule_to_cre
 
 def _get_product_to_variant_channel_listings_per_channel_map(
     variants: ProductVariantQueryset,
+    channel_id: int | None = None,
 ):
     variant_channel_listings = ProductVariantChannelListing.objects.sellable().filter(
         Exists(variants.filter(id=OuterRef("variant_id")))
     )
+    if channel_id is not None:
+        variant_channel_listings = variant_channel_listings.filter(channel_id=channel_id)
     variant_to_product_id = dict(
         variants.values_list("id", "product_id").iterator(chunk_size=1000)
     )
@@ -224,6 +251,7 @@ def _get_product_to_variant_channel_listings_per_channel_map(
 
 def _get_variant_listings_to_listing_rule_per_rule_id_map(
     variants: ProductVariantQueryset,
+    channel_id: int | None = None,
 ):
     """Return map for fetching VariantChannelListingPromotionRule per listing per rule.
 
@@ -240,6 +268,8 @@ def _get_variant_listings_to_listing_rule_per_rule_id_map(
     variant_channel_listings = ProductVariantChannelListing.objects.sellable().filter(
         Exists(variants.filter(id=OuterRef("variant_id")))
     )
+    if channel_id is not None:
+        variant_channel_listings = variant_channel_listings.filter(channel_id=channel_id)
     variant_listing_promotion_rules = VariantChannelListingPromotionRule.objects.filter(
         Exists(
             variant_channel_listings.filter(id=OuterRef("variant_channel_listing_id"))
