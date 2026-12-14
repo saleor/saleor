@@ -224,12 +224,8 @@ def test_get_variants_to_promotions_map_for_selected_channels(
     }
 
     # when only PLN is selected, the shared rule must not include USD.
-    rules = get_variants_to_promotion_rules_map(
-        variants, channel_ids={channel_PLN.pk}
-    )
+    rules = get_variants_to_promotion_rules_map(variants, channel_ids={channel_PLN.pk})
 
     assert rules == {
-        variant.pk: [
-            PromotionRuleInfo(rule=shared_rule, channel_ids=[channel_PLN.pk])
-        ]
+        variant.pk: [PromotionRuleInfo(rule=shared_rule, channel_ids=[channel_PLN.pk])]
     }
