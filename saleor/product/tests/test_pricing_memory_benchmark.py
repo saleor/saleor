@@ -65,8 +65,8 @@ def test_pricing_memory_benchmark(
         ],
         batch_size=500,
     )
-    price = Decimal("100")
-    discount = Decimal("2") if apply_promotion else Decimal("0")
+    price = Decimal(100)
+    discount = Decimal(2) if apply_promotion else Decimal(0)
     expected_price = price - discount
     variants = ProductVariant.objects.bulk_create(
         [
@@ -160,7 +160,7 @@ def test_pricing_memory_benchmark(
     assert len(changes) == (
         product_count * variant_count * channel_count if apply_promotion else 0
     )
-    print(
+    print(  # noqa: T201
         "PRICING_BENCHMARK "
         + json.dumps(
             {

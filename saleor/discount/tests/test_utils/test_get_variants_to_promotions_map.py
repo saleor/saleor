@@ -166,12 +166,12 @@ def test_get_variants_to_promotions_map_for_one_channel(
     usd_rule = promotion.rules.create(
         name="USD rule",
         reward_value_type=RewardValueType.FIXED,
-        reward_value=Decimal("2"),
+        reward_value=Decimal(2),
     )
     pln_rule = promotion.rules.create(
         name="PLN rule",
         reward_value_type=RewardValueType.FIXED,
-        reward_value=Decimal("5"),
+        reward_value=Decimal(5),
     )
     usd_rule.channels.add(channel_USD)
     pln_rule.channels.add(channel_PLN)
