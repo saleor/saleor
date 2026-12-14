@@ -13,8 +13,6 @@ from ..core import ResolveInfo
 from ..core.connection import create_connection_slice, filter_connection_queryset
 from ..core.context import ChannelContext, ChannelQsContext
 from ..core.descriptions import (
-    ADDED_IN_321,
-    ADDED_IN_322,
     ADDED_IN_323,
     DEFAULT_DEPRECATION_REASON,
     DEPRECATED_IN_3X_INPUT,
@@ -163,8 +161,7 @@ class ProductQueries(graphene.ObjectType):
         slug=graphene.Argument(graphene.String, description="Slug of the category"),
         slug_language_code=graphene.Argument(
             LanguageCodeEnum,
-            description="Language code of the category slug, omit to use primary slug."
-            + ADDED_IN_321,
+            description="Language code of the category slug, omit to use primary slug.",
         ),
         external_reference=graphene.Argument(
             graphene.String,
@@ -186,8 +183,7 @@ class ProductQueries(graphene.ObjectType):
         slug=graphene.Argument(graphene.String, description="Slug of the collection"),
         slug_language_code=graphene.Argument(
             LanguageCodeEnum,
-            description="Language code of the collection slug, omit to use primary slug."
-            + ADDED_IN_321,
+            description="Language code of the collection slug, omit to use primary slug.",
         ),
         external_reference=graphene.Argument(
             graphene.String,
@@ -230,8 +226,7 @@ class ProductQueries(graphene.ObjectType):
         slug=graphene.Argument(graphene.String, description="Slug of the product."),
         slug_language_code=graphene.Argument(
             LanguageCodeEnum,
-            description="Language code of the product slug, omit to use primary slug."
-            + ADDED_IN_321,
+            description="Language code of the product slug, omit to use primary slug.",
         ),
         external_reference=graphene.Argument(
             graphene.String, description="External ID of the product."
@@ -323,7 +318,7 @@ class ProductQueries(graphene.ObjectType):
         where=ProductVariantWhereInput(
             description="Where filtering options for product variants."
         ),
-        search=graphene.String(description="Search product variants." + ADDED_IN_322),
+        search=graphene.String(description="Search product variants."),
         sort_by=ProductVariantSortingInput(description="Sort products variants."),
         description=(
             "List of product variants. Requires one of the following permissions to "

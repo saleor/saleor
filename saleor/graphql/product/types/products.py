@@ -67,8 +67,6 @@ from ...core.context import (
     get_database_connection_name,
 )
 from ...core.descriptions import (
-    ADDED_IN_321,
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     DEPRECATED_PREORDER,
@@ -215,7 +213,6 @@ class BasePricingInfo(BaseObjectType):
         description=(
             "The discount amount compared to prior price. Null if product "
             "is not on sale or prior price was not provided in VariantChannelListing"
-            + ADDED_IN_321
         ),
     )
 
@@ -238,9 +235,7 @@ class VariantPricingInfo(BasePricingInfo):
     price_undiscounted = graphene.Field(
         TaxedMoney, description="The price without any discount."
     )
-    price_prior = graphene.Field(
-        TaxedMoney, description="The price prior to discount." + ADDED_IN_321
-    )
+    price_prior = graphene.Field(TaxedMoney, description="The price prior to discount.")
 
     # deprecated
     discount_local_currency = graphene.Field(
@@ -274,7 +269,7 @@ class ProductPricingInfo(BasePricingInfo):
     )
     price_range_prior = graphene.Field(
         TaxedMoneyRange,
-        description="The prior price range of the product variants." + ADDED_IN_321,
+        description="The prior price range of the product variants.",
     )
 
     # deprecated
@@ -383,14 +378,13 @@ class ProductVariant(ChannelContextType[models.ProductVariant]):
             description="Slug of the attribute",
             required=True,
         ),
-        description="Get a single attribute attached to product by attribute slug."
-        + ADDED_IN_322,
+        description="Get a single attribute attached to product by attribute slug.",
     )
 
     assigned_attributes = NonNullList(
         AssignedAttribute,
         required=True,
-        description="List of attributes assigned to this variant." + ADDED_IN_322,
+        description="List of attributes assigned to this variant.",
         limit=PositiveInt(
             description=(
                 "Maximum number of attributes to return. "
@@ -1007,13 +1001,12 @@ class Product(ChannelContextType[models.Product]):
             description="Slug of the attribute",
             required=True,
         ),
-        description="Get a single attribute attached to product by attribute slug."
-        + ADDED_IN_322,
+        description="Get a single attribute attached to product by attribute slug.",
     )
     assigned_attributes = NonNullList(
         AssignedAttribute,
         required=True,
-        description="List of attributes assigned to this product." + ADDED_IN_322,
+        description="List of attributes assigned to this product.",
         limit=PositiveInt(
             description=(
                 "Maximum number of attributes to return. "
@@ -1090,7 +1083,7 @@ class Product(ChannelContextType[models.Product]):
         description=(
             "List of variants for the product. Requires the following permissions to "
             "include the unpublished items: "
-            f"{', '.join([p.name for p in ALL_PRODUCTS_PERMISSIONS])}." + ADDED_IN_321
+            f"{', '.join([p.name for p in ALL_PRODUCTS_PERMISSIONS])}."
         ),
     )
     media = NonNullList(

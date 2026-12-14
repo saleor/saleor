@@ -12,8 +12,6 @@ from ....permission.enums import OrderPermissions
 from ...core import ResolveInfo
 from ...core.context import SyncWebhookControlContext
 from ...core.descriptions import (
-    ADDED_IN_320,
-    ADDED_IN_322,
     ADDED_IN_323,
     PREVIEW_FEATURE,
 )
@@ -88,7 +86,7 @@ class OrderGrantRefundUpdateInput(BaseInputObjectType):
     )
     reason = graphene.String(description="Reason of the granted refund.")
     reason_reference = graphene.ID(
-        description="ID of a `Page` (Model) to reference in reason." + ADDED_IN_322
+        description="ID of a `Page` (Model) to reference in reason."
     )
     add_lines = NonNullList(
         OrderGrantRefundUpdateLineAddInput,
@@ -112,9 +110,7 @@ class OrderGrantRefundUpdateInput(BaseInputObjectType):
             "If `amount` is not provided in the input and calculated automatically by "
             "Saleor, the `min(calculatedAmount, transaction.chargedAmount)` will be "
             "used."
-            "Field will be required starting from Saleor 3.21."
-            + ADDED_IN_320
-            + PREVIEW_FEATURE
+            "Field will be required starting from Saleor 3.21." + PREVIEW_FEATURE
         ),
         required=False,
     )

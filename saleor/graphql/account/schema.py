@@ -11,7 +11,7 @@ from ...permission.utils import message_one_of_permissions_required
 from ..app.dataloaders import app_promise_callback
 from ..core import ResolveInfo
 from ..core.connection import create_connection_slice, filter_connection_queryset
-from ..core.descriptions import ADDED_IN_322, ADDED_IN_323, DEPRECATED_IN_3X_INPUT
+from ..core.descriptions import ADDED_IN_323, DEPRECATED_IN_3X_INPUT
 from ..core.doc_category import DOC_CATEGORY_USERS
 from ..core.fields import BaseField, FilterConnectionField, PermissionsField
 from ..core.filters import FilterInputObjectType
@@ -174,11 +174,9 @@ class AccountQueries(graphene.ObjectType):
                 "Use `where` filter instead."
             )
         ),
-        where=CustomerWhereInput(
-            description="Where filtering options for customers." + ADDED_IN_322
-        ),
+        where=CustomerWhereInput(description="Where filtering options for customers."),
         sort_by=UserSortingInput(description="Sort customers."),
-        search=graphene.String(description="Search customers." + ADDED_IN_322),
+        search=graphene.String(description="Search customers."),
         description="List of the shop's customers. This list includes all users who registered through the accountRegister mutation. Additionally, staff users who have placed an order using their account will also appear in this list.",
         permissions=[OrderPermissions.MANAGE_ORDERS, AccountPermissions.MANAGE_USERS],
         doc_category=DOC_CATEGORY_USERS,

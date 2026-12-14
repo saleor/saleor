@@ -22,7 +22,6 @@ from ...account import types as account_types
 from ...channel.dataloaders.by_self import ChannelByIdLoader
 from ...channel.types import Channel
 from ...core.descriptions import (
-    ADDED_IN_321,
     ADDED_IN_323,
     DEPRECATED_PREORDER,
     DEPRECATED_PREORDER_TYPE_DESCRIPTION,
@@ -332,8 +331,7 @@ class ProductVariantChannelListing(
         Money,
         description="Previous price of the variant in channel. Useful for providing "
         "promotion information required by customer protection laws such as EU Omnibus "
-        "directive.\n\n Warning: This field is not updated automatically. Use Channel Listings mutation to update it manually."
-        + ADDED_IN_321,
+        "directive.\n\n Warning: This field is not updated automatically. Use Channel Listings mutation to update it manually.",
     )
     is_available_for_purchase = graphene.Boolean(
         required=True,

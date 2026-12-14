@@ -4,7 +4,6 @@ from django.core.exceptions import ValidationError
 from ....permission.enums import SitePermissions
 from ....site.error_codes import RefundSettingsErrorCode
 from ...core import ResolveInfo
-from ...core.descriptions import ADDED_IN_322
 from ...core.doc_category import DOC_CATEGORY_SHOP
 from ...core.mutations import BaseMutation
 from ...core.types import BaseInputObjectType
@@ -18,8 +17,7 @@ class RefundSettingsUpdateInput(BaseInputObjectType):
     refund_reason_reference_type = graphene.ID(
         description=(
             "The ID of a model type, that will be used to reference refund reasons. "
-            "All models with of this type will be accepted as refund reasons. "
-            f"{ADDED_IN_322}"
+            "All models with of this type will be accepted as refund reasons."
         ),
         required=True,
     )
@@ -37,7 +35,7 @@ class RefundSettingsUpdate(BaseMutation):
         )
 
     class Meta:
-        description = "Update refund settings across all channels." + ADDED_IN_322
+        description = "Update refund settings across all channels."
         doc_category = DOC_CATEGORY_SHOP
         permissions = (SitePermissions.MANAGE_SETTINGS,)
         error_type_class = RefundSettingsUpdateError

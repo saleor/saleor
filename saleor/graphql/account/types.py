@@ -57,8 +57,6 @@ from ..core.context import (
     get_database_connection_name,
 )
 from ..core.descriptions import (
-    ADDED_IN_319,
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_LEGACY_PAYMENTS,
     PREVIEW_FEATURE,
@@ -140,7 +138,6 @@ class AddressInput(BaseInputObjectType):
             "library. Some mutations may require additional permissions to use the "
             "the field. More info about permissions can be found in relevant mutation."
         )
-        + ADDED_IN_319
         + PREVIEW_FEATURE,
         default_value=False,
         required=False,
@@ -513,7 +510,7 @@ class User(ModelObjectType[models.User]):
     orders = FilterConnectionField(
         "saleor.graphql.order.types.OrderCountableConnection",
         where=CustomerOrderWhereInput(
-            description="Where filtering options for orders." + ADDED_IN_322
+            description="Where filtering options for orders."
         ),
         description=(
             "List of user's orders. The query will not initiate any external requests, "

@@ -13,7 +13,6 @@ from ...core.context import (
     get_database_connection_name,
 )
 from ...core.descriptions import (
-    ADDED_IN_318,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     PREVIEW_FEATURE,
@@ -76,7 +75,7 @@ class VoucherCode(ModelObjectType[models.VoucherCode]):
     created_at = DateTime(required=True, description="Date time of code creation.")
 
     class Meta:
-        description = "Represents voucher code." + ADDED_IN_318 + PREVIEW_FEATURE
+        description = "Represents voucher code." + PREVIEW_FEATURE
         model = models.VoucherCode
 
 
@@ -94,7 +93,7 @@ class Voucher(ChannelContextType[models.Voucher]):
     )
     codes = ConnectionField(
         VoucherCodeCountableConnection,
-        description="List of codes available for this voucher." + ADDED_IN_318,
+        description="List of codes available for this voucher.",
     )
     code = graphene.String(
         description="The code of the voucher." + DEPRECATED_IN_3X_INPUT
@@ -123,7 +122,6 @@ class Voucher(ChannelContextType[models.Voucher]):
         required=True,
         description=(
             "Determine if the voucher codes can be used once or multiple times."
-            + ADDED_IN_318
             + PREVIEW_FEATURE
         ),
     )

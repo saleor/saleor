@@ -26,7 +26,6 @@ from ...channel.types import Channel
 from ...core import ResolveInfo
 from ...core.context import ChannelContext
 from ...core.descriptions import (
-    ADDED_IN_321,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     DEPRECATED_PREORDER_INPUT,
@@ -421,7 +420,7 @@ class ProductVariantChannelListingAddInput(BaseInputObjectType):
     prior_price = PositiveDecimal(
         description="Previous price of the variant in channel. Useful for providing "
         "promotion information required by customer protection laws such as EU Omnibus "
-        "directive." + ADDED_IN_321
+        "directive."
     )
     preorder_threshold = graphene.Int(
         description=(

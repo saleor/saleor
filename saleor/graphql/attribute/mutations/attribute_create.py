@@ -7,7 +7,7 @@ from ....attribute.error_codes import AttributeErrorCode
 from ....webhook.event_types import WebhookEventAsyncType
 from ...core import ResolveInfo
 from ...core.context import ChannelContext
-from ...core.descriptions import ADDED_IN_322, ADDED_IN_323, DEPRECATED_IN_3X_INPUT
+from ...core.descriptions import ADDED_IN_323, DEPRECATED_IN_3X_INPUT
 from ...core.doc_category import DOC_CATEGORY_ATTRIBUTES
 from ...core.enums import MeasurementUnitsEnum
 from ...core.fields import JSONString
@@ -137,7 +137,6 @@ class AttributeCreateInput(BaseInputObjectType):
             "If omitted, all objects of the selected entity type are available "
             "as attribute values.\n\n"
             f"A maximum of {REFERENCE_TYPES_LIMIT} reference types can be specified."
-            + ADDED_IN_322
         ),
     )
 

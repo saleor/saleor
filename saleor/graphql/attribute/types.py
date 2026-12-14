@@ -26,7 +26,6 @@ from ..core.context import (
     get_database_connection_name,
 )
 from ..core.descriptions import (
-    ADDED_IN_322,
     DEPRECATED_IN_3X_INPUT,
     NESTED_QUERY_LIMIT_DESCRIPTION,
 )
@@ -289,7 +288,7 @@ class Attribute(ChannelContextType[models.Attribute]):
         "saleor.graphql.attribute.unions.ReferenceType",
         description=(
             "The reference types (product or page type) that are used to narrow down "
-            "the choices of reference objects." + ADDED_IN_322
+            "the choices of reference objects."
         ),
         required=False,
         limit=PositiveInt(
@@ -312,9 +311,9 @@ class Attribute(ChannelContextType[models.Attribute]):
             ),
         ),
         where=AttributeValueWhereInput(
-            description="Where filtering options for attribute choices." + ADDED_IN_322
+            description="Where filtering options for attribute choices."
         ),
-        search=graphene.String(description="Search attribute choices." + ADDED_IN_322),
+        search=graphene.String(description="Search attribute choices."),
         description=(
             "A list of predefined attribute choices available for selection. "
             "Available only for attributes with predefined choices."
@@ -682,9 +681,7 @@ class AttributeValueInput(BaseInputObjectType):
     content_type = graphene.String(required=False, description="File content type.")
     reference = graphene.ID(
         required=False,
-        description=(
-            "ID of the referenced entity for single reference attribute." + ADDED_IN_322
-        ),
+        description=("ID of the referenced entity for single reference attribute."),
     )
     references = NonNullList(
         graphene.ID,
@@ -777,7 +774,7 @@ class AssignedAttribute(BaseInterface):
 
     class Meta:
         doc_category = DOC_CATEGORY_ATTRIBUTES
-        description = "Represents an attribute assigned to an object." + ADDED_IN_322
+        description = "Represents an attribute assigned to an object."
 
     @staticmethod
     def resolve_type(instance: AssignedAttributeData, _info):
@@ -802,7 +799,7 @@ class AssignedNumericAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a numeric value of an attribute." + ADDED_IN_322
+        description = "Represents a numeric value of an attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -838,7 +835,7 @@ class AssignedTextAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents text attribute." + ADDED_IN_322
+        description = "Represents text attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -895,7 +892,7 @@ class AssignedPlainTextAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents plain text attribute." + ADDED_IN_322
+        description = "Represents plain text attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -939,7 +936,7 @@ class AssignedFileAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents file attribute." + ADDED_IN_322
+        description = "Represents file attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -966,7 +963,7 @@ class AssignedSinglePageReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents single page reference attribute." + ADDED_IN_322
+        description = "Represents single page reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1000,7 +997,7 @@ class AssignedSingleProductReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents single product reference attribute." + ADDED_IN_322
+        description = "Represents single product reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1038,9 +1035,7 @@ class AssignedSingleProductVariantReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = (
-            "Represents single product variant reference attribute." + ADDED_IN_322
-        )
+        description = "Represents single product variant reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1079,7 +1074,7 @@ class AssignedSingleCategoryReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents single category reference attribute." + ADDED_IN_322
+        description = "Represents single category reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1110,7 +1105,7 @@ class AssignedSingleCollectionReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents single collection reference attribute." + ADDED_IN_322
+        description = "Represents single collection reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1155,7 +1150,7 @@ class AssignedMultiPageReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents multi page reference attribute." + ADDED_IN_322
+        description = "Represents multi page reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1209,7 +1204,7 @@ class AssignedMultiProductReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents multi product reference attribute." + ADDED_IN_322
+        description = "Represents multi product reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1263,9 +1258,7 @@ class AssignedMultiProductVariantReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = (
-            "Represents multi product variant reference attribute." + ADDED_IN_322
-        )
+        description = "Represents multi product variant reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1320,7 +1313,7 @@ class AssignedMultiCategoryReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents multi category reference attribute." + ADDED_IN_322
+        description = "Represents multi category reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1361,7 +1354,7 @@ class AssignedMultiCollectionReferenceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents multi collection reference attribute." + ADDED_IN_322
+        description = "Represents multi collection reference attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1413,9 +1406,7 @@ class AssignedChoiceAttributeValue(BaseObjectType):
     )
 
     class Meta:
-        description = (
-            "Represents a single choice value of the attribute." + ADDED_IN_322
-        )
+        description = "Represents a single choice value of the attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1438,7 +1429,7 @@ class AssignedSingleChoiceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a single choice attribute." + ADDED_IN_322
+        description = "Represents a single choice attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1471,7 +1462,7 @@ class AssignedMultiChoiceAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a multi choice attribute." + ADDED_IN_322
+        description = "Represents a multi choice attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1511,7 +1502,7 @@ class AssignedSwatchAttributeValue(BaseObjectType):
             LanguageCodeEnum,
             required=True,
         ),
-        description="Translation of the name." + ADDED_IN_322,
+        description="Translation of the name.",
         required=False,
     )
 
@@ -1540,7 +1531,7 @@ class AssignedSwatchAttributeValue(BaseObjectType):
         )
 
     class Meta:
-        description = "Represents a single swatch value." + ADDED_IN_322
+        description = "Represents a single swatch value."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
 
@@ -1553,7 +1544,7 @@ class AssignedSwatchAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a swatch attribute." + ADDED_IN_322
+        description = "Represents a swatch attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1578,7 +1569,7 @@ class AssignedBooleanAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a boolean attribute." + ADDED_IN_322
+        description = "Represents a boolean attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1602,7 +1593,7 @@ class AssignedDateAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a date attribute." + ADDED_IN_322
+        description = "Represents a date attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1630,7 +1621,7 @@ class AssignedDateTimeAttribute(BaseObjectType):
 
     class Meta:
         interfaces = [AssignedAttribute]
-        description = "Represents a date time attribute." + ADDED_IN_322
+        description = "Represents a date time attribute."
         doc_category = DOC_CATEGORY_ATTRIBUTES
 
     @staticmethod
@@ -1688,13 +1679,12 @@ class ObjectWithAttributes(BaseInterface):
             description="Slug of the attribute",
             required=True,
         ),
-        description="Get a single attribute attached to the object by attribute slug."
-        + ADDED_IN_322,
+        description="Get a single attribute attached to the object by attribute slug.",
     )
     assigned_attributes = NonNullList(
         AssignedAttribute,
         required=True,
-        description="List of attributes assigned to the object." + ADDED_IN_322,
+        description="List of attributes assigned to the object.",
         limit=PositiveInt(
             description=(
                 "Maximum number of attributes to return. "
@@ -1705,5 +1695,5 @@ class ObjectWithAttributes(BaseInterface):
     )
 
     class Meta:
-        description = "An object with attributes." + ADDED_IN_322
+        description = "An object with attributes."
         doc_category = DOC_CATEGORY_ATTRIBUTES

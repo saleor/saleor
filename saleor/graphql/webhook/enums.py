@@ -3,7 +3,6 @@ import graphene
 from ...webhook.event_types import WebhookEventAsyncType, WebhookEventSyncType
 from ...webhook.models import WebhookPayloadGeneration
 from ..core.descriptions import (
-    ADDED_IN_318,
     ADDED_IN_323,
     DEFAULT_DEPRECATION_REASON,
     DEPRECATED_EXPORT_MUTATIONS,
@@ -240,7 +239,7 @@ WEBHOOK_EVENT_DESCRIPTION = {
     WebhookEventAsyncType.VOUCHER_DELETED: "A voucher is deleted.",
     WebhookEventAsyncType.VOUCHER_METADATA_UPDATED: "A voucher metadata is updated.",
     WebhookEventAsyncType.VOUCHER_CODE_EXPORT_COMPLETED: (
-        "A voucher code export is completed." + ADDED_IN_318
+        "A voucher code export is completed."
     ),
     WebhookEventAsyncType.ANY: "All the events.",
     WebhookEventAsyncType.OBSERVABILITY: "An observability event is created.",
