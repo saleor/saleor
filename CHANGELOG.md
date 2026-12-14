@@ -139,6 +139,7 @@ Validation is now performed on the frontend (Dashboard). This change increases v
 - Fixed automatic checkout completion tasks being published to SQS without a `MessageGroupId`.
 - Fixed Celery tasks losing their SQS `MessageGroupId` when retried. Retried webhook deliveries are now published with the group ID they were first published with.
 - Fixed password reset links expiring within minutes for anyone with an active session. The token hash included `last_login`, which is updated on every token refresh, so a Dashboard tab refreshing in the background invalidated the link that had just been emailed. A successful reset still invalidates the link, because the password hash remains part of the token.
+- Fixed `orderCreateFromCheckout` validating `metadata` instead of `privateMetadata` when `privateMetadata` was provided, and added the missing `REQUIRED` error code to `OrderCreateFromCheckoutErrorCode`.
 
 #### Search improvements
 
