@@ -155,3 +155,34 @@ def test_get_variants_to_promotions_map_no_matching_rules(
 
     # then
     assert not rules_info_per_variant
+
+
+def test_get_variants_to_promotions_map_for_one_channel(
+    product, channel_USD, channel_PLN
+):
+    # given
+    variant = product.variants.first()
+    promotion = Promotion.objects.create(name="Channel promotion")
+    usd_rule = promotion.rules.create(
+        name="USD rule",
+        reward_value_type=RewardValueType.FIXED,
+        reward_value=Decimal("2"),
+    )
+    pln_rule = promotion.rules.create(
+        name="PLN rule",
+        reward_value_type=RewardValueType.FIXED,
+        reward_value=Decimal("5"),
+    )
+    usd_rule.channels.add(channel_USD)
+    pln_rule.channels.add(channel_PLN)
+    usd_rule.variants.add(variant)
+    pln_rule.variants.add(variant)
+    variants = ProductVariant.objects.filter(pk=variant.pk)
+
+    # when
+    rules = get_variants_to_promotion_rules_map(variants, channel_id=channel_USD.pk)
+
+    # then
+    assert rules == {
+        variant.pk: [PromotionRuleInfo(rule=usd_rule, channel_ids=[channel_USD.pk])]
+    }
