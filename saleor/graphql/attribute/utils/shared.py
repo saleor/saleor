@@ -3,13 +3,13 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-import orjson
 from django.db.models import Model
 from django.db.models.expressions import Exists, OuterRef
 
 from ....account import models as account_models
 from ....attribute import AttributeEntityType, AttributeInputType
 from ....attribute import models as attribute_models
+from ....core.utils.json_serializer import json_encode
 from ....page import models as page_models
 from ....product import models as product_models
 from ..enums import AttributeValueBulkActionEnum
@@ -202,11 +202,7 @@ def get_attribute_to_values_map_for_variant(
             if attribute.input_type == AttributeInputType.PLAIN_TEXT:
                 attribute_values[attribute_id].append(attr_value.plain_text)
             elif attribute.input_type == AttributeInputType.RICH_TEXT:
-                attribute_values[attribute_id].append(
-                    orjson.dumps(attr_value.rich_text, option=orjson.OPT_UTC_Z).decode(
-                        "utf-8"
-                    )
-                )
+                attribute_values[attribute_id].append(json_encode(attr_value.rich_text))
             elif attribute.input_type == AttributeInputType.NUMERIC:
                 attribute_values[attribute_id].append(str(attr_value.numeric))
             elif attribute.input_type in [
@@ -226,10 +222,7 @@ def get_values_from_pre_save_bulk_data(
 ) -> dict[int, list[str | None | datetime.datetime]]:
     input_type_to_field_and_action = {
         AttributeInputType.PLAIN_TEXT: ("plain_text", None),
-        AttributeInputType.RICH_TEXT: (
-            "rich_text",
-            lambda x: orjson.dumps(x, option=orjson.OPT_UTC_Z).decode("utf-8"),
-        ),
+        AttributeInputType.RICH_TEXT: ("rich_text", json_encode),
         AttributeInputType.NUMERIC: ("numeric", str),
         AttributeInputType.DATE: ("date_time", None),
         AttributeInputType.DATE_TIME: ("date_time", None),
