@@ -323,6 +323,52 @@ def test_category_ancestors_of_moved_category_are_ordered_by_pk(user_api_client)
     ]
 
 
+def test_category_ancestors_of_categories_sharing_a_tree(user_api_client):
+    # given
+    query = """
+        query {
+            categories(first: 10) {
+                edges {
+                    node {
+                        slug
+                        ancestors(first: 10) {
+                            edges {
+                                node {
+                                    slug
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    """
+    root = Category.objects.create(name="Root", slug="root")
+    parent = Category.objects.create(name="Parent", slug="parent", parent=root)
+    Category.objects.create(name="Child", slug="child", parent=parent)
+    uncle = Category.objects.create(name="Uncle", slug="uncle", parent=root)
+    Category.objects.create(name="Cousin", slug="cousin", parent=uncle)
+
+    # when
+    response = user_api_client.post_graphql(query)
+
+    # then
+    categories = get_graphql_content(response)["data"]["categories"]["edges"]
+    ancestors_by_category = {
+        category["node"]["slug"]: [
+            edge["node"]["slug"] for edge in category["node"]["ancestors"]["edges"]
+        ]
+        for category in categories
+    }
+    assert ancestors_by_category == {
+        "root": [],
+        "parent": ["root"],
+        "child": ["root", "parent"],
+        "uncle": ["root"],
+        "cousin": ["root", "uncle"],
+    }
+
+
 def test_category_ancestors_query_count_does_not_grow_with_products(
     user_api_client, product_list, channel_USD
 ):
