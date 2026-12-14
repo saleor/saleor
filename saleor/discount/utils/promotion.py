@@ -517,7 +517,9 @@ def _get_defaults_for_gift_line(
 
 
 def get_variants_to_promotion_rules_map(
-    variant_qs: "ProductVariantQueryset", *, channel_id: int | None = None,
+    variant_qs: "ProductVariantQueryset",
+    *,
+    channel_id: int | None = None,
 ) -> dict[int, list[PromotionRuleInfo]]:
     """Return map of variant ids to the list of promotion rules that can be applied.
 
@@ -537,6 +539,11 @@ def get_variants_to_promotion_rules_map(
         settings.DATABASE_CONNECTION_REPLICA_NAME
     ).filter(Exists(variant_qs.filter(id=OuterRef("productvariant_id"))))
 
+    if channel_id is not None:
+        promotion_rule_variants = promotion_rule_variants.filter(
+            promotionrule__channels__pk=channel_id
+        )
+
     # fetch rules only for active promotions
     rules = PromotionRule.objects.using(
         settings.DATABASE_CONNECTION_REPLICA_NAME
@@ -545,10 +552,6 @@ def get_variants_to_promotion_rules_map(
         Exists(promotion_rule_variants.filter(promotionrule_id=OuterRef("pk"))),
     )
     if channel_id is not None:
-        rules = rules.filter(channels__pk=channel_id)
-        promotion_rule_variants = promotion_rule_variants.filter(
-            Exists(rules.filter(pk=OuterRef("promotionrule_id")))
-        )
         rule_to_channel_ids_map = {}
     else:
         rule_to_channel_ids_map = _get_rule_to_channel_ids_map(rules)
