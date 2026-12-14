@@ -186,3 +186,50 @@ def test_get_variants_to_promotions_map_for_one_channel(
     assert rules == {
         variant.pk: [PromotionRuleInfo(rule=usd_rule, channel_ids=[channel_USD.pk])]
     }
+
+
+def test_get_variants_to_promotions_map_for_selected_channels(
+    product, channel_USD, channel_PLN
+):
+    # given
+    variant = product.variants.first()
+    promotion = Promotion.objects.create(name="Channel promotion")
+    shared_rule = promotion.rules.create(
+        name="Shared rule",
+        reward_value_type=RewardValueType.FIXED,
+        reward_value=Decimal(2),
+    )
+    usd_rule = promotion.rules.create(
+        name="USD rule",
+        reward_value_type=RewardValueType.FIXED,
+        reward_value=Decimal(5),
+    )
+    shared_rule.channels.add(channel_USD, channel_PLN)
+    usd_rule.channels.add(channel_USD)
+    shared_rule.variants.add(variant)
+    usd_rule.variants.add(variant)
+    variants = ProductVariant.objects.filter(pk=variant.pk)
+
+    # when
+    rules = get_variants_to_promotion_rules_map(
+        variants, channel_ids={channel_USD.pk, channel_PLN.pk}
+    )
+
+    # then
+    assert set(rules) == {variant.pk}
+    assert len(rules[variant.pk]) == 2
+    assert {info.rule.pk: set(info.channel_ids) for info in rules[variant.pk]} == {
+        shared_rule.pk: {channel_USD.pk, channel_PLN.pk},
+        usd_rule.pk: {channel_USD.pk},
+    }
+
+    # when only PLN is selected, the shared rule must not include USD.
+    rules = get_variants_to_promotion_rules_map(
+        variants, channel_ids={channel_PLN.pk}
+    )
+
+    assert rules == {
+        variant.pk: [
+            PromotionRuleInfo(rule=shared_rule, channel_ids=[channel_PLN.pk])
+        ]
+    }
