@@ -5,16 +5,11 @@ from django.core.exceptions import ValidationError
 from django.db.models import F, Q
 
 from ....core.tracing import traced_atomic_transaction
-from ....core.utils.events import call_event
 from ....permission.enums import ProductPermissions
 from ....warehouse import models
 from ....warehouse.error_codes import StockBulkUpdateErrorCode
 from ....warehouse.lock_objects import stock_qs_select_for_update
-from ....warehouse.webhooks.stock_events import (
-    trigger_product_variant_stocks_updated,
-)
-from ....webhook.event_types import WebhookEventAsyncType
-from ....webhook.utils import get_webhooks_for_event
+from ....warehouse.webhooks.stock_events import trigger_stock_quantity_changed_events
 from ...core.descriptions import ADDED_IN_323
 from ...core.doc_category import DOC_CATEGORY_PRODUCTS
 from ...core.enums import ErrorPolicyEnum
@@ -25,10 +20,11 @@ from ...core.types import (
     NonNullList,
     StockBulkUpdateError,
 )
-from ...core.utils import WebhookEventInfo
 from ...core.validators import validate_one_of_args_is_in_mutation
+from ...site.dataloaders import get_site_promise
 from ...utils import get_user_or_app_from_context
 from ..types import Stock
+from ..webhook_events_info import STOCK_QUANTITY_CHANGED_WEBHOOK_EVENTS_INFO
 
 
 class StockBulkResult(BaseObjectType):
@@ -112,12 +108,7 @@ class StockBulkUpdate(BaseMutation):
         doc_category = DOC_CATEGORY_PRODUCTS
         permissions = (ProductPermissions.MANAGE_PRODUCTS,)
         error_type_class = StockBulkUpdateError
-        webhook_events_info = [
-            WebhookEventInfo(
-                type=WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED,
-                description="A product variant stock details were updated.",
-            )
-        ]
+        webhook_events_info = STOCK_QUANTITY_CHANGED_WEBHOOK_EVENTS_INFO
 
     @classmethod
     def validate_variant(
@@ -317,6 +308,7 @@ class StockBulkUpdate(BaseMutation):
         selectors_stock_map = cls.get_stocks(
             cleaned_inputs_map, warehouse_selector, variant_selector
         )
+        original_quantities: dict[int, int] = {}
 
         for index, cleaned_input in cleaned_inputs_map.items():
             if not cleaned_input:
@@ -331,13 +323,15 @@ class StockBulkUpdate(BaseMutation):
             filter_stock = selectors_stock_map.get(f"{variant_value}_{warehouse_value}")
 
             if filter_stock:
-                quantity_updated = filter_stock.quantity != cleaned_input["quantity"]
+                previous_quantity = original_quantities.setdefault(
+                    filter_stock.pk, filter_stock.quantity
+                )
                 filter_stock.quantity = cleaned_input["quantity"]
                 instances_data_and_errors_list.append(
                     {
                         "instance": filter_stock,
                         "errors": index_error_map[index],
-                        "quantity_updated": quantity_updated,
+                        "previous_quantity": previous_quantity,
                     }
                 )
             else:
@@ -399,30 +393,37 @@ class StockBulkUpdate(BaseMutation):
 
     @classmethod
     def save_stocks(cls, instances_data_with_errors_list):
-        stocks_to_update = [
-            stock_data["instance"]
+        """Save changed stocks and return them paired with their original quantity.
+
+        Several inputs can target the same stock; it's saved and returned once.
+        """
+        stock_quantity_changes = {
+            stock_data["instance"].pk: (
+                stock_data["instance"],
+                stock_data["previous_quantity"],
+            )
             for stock_data in instances_data_with_errors_list
-            if stock_data["instance"] and stock_data.get("quantity_updated")
-        ]
+            if stock_data["instance"]
+            and stock_data["instance"].quantity != stock_data["previous_quantity"]
+        }
 
         # Stocks are locked in `get_stocks`
-        models.Stock.objects.bulk_update(stocks_to_update, fields=["quantity"])
+        models.Stock.objects.bulk_update(
+            [stock for stock, _ in stock_quantity_changes.values()],
+            fields=["quantity"],
+        )
 
-        return stocks_to_update
+        return list(stock_quantity_changes.values())
 
     @classmethod
-    def post_save_actions(cls, info, instances):
-        if instances:
-            webhooks = get_webhooks_for_event(
-                WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED
-            )
-            requestor = get_user_or_app_from_context(info.context)
-            call_event(
-                trigger_product_variant_stocks_updated,
-                instances,
-                webhooks=webhooks,
-                requestor=requestor,
-            )
+    def post_save_actions(cls, info, stock_quantity_changes):
+        if not stock_quantity_changes:
+            return
+        trigger_stock_quantity_changed_events(
+            stock_quantity_changes,
+            get_site_promise(info.context).get().settings,
+            get_user_or_app_from_context(info.context),
+        )
 
     @classmethod
     def get_results(

@@ -1,11 +1,24 @@
+import json
 from unittest.mock import patch
 
 import graphene
 import pytest
 
+from .....core.models import EventDelivery
 from .....warehouse.error_codes import StockBulkUpdateErrorCode
+from .....warehouse.models import Stock
+from .....warehouse.webhooks.stock_events import (
+    trigger_product_variant_out_of_stock_for_stocks,
+)
+from .....webhook.event_types import WebhookEventAsyncType
+from .....webhook.models import Webhook
 from ....core.enums import ErrorPolicyEnum
 from ....tests.utils import get_graphql_content
+
+SEND_WEBHOOK_REQUEST_ASYNC_PATH = (
+    "saleor.webhook.transport.asynchronous.transport."
+    "send_webhook_request_async.apply_async"
+)
 
 STOCKS_BULK_UPDATE_MUTATION = """
     mutation StockBulkUpdate($stocks: [StockBulkUpdateInput!]!){
@@ -78,13 +91,8 @@ def test_stocks_bulk_update_using_ids(
     assert stock_2.quantity == new_quantity_2
 
 
-@patch(
-    "saleor.graphql.warehouse.bulk_mutations.stock_bulk_update.get_webhooks_for_event"
-)
-@patch(
-    "saleor.graphql.warehouse.bulk_mutations.stock_bulk_update."
-    "trigger_product_variant_stocks_updated"
-)
+@patch("saleor.warehouse.webhooks.stock_events.get_webhooks_for_event")
+@patch("saleor.warehouse.webhooks.stock_events.trigger_product_variant_stocks_updated")
 def test_stocks_bulk_update_send_stock_updated_event(
     product_variant_stocks_update_webhook,
     mocked_get_webhooks_for_event,
@@ -127,13 +135,8 @@ def test_stocks_bulk_update_send_stock_updated_event(
     )
 
 
-@patch(
-    "saleor.graphql.warehouse.bulk_mutations.stock_bulk_update.get_webhooks_for_event"
-)
-@patch(
-    "saleor.graphql.warehouse.bulk_mutations.stock_bulk_update."
-    "trigger_product_variant_stocks_updated"
-)
+@patch("saleor.warehouse.webhooks.stock_events.get_webhooks_for_event")
+@patch("saleor.warehouse.webhooks.stock_events.trigger_product_variant_stocks_updated")
 def test_stocks_bulk_update_send_stock_updated_event_only_for_changed_stocks(
     product_variant_stocks_update_webhook,
     mocked_get_webhooks_for_event,
@@ -679,3 +682,387 @@ def test_stocks_bulk_update_results_without_external_references_in_input(
             "warehouseExternalReference": None,
         }
     ]
+
+
+STOCK_EVENT_TYPES = [
+    WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED,
+    WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK,
+    WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK,
+    WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK_IN_CHANNEL,
+    WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK_IN_CHANNEL,
+    WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK_FOR_CLICK_AND_COLLECT,
+    WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK_FOR_CLICK_AND_COLLECT,
+]
+CHANNEL_STOCK_EVENT_TYPES = STOCK_EVENT_TYPES[3:]
+
+
+@pytest.fixture
+def stock_event_webhooks(webhook_app):
+    """Return one webhook per stock event type, each subscribed to that event only."""
+    webhooks = {}
+    for event_type in STOCK_EVENT_TYPES:
+        webhook = Webhook.objects.create(
+            name=event_type,
+            app=webhook_app,
+            target_url=f"http://www.example.com/{event_type}",
+        )
+        webhook.events.create(event_type=event_type)
+        webhooks[event_type] = webhook
+    return webhooks
+
+
+def get_delivered_events(stock_event_webhooks):
+    """Return `{event_type: sorted delivery targets}` for every stock event.
+
+    A delivery target is `(variant_id, warehouse_id)` for stock-level events and
+    `(variant_id, channel_slug)` for channel-level events.
+    """
+    delivered_events = {}
+    for event_type, webhook in stock_event_webhooks.items():
+        targets = []
+        for delivery in EventDelivery.objects.filter(webhook=webhook):
+            payload = json.loads(delivery.payload.get_payload())
+            if event_type in CHANNEL_STOCK_EVENT_TYPES:
+                targets.append(
+                    (payload["product_variant_id"], payload["channel"]["slug"])
+                )
+            else:
+                [stock_payload] = payload
+                targets.append(
+                    (
+                        stock_payload["product_variant_id"],
+                        stock_payload["warehouse_id"],
+                    )
+                )
+        delivered_events[event_type] = sorted(targets)
+    return delivered_events
+
+
+def stock_target(stock):
+    return (
+        graphene.Node.to_global_id("ProductVariant", stock.product_variant_id),
+        graphene.Node.to_global_id("Warehouse", stock.warehouse_id),
+    )
+
+
+def channel_target(variant, channel):
+    return (graphene.Node.to_global_id("ProductVariant", variant.pk), channel.slug)
+
+
+def build_stocks_input(stocks_with_quantities):
+    return [
+        {
+            "variantId": graphene.Node.to_global_id(
+                "ProductVariant", stock.product_variant_id
+            ),
+            "warehouseId": graphene.Node.to_global_id("Warehouse", stock.warehouse_id),
+            "quantity": quantity,
+        }
+        for stock, quantity in stocks_with_quantities
+    ]
+
+
+@pytest.mark.parametrize(
+    (
+        "_case",
+        "initial_quantity",
+        "quantity_allocated",
+        "new_quantity",
+        "is_out_of_stock",
+        "is_back_in_stock",
+    ),
+    [
+        ("out_of_stock", 4, 0, 0, True, False),
+        ("out_of_stock_with_allocations", 4, 1, 1, True, False),
+        ("back_in_stock", 0, 0, 5, False, True),
+        ("back_in_stock_with_allocations", 2, 2, 3, False, True),
+        ("still_in_stock", 4, 0, 2, False, False),
+        ("still_out_of_stock_with_allocations", 1, 1, 0, False, False),
+    ],
+)
+@patch(SEND_WEBHOOK_REQUEST_ASYNC_PATH)
+def test_stocks_bulk_update_send_stock_availability_events(
+    _mocked_send_webhook_request_async,
+    _case,
+    initial_quantity,
+    quantity_allocated,
+    new_quantity,
+    is_out_of_stock,
+    is_back_in_stock,
+    staff_api_client,
+    variant,
+    warehouse,
+    channel_USD,
+    permission_manage_products,
+    stock_event_webhooks,
+    site_settings,
+):
+    # given
+    site_settings.use_legacy_shipping_zone_stock_availability = False
+    site_settings.save(update_fields=["use_legacy_shipping_zone_stock_availability"])
+    stock = Stock.objects.create(
+        product_variant=variant,
+        warehouse=warehouse,
+        quantity=initial_quantity,
+        quantity_allocated=quantity_allocated,
+    )
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        STOCKS_BULK_UPDATE_MUTATION,
+        {"stocks": build_stocks_input([(stock, new_quantity)])},
+    )
+
+    # then
+    content = get_graphql_content(response)
+    assert content["data"]["stockBulkUpdate"]["count"] == 1
+    out_of_stock = [stock_target(stock)] if is_out_of_stock else []
+    back_in_stock = [stock_target(stock)] if is_back_in_stock else []
+    out_of_stock_in_channel = (
+        [channel_target(variant, channel_USD)] if is_out_of_stock else []
+    )
+    back_in_stock_in_channel = (
+        [channel_target(variant, channel_USD)] if is_back_in_stock else []
+    )
+    assert get_delivered_events(stock_event_webhooks) == {
+        WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED: [stock_target(stock)],
+        WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK: back_in_stock,
+        WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK: out_of_stock,
+        WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK_IN_CHANNEL: (
+            back_in_stock_in_channel
+        ),
+        WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK_IN_CHANNEL: (
+            out_of_stock_in_channel
+        ),
+        WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK_FOR_CLICK_AND_COLLECT: [],
+        WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK_FOR_CLICK_AND_COLLECT: [],
+    }
+
+
+@patch(SEND_WEBHOOK_REQUEST_ASYNC_PATH)
+def test_stocks_bulk_update_skips_channel_events_for_legacy_stock_availability(
+    _mocked_send_webhook_request_async,
+    staff_api_client,
+    variant,
+    warehouse,
+    permission_manage_products,
+    stock_event_webhooks,
+    site_settings,
+):
+    # given
+    assert site_settings.use_legacy_shipping_zone_stock_availability is True
+    stock = Stock.objects.create(
+        product_variant=variant, warehouse=warehouse, quantity=4
+    )
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        STOCKS_BULK_UPDATE_MUTATION, {"stocks": build_stocks_input([(stock, 0)])}
+    )
+
+    # then
+    content = get_graphql_content(response)
+    assert content["data"]["stockBulkUpdate"]["count"] == 1
+    assert get_delivered_events(stock_event_webhooks) == {
+        WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED: [stock_target(stock)],
+        WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK: [],
+        WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK: [stock_target(stock)],
+        **dict.fromkeys(CHANNEL_STOCK_EVENT_TYPES, []),
+    }
+
+
+@pytest.mark.parametrize(
+    ("_case", "warehouses_fixture", "warehouse_indexes"),
+    [
+        ("regular_warehouses", "warehouses", (0, 1)),
+        ("click_and_collect_warehouses", "warehouses_for_cc", (2, 3)),
+    ],
+)
+@patch(SEND_WEBHOOK_REQUEST_ASYNC_PATH)
+def test_stocks_bulk_update_transfer_between_warehouses_of_channel(
+    _mocked_send_webhook_request_async,
+    _case,
+    warehouses_fixture,
+    warehouse_indexes,
+    request,
+    staff_api_client,
+    variant,
+    permission_manage_products,
+    stock_event_webhooks,
+    site_settings,
+):
+    # given
+    site_settings.use_legacy_shipping_zone_stock_availability = False
+    site_settings.save(update_fields=["use_legacy_shipping_zone_stock_availability"])
+    warehouses = request.getfixturevalue(warehouses_fixture)
+    source_warehouse, target_warehouse = (
+        warehouses[index] for index in warehouse_indexes
+    )
+    quantity = 4
+    source_stock = Stock.objects.create(
+        product_variant=variant, warehouse=source_warehouse, quantity=quantity
+    )
+    target_stock = Stock.objects.create(
+        product_variant=variant, warehouse=target_warehouse, quantity=0
+    )
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        STOCKS_BULK_UPDATE_MUTATION,
+        {"stocks": build_stocks_input([(source_stock, 0), (target_stock, quantity)])},
+    )
+
+    # then
+    content = get_graphql_content(response)
+    assert content["data"]["stockBulkUpdate"]["count"] == 2
+    assert get_delivered_events(stock_event_webhooks) == {
+        WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED: sorted(
+            [stock_target(source_stock), stock_target(target_stock)]
+        ),
+        WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK: [
+            stock_target(target_stock)
+        ],
+        WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK: [
+            stock_target(source_stock)
+        ],
+        **dict.fromkeys(CHANNEL_STOCK_EVENT_TYPES, []),
+    }
+
+
+@pytest.mark.parametrize(
+    ("_case", "warehouses_fixture", "warehouse_indexes", "channel_event"),
+    [
+        (
+            "regular_warehouses",
+            "warehouses",
+            (0, 1),
+            WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK_IN_CHANNEL,
+        ),
+        (
+            "click_and_collect_warehouses",
+            "warehouses_for_cc",
+            (2, 3),
+            WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK_FOR_CLICK_AND_COLLECT,
+        ),
+    ],
+)
+@patch(
+    "saleor.warehouse.webhooks.stock_events."
+    "trigger_product_variant_out_of_stock_for_stocks",
+    wraps=trigger_product_variant_out_of_stock_for_stocks,
+)
+@patch(SEND_WEBHOOK_REQUEST_ASYNC_PATH)
+def test_stocks_bulk_update_drain_all_warehouses_of_channel(
+    _mocked_send_webhook_request_async,
+    spied_out_of_stock_for_stocks,
+    _case,
+    warehouses_fixture,
+    warehouse_indexes,
+    channel_event,
+    request,
+    staff_api_client,
+    variant,
+    channel_USD,
+    permission_manage_products,
+    stock_event_webhooks,
+    site_settings,
+):
+    # given
+    site_settings.use_legacy_shipping_zone_stock_availability = False
+    site_settings.save(update_fields=["use_legacy_shipping_zone_stock_availability"])
+    warehouses = request.getfixturevalue(warehouses_fixture)
+    stocks = [
+        Stock.objects.create(
+            product_variant=variant, warehouse=warehouses[index], quantity=3
+        )
+        for index in warehouse_indexes
+    ]
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        STOCKS_BULK_UPDATE_MUTATION,
+        {"stocks": build_stocks_input([(stock, 0) for stock in stocks])},
+    )
+
+    # then
+    content = get_graphql_content(response)
+    assert content["data"]["stockBulkUpdate"]["count"] == len(stocks)
+    stock_targets = sorted(stock_target(stock) for stock in stocks)
+    assert get_delivered_events(stock_event_webhooks) == {
+        WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED: stock_targets,
+        WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK: [],
+        WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK: stock_targets,
+        **dict.fromkeys(CHANNEL_STOCK_EVENT_TYPES, []),
+        channel_event: [channel_target(variant, channel_USD)],
+    }
+    # one batch for all stocks that went out of stock
+    spied_out_of_stock_for_stocks.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    (
+        "_case",
+        "initial_quantity",
+        "input_quantities",
+        "is_stock_updated",
+        "is_out_of_stock",
+        "is_back_in_stock",
+    ),
+    [
+        ("net_unchanged_through_zero", 4, [0, 4], False, False, False),
+        ("net_unchanged_from_zero", 0, [5, 0], False, False, False),
+        ("in_stock_to_more_through_zero", 4, [0, 5], True, False, False),
+        ("in_stock_to_zero", 4, [5, 0], True, True, False),
+        ("zero_to_in_stock", 0, [0, 3, 2], True, False, True),
+    ],
+)
+@patch(SEND_WEBHOOK_REQUEST_ASYNC_PATH)
+def test_stocks_bulk_update_same_stock_in_many_inputs_compares_original_quantity(
+    _mocked_send_webhook_request_async,
+    _case,
+    initial_quantity,
+    input_quantities,
+    is_stock_updated,
+    is_out_of_stock,
+    is_back_in_stock,
+    staff_api_client,
+    variant,
+    warehouse,
+    permission_manage_products,
+    stock_event_webhooks,
+):
+    # given
+    stock = Stock.objects.create(
+        product_variant=variant, warehouse=warehouse, quantity=initial_quantity
+    )
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        STOCKS_BULK_UPDATE_MUTATION,
+        {
+            "stocks": build_stocks_input(
+                [(stock, quantity) for quantity in input_quantities]
+            )
+        },
+    )
+
+    # then
+    content = get_graphql_content(response)
+    assert content["data"]["stockBulkUpdate"]["count"] == len(input_quantities)
+    stock.refresh_from_db(fields=["quantity"])
+    assert stock.quantity == input_quantities[-1]
+    delivered_events = get_delivered_events(stock_event_webhooks)
+    assert delivered_events[WebhookEventAsyncType.PRODUCT_VARIANT_STOCK_UPDATED] == (
+        [stock_target(stock)] if is_stock_updated else []
+    )
+    assert delivered_events[WebhookEventAsyncType.PRODUCT_VARIANT_OUT_OF_STOCK] == (
+        [stock_target(stock)] if is_out_of_stock else []
+    )
+    assert delivered_events[WebhookEventAsyncType.PRODUCT_VARIANT_BACK_IN_STOCK] == (
+        [stock_target(stock)] if is_back_in_stock else []
+    )

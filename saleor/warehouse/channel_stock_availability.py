@@ -160,6 +160,118 @@ def trigger_back_in_stock_in_channel_events_for_stocks(
         )
 
 
+def trigger_channel_stock_availability_events(
+    stock_quantity_changes: list[tuple[Stock, int]],
+    site_settings: "SiteSettings",
+    requestor: "User | App | None" = None,
+) -> None:
+    """Fire channel-scoped BACK_IN_STOCK / OUT_OF_STOCK events for a batch of stocks.
+
+    `stock_quantity_changes` pairs each saved stock with its quantity from before
+    the change, with each stock listed once. For every affected (variant,
+    channel) the availability of warehouses of the same kind (C&C or non-C&C) is
+    compared before and after the whole batch, so stock moved between warehouses
+    of one channel is neither a channel restock nor a sell-out.
+    """
+    if site_settings.use_legacy_shipping_zone_stock_availability:
+        return
+    if not stock_quantity_changes:
+        return
+
+    previous_quantities = {
+        stock.pk: quantity for stock, quantity in stock_quantity_changes
+    }
+    cc_stocks, non_cc_stocks = _split_stocks_by_click_and_collect(
+        [stock for stock, _ in stock_quantity_changes]
+    )
+    stocks_triggers_cc_options = [
+        (
+            cc_stocks,
+            trigger_product_variant_back_in_stock_for_click_and_collect,
+            trigger_product_variant_out_of_stock_for_click_and_collect,
+            CC_OPTIONS,
+        ),
+        (
+            non_cc_stocks,
+            trigger_product_variant_back_in_stock_in_channel,
+            trigger_product_variant_out_of_stock_in_channel,
+            [WarehouseClickAndCollectOption.DISABLED],
+        ),
+    ]
+    for (
+        grouped_stocks,
+        back_trigger,
+        out_trigger,
+        cc_options,
+    ) in stocks_triggers_cc_options:
+        if not grouped_stocks:
+            continue
+        back_in_stock_infos, out_of_stock_infos = _get_channel_availability_changes(
+            grouped_stocks, previous_quantities, cc_options
+        )
+        if back_in_stock_infos:
+            back_trigger(back_in_stock_infos, site_settings, requestor=requestor)
+        if out_of_stock_infos:
+            out_trigger(out_of_stock_infos, site_settings, requestor=requestor)
+
+
+def _get_channel_availability_changes(
+    stocks: list[Stock],
+    previous_quantities: dict[int, int],
+    cc_options: list[str],
+) -> tuple[list[VariantChannelStockInfo], list[VariantChannelStockInfo]]:
+    """Return (back_in_stock, out_of_stock) channel infos for changed `stocks`.
+
+    Channel availability is the availability of the other warehouses of the
+    matching kind plus each changed stock's own availability, taken before
+    (`previous_quantities`) and after (`stock.quantity`) the change.
+    """
+    other_available = _fetch_other_warehouses_availability_per_variant(
+        stocks, cc_options
+    )
+    warehouse_id_to_channels_map = get_warehouse_to_channels_map(
+        list(
+            {warehouse_id for warehouse_id, _ in other_available}
+            | {stock.warehouse_id for stock in stocks}
+        )
+    )
+
+    available_before: dict[tuple[int, int], int] = defaultdict(int)
+    available_after: dict[tuple[int, int], int] = defaultdict(int)
+    for (warehouse_id, variant_id), quantity in other_available.items():
+        for channel_id, _ in warehouse_id_to_channels_map.get(warehouse_id, []):
+            available_before[(variant_id, channel_id)] += quantity
+            available_after[(variant_id, channel_id)] += quantity
+
+    changed_channel_slugs: dict[tuple[int, int], str] = {}
+    for stock in stocks:
+        previous_available = max(
+            previous_quantities[stock.pk] - stock.quantity_allocated, 0
+        )
+        available = max(stock.quantity - stock.quantity_allocated, 0)
+        for channel_id, channel_slug in warehouse_id_to_channels_map.get(
+            stock.warehouse_id, []
+        ):
+            key = (stock.product_variant_id, channel_id)
+            changed_channel_slugs[key] = channel_slug
+            available_before[key] += previous_available
+            available_after[key] += available
+
+    back_in_stock_infos: list[VariantChannelStockInfo] = []
+    out_of_stock_infos: list[VariantChannelStockInfo] = []
+    for (variant_id, channel_id), channel_slug in changed_channel_slugs.items():
+        before = available_before[(variant_id, channel_id)]
+        after = available_after[(variant_id, channel_id)]
+        stock_info = VariantChannelStockInfo(
+            variant_id=variant_id, channel_slug=channel_slug
+        )
+        if before == 0 < after:
+            back_in_stock_infos.append(stock_info)
+        elif before > 0 == after:
+            out_of_stock_infos.append(stock_info)
+    return back_in_stock_infos, out_of_stock_infos
+
+
 def _split_stocks_by_click_and_collect(
     stocks: list[Stock],
     source_warehouses_data: dict[UUID, SourceWarehouseData] | None = None,
