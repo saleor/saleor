@@ -744,8 +744,9 @@ def test_update_discounted_prices_returns_empty_when_prices_unchanged(
 
 
 @pytest.mark.parametrize("batch_size", [1, 100])
+@pytest.mark.parametrize("different_rules", [False, True])
 def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
-    product, channel_USD, channel_PLN, batch_size, monkeypatch
+    product, channel_USD, channel_PLN, batch_size, monkeypatch, different_rules
 ):
     monkeypatch.setattr(
         "saleor.product.utils.variant_prices.PRICE_LISTING_BATCH_SIZE",
@@ -792,8 +793,20 @@ def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
         reward_value_type=RewardValueType.FIXED,
         reward_value=reward_value,
     )
-    rule.channels.add(channel_USD, channel_PLN)
+    rule.channels.add(channel_USD)
     rule.variants.add(variant)
+    pln_rule = rule
+    pln_reward = reward_value
+    if different_rules:
+        pln_reward = Decimal(5)
+        pln_rule = promotion.rules.create(
+            name="PLN promotion rule",
+            catalogue_predicate=rule.catalogue_predicate,
+            reward_value_type=RewardValueType.FIXED,
+            reward_value=pln_reward,
+        )
+        pln_rule.variants.add(variant)
+    pln_rule.channels.add(channel_PLN)
 
     # when
     changed_prices = update_discounted_prices_for_promotion(
@@ -815,7 +828,7 @@ def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
     assert cp_pln.variant_id == variant.id
     assert cp_pln.currency == channel_PLN.currency_code
     assert cp_pln.previous_price_amount == variant_price_pln
-    assert cp_pln.new_price_amount == variant_price_pln - reward_value
+    assert cp_pln.new_price_amount == variant_price_pln - pln_reward
     assert (
         ProductChannelListing.objects.get(
             product=product, channel=channel_USD
@@ -826,8 +839,13 @@ def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
         ProductChannelListing.objects.get(
             product=product, channel=channel_PLN
         ).discounted_price_amount
-        == variant_price_pln - reward_value
+        == variant_price_pln - pln_reward
     )
+    assert set(
+        VariantChannelListingPromotionRule.objects.filter(
+            variant_channel_listing__variant=variant
+        ).values_list("variant_channel_listing__channel_id", "promotion_rule_id")
+    ) == {(channel_USD.pk, rule.pk), (channel_PLN.pk, pln_rule.pk)}
     assert (
         update_discounted_prices_for_promotion(Product.objects.filter(pk=product.pk))
         == []
