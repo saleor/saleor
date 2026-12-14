@@ -25,6 +25,7 @@ from ...core.dataloaders import BaseThumbnailBySizeAndFormatLoader, DataLoader
 ProductIdAndChannelSlug = tuple[int, str]
 VariantIdAndChannelSlug = tuple[int, str]
 VariantIdAndChannelId = tuple[int, int | None]
+CategoryTreePosition = tuple[int, int, int]
 
 
 class CategoryByIdLoader(DataLoader[int, Category]):
@@ -708,6 +709,36 @@ class CategoryChildrenByCategoryIdLoader(DataLoader):
             parent_to_children_mapping[category.parent_id].append(category)
 
         return [parent_to_children_mapping.get(key, []) for key in keys]
+
+
+class CategoryAncestorsByTreePositionLoader(
+    DataLoader[CategoryTreePosition, list[Category]]
+):
+    """Load ancestors by the `(tree_id, lft, rght)` of a category, ordered by pk."""
+
+    context_key = "category_ancestors_by_tree_position"
+
+    def batch_load(self, keys):
+        lookup = Q()
+        for tree_id, lft, rght in keys:
+            lookup |= Q(tree_id=tree_id, lft__lt=lft, rght__gt=rght)
+
+        categories_by_tree = defaultdict(list)
+        for category in (
+            Category.objects.using(self.database_connection_name)
+            .filter(lookup)
+            .order_by("pk")
+        ):
+            categories_by_tree[category.tree_id].append(category)
+
+        return [
+            [
+                category
+                for category in categories_by_tree[tree_id]
+                if category.lft < lft and category.rght > rght
+            ]
+            for tree_id, lft, rght in keys
+        ]
 
 
 class ThumbnailByCategoryIdSizeAndFormatLoader(BaseThumbnailBySizeAndFormatLoader):

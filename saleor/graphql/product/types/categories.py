@@ -16,8 +16,10 @@ from ...channel.dataloaders.by_self import ChannelBySlugLoader
 from ...channel.utils import get_default_channel_slug_or_graphql_error
 from ...core.connection import (
     CountableConnection,
+    _validate_connection_args,
     create_connection_slice,
     filter_connection_queryset,
+    to_global_cursor,
 )
 from ...core.context import ChannelQsContext, get_database_connection_name
 from ...core.descriptions import ADDED_IN_323, DEPRECATED_IN_3X_INPUT, RICH_CONTENT
@@ -32,6 +34,7 @@ from ...translations.fields import TranslationField
 from ...translations.types import CategoryTranslation
 from ...utils import get_user_or_app_from_context
 from ..dataloaders import (
+    CategoryAncestorsByTreePositionLoader,
     CategoryByIdLoader,
     CategoryChildrenByCategoryIdLoader,
     ThumbnailByCategoryIdSizeAndFormatLoader,
@@ -109,12 +112,36 @@ class Category(ModelObjectType[models.Category]):
 
     @staticmethod
     def resolve_ancestors(root: models.Category, info, **kwargs):
-        database_connection_name = get_database_connection_name(info.context)
-        return create_connection_slice(
-            root.get_ancestors().using(database_connection_name),
-            info,
-            kwargs,
-            CategoryCountableConnection,
+        if kwargs.get("after") or kwargs.get("before"):
+            database_connection_name = get_database_connection_name(info.context)
+            return create_connection_slice(
+                root.get_ancestors().using(database_connection_name),
+                info,
+                kwargs,
+                CategoryCountableConnection,
+            )
+
+        _validate_connection_args(kwargs)
+
+        def slice_ancestors(ancestors):
+            connection = create_connection_slice(
+                ancestors, info, kwargs, CategoryCountableConnection
+            )
+            # Slicing a list yields offset cursors, which the next-page query rejects.
+            for edge in connection.edges:
+                edge.cursor = to_global_cursor([edge.node.pk])
+            if connection.edges:
+                connection.page_info.start_cursor = connection.edges[0].cursor
+                connection.page_info.end_cursor = connection.edges[-1].cursor
+            return connection
+
+        if root.is_root_node():
+            return slice_ancestors([])
+
+        return (
+            CategoryAncestorsByTreePositionLoader(info.context)
+            .load((root.tree_id, root.lft, root.rght))
+            .then(slice_ancestors)
         )
 
     @staticmethod
