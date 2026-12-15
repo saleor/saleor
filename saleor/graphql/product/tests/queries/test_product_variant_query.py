@@ -1,4 +1,7 @@
+import datetime
+
 import graphene
+import pytest
 from django.contrib.sites.models import Site
 from measurement.measures import Weight
 
@@ -970,3 +973,45 @@ def test_product_variant_when_assigned_attribute_is_none(
     # then
     content = get_graphql_content(response)
     assert content["data"]["productVariant"]["assignedAttribute"] is None
+
+
+@pytest.mark.parametrize(
+    ("_case", "published_at_days", "unpublished_at_days", "is_visible"),
+    [
+        ("window not opened yet", 1, None, False),
+        ("window already closed", -2, -1, False),
+        ("window open", -1, 1, True),
+    ],
+)
+def test_fetch_variant_with_publication_window_customer(
+    _case,
+    published_at_days,
+    unpublished_at_days,
+    is_visible,
+    api_client,
+    variant,
+    channel_USD,
+):
+    # given
+    now = datetime.datetime.now(tz=datetime.UTC)
+    listing = variant.channel_listings.get(channel=channel_USD)
+    listing.published_at = (
+        now + datetime.timedelta(days=published_at_days)
+        if published_at_days is not None
+        else None
+    )
+    listing.unpublished_at = (
+        now + datetime.timedelta(days=unpublished_at_days)
+        if unpublished_at_days is not None
+        else None
+    )
+    listing.save(update_fields=("published_at", "unpublished_at"))
+
+    # when
+    data = _fetch_variant(api_client, variant, channel_slug=channel_USD.slug)
+
+    # then
+    if is_visible:
+        assert data["id"] == graphene.Node.to_global_id("ProductVariant", variant.pk)
+    else:
+        assert data is None

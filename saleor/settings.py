@@ -669,6 +669,12 @@ BEAT_PRICE_RECALCULATION_SCHEDULE = parse(
 )
 BEAT_PRICE_RECALCULATION_SCHEDULE_EXPIRE_AFTER_SEC = BEAT_PRICE_RECALCULATION_SCHEDULE
 
+# How often to look for variant channel listings whose publication window
+# (`publishedAt` / `unpublishedAt`) opened or closed.
+BEAT_VARIANT_PUBLICATION_WINDOW_SCHEDULE = parse(
+    os.environ.get("BEAT_VARIANT_PUBLICATION_WINDOW_SCHEDULE", "60 seconds")
+)
+
 # Defines the Celery beat scheduler entries.
 #
 # Note: if a Celery task triggered by a Celery beat entry has an expiration
@@ -759,6 +765,13 @@ CELERY_BEAT_SCHEDULE = {
         ),
         "schedule": datetime.timedelta(seconds=BEAT_PRICE_RECALCULATION_SCHEDULE),
         "options": {"expires": BEAT_PRICE_RECALCULATION_SCHEDULE_EXPIRE_AFTER_SEC},
+    },
+    "handle-variant-publication-window": {
+        "task": "saleor.product.tasks.handle_variant_publication_window_task",
+        "schedule": datetime.timedelta(
+            seconds=BEAT_VARIANT_PUBLICATION_WINDOW_SCHEDULE
+        ),
+        "options": {"expires": BEAT_VARIANT_PUBLICATION_WINDOW_SCHEDULE},
     },
     "recalculate-discounted-price-for-products": {
         "task": "saleor.product.tasks.recalculate_discounted_price_for_products_task",

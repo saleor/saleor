@@ -1,3 +1,4 @@
+import datetime
 from decimal import Decimal
 from unittest import mock
 from unittest.mock import patch
@@ -1427,3 +1428,186 @@ def test_product_variant_bulk_update_channel_listings_create_with_availability(
     new_listing = variant.channel_listings.get(channel=channel_PLN)
     assert new_listing.is_available_for_purchase is False
     assert new_listing.price_amount == Decimal(str(price))
+
+
+def test_product_variant_bulk_update_channel_listings_create_with_publication_window(
+    staff_api_client, variant, permission_manage_products, channel_PLN
+):
+    # given
+    product = variant.product
+    ProductChannelListing.objects.create(product=product, channel=channel_PLN)
+    now = datetime.datetime.now(tz=datetime.UTC)
+    published_at = now + datetime.timedelta(days=1)
+    unpublished_at = now + datetime.timedelta(days=7)
+
+    variants = [
+        {
+            "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+            "channelListings": {
+                "create": [
+                    {
+                        "channelId": graphene.Node.to_global_id(
+                            "Channel", channel_PLN.pk
+                        ),
+                        "price": 20.0,
+                        "publishedAt": published_at.isoformat(),
+                        "unpublishedAt": unpublished_at.isoformat(),
+                    }
+                ]
+            },
+        }
+    ]
+    variables = {
+        "productId": graphene.Node.to_global_id("Product", product.pk),
+        "variants": variants,
+    }
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_BULK_UPDATE_MUTATION, variables
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantBulkUpdate"]
+    assert data["results"][0]["errors"] == []
+    assert data["count"] == 1
+    new_listing = variant.channel_listings.get(channel=channel_PLN)
+    assert new_listing.published_at == published_at
+    assert new_listing.unpublished_at == unpublished_at
+
+
+@pytest.mark.parametrize(
+    ("_case", "window_input", "expected_window"),
+    [
+        ("omitted", {}, "stored"),
+        ("explicit null", {"publishedAt": None, "unpublishedAt": None}, "empty"),
+        ("new dates", "new", "new"),
+    ],
+)
+def test_product_variant_bulk_update_channel_listings_publication_window(
+    _case,
+    window_input,
+    expected_window,
+    staff_api_client,
+    variant,
+    permission_manage_products,
+    channel_USD,
+):
+    # given
+    listing = variant.channel_listings.get(channel=channel_USD)
+    now = datetime.datetime.now(tz=datetime.UTC)
+    stored_published_at = now - datetime.timedelta(days=1)
+    stored_unpublished_at = now + datetime.timedelta(days=1)
+    listing.published_at = stored_published_at
+    listing.unpublished_at = stored_unpublished_at
+    listing.save(update_fields=("published_at", "unpublished_at"))
+    new_published_at = now + datetime.timedelta(days=2)
+    new_unpublished_at = now + datetime.timedelta(days=3)
+    if window_input == "new":
+        window_input = {
+            "publishedAt": new_published_at.isoformat(),
+            "unpublishedAt": new_unpublished_at.isoformat(),
+        }
+    expected = {
+        "stored": (stored_published_at, stored_unpublished_at),
+        "empty": (None, None),
+        "new": (new_published_at, new_unpublished_at),
+    }[expected_window]
+    new_price = listing.price_amount + 1
+
+    variants = [
+        {
+            "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+            "channelListings": {
+                "update": [
+                    {
+                        "channelListing": graphene.Node.to_global_id(
+                            "ProductVariantChannelListing", listing.pk
+                        ),
+                        "price": new_price,
+                        **window_input,
+                    }
+                ]
+            },
+        }
+    ]
+    variables = {
+        "productId": graphene.Node.to_global_id("Product", variant.product_id),
+        "variants": variants,
+    }
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_BULK_UPDATE_MUTATION, variables
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantBulkUpdate"]
+    assert data["results"][0]["errors"] == []
+    assert data["count"] == 1
+    listing.refresh_from_db(fields=("published_at", "unpublished_at", "price_amount"))
+    assert listing.price_amount == new_price
+    assert (listing.published_at, listing.unpublished_at) == expected
+
+
+def test_product_variant_bulk_update_channel_listings_invalid_publication_window(
+    staff_api_client, variant, permission_manage_products, channel_USD
+):
+    # given
+    listing = variant.channel_listings.get(channel=channel_USD)
+    original_price = listing.price_amount
+    now = datetime.datetime.now(tz=datetime.UTC)
+    stored_published_at = now + datetime.timedelta(days=2)
+    listing.published_at = stored_published_at
+    listing.save(update_fields=("published_at",))
+
+    variants = [
+        {
+            "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+            "channelListings": {
+                "update": [
+                    {
+                        "channelListing": graphene.Node.to_global_id(
+                            "ProductVariantChannelListing", listing.pk
+                        ),
+                        "price": original_price + 1,
+                        "unpublishedAt": (now + datetime.timedelta(days=1)).isoformat(),
+                    }
+                ]
+            },
+        }
+    ]
+    variables = {
+        "productId": graphene.Node.to_global_id("Product", variant.product_id),
+        "variants": variants,
+    }
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_BULK_UPDATE_MUTATION, variables
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantBulkUpdate"]
+    assert data["count"] == 0
+    errors = data["results"][0]["errors"]
+    assert len(errors) == 1
+    assert errors[0]["field"] == "unpublishedAt"
+    assert errors[0]["path"] == "channelListings.update.0.unpublishedAt"
+    assert errors[0]["code"] == ProductVariantBulkErrorCode.INVALID.name
+    assert errors[0]["message"] == (
+        "The unpublishedAt date must be later than publishedAt."
+    )
+    assert errors[0]["channels"] == [
+        graphene.Node.to_global_id("Channel", channel_USD.pk)
+    ]
+    listing.refresh_from_db(fields=("published_at", "unpublished_at", "price_amount"))
+    assert listing.price_amount == original_price
+    assert listing.published_at == stored_published_at
+    assert listing.unpublished_at is None

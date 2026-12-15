@@ -1,3 +1,4 @@
+import datetime
 from unittest.mock import patch
 
 import graphene
@@ -1008,3 +1009,210 @@ def test_external_reference_authorization(
         )
         assert listing.price_amount == original_price
         variant_updated.assert_not_called()
+
+
+PRODUCT_VARIANT_CHANNEL_LISTING_UPDATE_PUBLICATION_WINDOW_MUTATION = """
+mutation UpdateProductVariantChannelListing(
+    $id: ID!, $input: [ProductVariantChannelListingAddInput!]!
+) {
+    productVariantChannelListingUpdate(id: $id, input: $input) {
+        errors {
+            field
+            message
+            code
+            channels
+        }
+        variant {
+            channelListings {
+                publishedAt
+                unpublishedAt
+            }
+        }
+    }
+}
+"""
+
+
+def test_variant_channel_listing_update_sets_publication_window(
+    staff_api_client, product, permission_manage_products, channel_USD
+):
+    # given
+    variant = product.variants.get()
+    listing = variant.channel_listings.get(channel=channel_USD)
+    product_listing = product.channel_listings.get(channel=channel_USD)
+    product_listing.discounted_price_dirty = False
+    product_listing.save(update_fields=("discounted_price_dirty",))
+    now = datetime.datetime.now(tz=datetime.UTC)
+    published_at = now + datetime.timedelta(days=1)
+    unpublished_at = now + datetime.timedelta(days=7)
+
+    variables = {
+        "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+        "input": [
+            {
+                "channelId": graphene.Node.to_global_id("Channel", channel_USD.pk),
+                "price": listing.price_amount,
+                "publishedAt": published_at.isoformat(),
+                "unpublishedAt": unpublished_at.isoformat(),
+            }
+        ],
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_CHANNEL_LISTING_UPDATE_PUBLICATION_WINDOW_MUTATION,
+        variables=variables,
+        permissions=(permission_manage_products,),
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantChannelListingUpdate"]
+    assert data["errors"] == []
+    assert data["variant"]["channelListings"] == [
+        {
+            "publishedAt": published_at.isoformat(),
+            "unpublishedAt": unpublished_at.isoformat(),
+        }
+    ]
+    listing.refresh_from_db(fields=("published_at", "unpublished_at"))
+    assert listing.published_at == published_at
+    assert listing.unpublished_at == unpublished_at
+    product_listing.refresh_from_db(fields=("discounted_price_dirty",))
+    assert product_listing.discounted_price_dirty is True
+
+
+@pytest.mark.parametrize(
+    ("_case", "window_input", "expected_is_kept"),
+    [
+        ("omitted", {}, True),
+        ("explicit null", {"publishedAt": None, "unpublishedAt": None}, False),
+    ],
+)
+def test_variant_channel_listing_update_keeps_or_clears_publication_window(
+    _case,
+    window_input,
+    expected_is_kept,
+    staff_api_client,
+    product,
+    permission_manage_products,
+    channel_USD,
+):
+    # given
+    new_price = 33
+    variant = product.variants.get()
+    listing = variant.channel_listings.get(channel=channel_USD)
+    now = datetime.datetime.now(tz=datetime.UTC)
+    published_at = now - datetime.timedelta(days=1)
+    unpublished_at = now + datetime.timedelta(days=1)
+    listing.published_at = published_at
+    listing.unpublished_at = unpublished_at
+    listing.save(update_fields=("published_at", "unpublished_at"))
+
+    variables = {
+        "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+        "input": [
+            {
+                "channelId": graphene.Node.to_global_id("Channel", channel_USD.pk),
+                "price": new_price,
+                **window_input,
+            }
+        ],
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_CHANNEL_LISTING_UPDATE_PUBLICATION_WINDOW_MUTATION,
+        variables=variables,
+        permissions=(permission_manage_products,),
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantChannelListingUpdate"]
+    assert data["errors"] == []
+    listing.refresh_from_db(fields=("published_at", "unpublished_at", "price_amount"))
+    assert listing.price_amount == new_price
+    if expected_is_kept:
+        assert listing.published_at == published_at
+        assert listing.unpublished_at == unpublished_at
+    else:
+        assert listing.published_at is None
+        assert listing.unpublished_at is None
+
+
+@pytest.mark.parametrize(
+    ("_case", "stored_published_at_days", "window_input_days"),
+    [
+        (
+            "end before start, both in input",
+            None,
+            {"publishedAt": 2, "unpublishedAt": 1},
+        ),
+        (
+            "end equal to start, both in input",
+            None,
+            {"publishedAt": 1, "unpublishedAt": 1},
+        ),
+        ("end before the stored start", 2, {"unpublishedAt": 1}),
+    ],
+)
+def test_variant_channel_listing_update_invalid_publication_window(
+    _case,
+    stored_published_at_days,
+    window_input_days,
+    staff_api_client,
+    product,
+    permission_manage_products,
+    channel_USD,
+):
+    # given
+    variant = product.variants.get()
+    listing = variant.channel_listings.get(channel=channel_USD)
+    original_price = listing.price_amount
+    now = datetime.datetime.now(tz=datetime.UTC)
+    stored_published_at = (
+        now + datetime.timedelta(days=stored_published_at_days)
+        if stored_published_at_days is not None
+        else None
+    )
+    listing.published_at = stored_published_at
+    listing.save(update_fields=("published_at",))
+    channel_id = graphene.Node.to_global_id("Channel", channel_USD.pk)
+
+    variables = {
+        "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+        "input": [
+            {
+                "channelId": channel_id,
+                "price": original_price + 10,
+                **{
+                    field: (now + datetime.timedelta(days=days)).isoformat()
+                    for field, days in window_input_days.items()
+                },
+            }
+        ],
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_CHANNEL_LISTING_UPDATE_PUBLICATION_WINDOW_MUTATION,
+        variables=variables,
+        permissions=(permission_manage_products,),
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantChannelListingUpdate"]
+    assert data["variant"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"][0] == {
+        "field": "unpublishedAt",
+        "message": "The unpublishedAt date must be later than publishedAt.",
+        "code": ProductErrorCode.INVALID.name,
+        "channels": [channel_id],
+    }
+    listing.refresh_from_db(fields=("published_at", "unpublished_at", "price_amount"))
+    assert listing.price_amount == original_price
+    assert listing.published_at == stored_published_at
+    assert listing.unpublished_at is None

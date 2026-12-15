@@ -340,6 +340,17 @@ class ProductVariantChannelListing(
         "channel: it is hidden from customers and cannot be added to a checkout or "
         "an order. Its prices are preserved." + ADDED_IN_323,
     )
+    published_at = DateTime(
+        description="Date and time from which the variant is visible to customers and "
+        "can be bought in this channel. Before that, the variant behaves as if "
+        "`isAvailableForPurchase` were `false`. When `null`, the variant isn't "
+        "limited by a start date." + ADDED_IN_323,
+    )
+    unpublished_at = DateTime(
+        description="Date and time from which the variant is no longer visible to "
+        "customers and can no longer be bought in this channel. When `null`, the "
+        "variant isn't limited by an end date." + ADDED_IN_323,
+    )
     margin = PermissionsField(
         graphene.Int,
         description="Gross margin percentage value.",

@@ -1,3 +1,4 @@
+import datetime
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -72,3 +73,17 @@ def fetch_variants_for_promotion_rules(rules: QuerySet[PromotionRule]):
             ]
         )
     return update_rule_variant_relation(rules, new_rules_variants)
+
+
+def is_valid_publication_window(
+    published_at: datetime.datetime | None,
+    unpublished_at: datetime.datetime | None,
+) -> bool:
+    """Return whether a variant listing's publication window is not empty.
+
+    A missing date leaves that side of the window open, so only a pair of dates
+    can be invalid: `unpublished_at` must be later than `published_at`.
+    """
+    if published_at is None or unpublished_at is None:
+        return True
+    return unpublished_at > published_at

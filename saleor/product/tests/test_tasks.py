@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.utils import timezone
 from faker import Faker
+from freezegun import freeze_time
 from PIL import Image
 from requests.exceptions import HTTPError, InvalidSchema, RequestException
 
@@ -24,6 +25,7 @@ from ..models import (
 from ..tasks import (
     _get_preorder_variants_to_clean,
     fetch_product_media_image_task,
+    handle_variant_publication_window_task,
     mark_products_search_vector_as_dirty,
     recalculate_discounted_price_for_products_task,
     update_products_search_vector_task,
@@ -750,3 +752,198 @@ def test_recalculate_discounted_price_no_webhook_when_prices_unchanged(
 
     # then
     assert not call_event_mock.called
+
+
+def _set_listing_window(
+    listing, *, published_at=None, unpublished_at=None, notified_at=None
+):
+    listing.published_at = published_at
+    listing.unpublished_at = unpublished_at
+    listing.last_notification_scheduled_at = notified_at
+    listing.save(
+        update_fields=(
+            "published_at",
+            "unpublished_at",
+            "last_notification_scheduled_at",
+        )
+    )
+
+
+def _clear_product_price_dirty_flag(variant, channel):
+    product_listing = ProductChannelListing.objects.get(
+        product_id=variant.product_id, channel=channel
+    )
+    product_listing.discounted_price_dirty = False
+    product_listing.save(update_fields=("discounted_price_dirty",))
+    return product_listing
+
+
+NOW = datetime.datetime(2026, 12, 15, 12, 0, tzinfo=datetime.UTC)
+
+
+@pytest.mark.parametrize(
+    ("_case", "window"),
+    [
+        ("window opened", {"published_at": NOW - datetime.timedelta(minutes=1)}),
+        (
+            "window closed after its opening was notified",
+            {
+                "published_at": NOW - datetime.timedelta(days=2),
+                "unpublished_at": NOW - datetime.timedelta(minutes=1),
+                "notified_at": NOW - datetime.timedelta(days=1),
+            },
+        ),
+        (
+            "window opened and closed between runs",
+            {
+                "published_at": NOW - datetime.timedelta(minutes=2),
+                "unpublished_at": NOW - datetime.timedelta(minutes=1),
+            },
+        ),
+    ],
+)
+@freeze_time(NOW)
+@patch("saleor.plugins.manager.PluginsManager.product_variant_updated")
+def test_handle_variant_publication_window_task_notifies(
+    product_variant_updated_mock,
+    _case,
+    window,
+    variant,
+    channel_USD,
+    django_capture_on_commit_callbacks,
+):
+    # given
+    listing = variant.channel_listings.get(channel=channel_USD)
+    _set_listing_window(listing, **window)
+    product_listing = _clear_product_price_dirty_flag(variant, channel_USD)
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        handle_variant_publication_window_task()
+
+    # then
+    product_variant_updated_mock.assert_called_once()
+    assert product_variant_updated_mock.call_args.args[0] == variant
+    listing.refresh_from_db(fields=("last_notification_scheduled_at",))
+    assert listing.last_notification_scheduled_at == NOW
+    product_listing.refresh_from_db(fields=("discounted_price_dirty",))
+    assert product_listing.discounted_price_dirty is True
+
+
+@pytest.mark.parametrize(
+    ("_case", "window"),
+    [
+        ("no window", {}),
+        (
+            "window opens in the future",
+            {"published_at": NOW + datetime.timedelta(minutes=1)},
+        ),
+        (
+            "opening already notified",
+            {
+                "published_at": NOW - datetime.timedelta(days=1),
+                "notified_at": NOW - datetime.timedelta(hours=1),
+            },
+        ),
+        (
+            "closing already notified",
+            {
+                "unpublished_at": NOW - datetime.timedelta(days=1),
+                "notified_at": NOW - datetime.timedelta(hours=1),
+            },
+        ),
+    ],
+)
+@freeze_time(NOW)
+@patch("saleor.plugins.manager.PluginsManager.product_variant_updated")
+def test_handle_variant_publication_window_task_skips(
+    product_variant_updated_mock,
+    _case,
+    window,
+    variant,
+    channel_USD,
+    django_capture_on_commit_callbacks,
+):
+    # given
+    listing = variant.channel_listings.get(channel=channel_USD)
+    _set_listing_window(listing, **window)
+    notified_at = window.get("notified_at")
+    product_listing = _clear_product_price_dirty_flag(variant, channel_USD)
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        handle_variant_publication_window_task()
+
+    # then
+    product_variant_updated_mock.assert_not_called()
+    listing.refresh_from_db(fields=("last_notification_scheduled_at",))
+    assert listing.last_notification_scheduled_at == notified_at
+    product_listing.refresh_from_db(fields=("discounted_price_dirty",))
+    assert product_listing.discounted_price_dirty is False
+
+
+@freeze_time(NOW)
+@patch("saleor.product.tasks.handle_variant_publication_window_task.delay")
+@patch("saleor.product.tasks.VARIANT_PUBLICATION_WINDOW_BATCH_SIZE", 1)
+@patch("saleor.plugins.manager.PluginsManager.product_variant_updated")
+def test_handle_variant_publication_window_task_schedules_next_batch(
+    product_variant_updated_mock,
+    delay_mock,
+    product_variant_list,
+    channel_USD,
+    django_capture_on_commit_callbacks,
+):
+    # given
+    listings = list(
+        ProductVariantChannelListing.objects.filter(
+            variant__in=product_variant_list[:2], channel=channel_USD
+        )
+    )
+    assert len(listings) == 2
+    for listing in listings:
+        _set_listing_window(listing, published_at=NOW - datetime.timedelta(minutes=1))
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        handle_variant_publication_window_task()
+
+    # then
+    product_variant_updated_mock.assert_called_once()
+    delay_mock.assert_called_once_with()
+    notified_count = ProductVariantChannelListing.objects.filter(
+        pk__in=[listing.pk for listing in listings],
+        last_notification_scheduled_at=NOW,
+    ).count()
+    assert notified_count == 1
+
+
+@freeze_time(NOW)
+@patch("saleor.plugins.manager.PluginsManager.product_variant_updated")
+def test_handle_variant_publication_window_task_locks_listings_before_claiming(
+    product_variant_updated_mock, variant, channel_USD, capture_queries
+):
+    """Claim listings with a lock that skips rows claimed by a concurrent run.
+
+    `assert_locks_rows_before_write` doesn't fit here: the task also writes product
+    channel listings, and a `SKIP LOCKED` query needs no deterministic order.
+    """
+    # given
+    listing = variant.channel_listings.get(channel=channel_USD)
+    _set_listing_window(listing, published_at=NOW - datetime.timedelta(minutes=1))
+    table = f'"{ProductVariantChannelListing._meta.db_table}"'
+
+    # when
+    with capture_queries() as ctx:
+        handle_variant_publication_window_task()
+
+    # then
+    lock_and_update_queries = [
+        query["sql"]
+        for query in ctx.captured_queries
+        if (f"FROM {table}" in query["sql"] and "FOR UPDATE" in query["sql"])
+        or query["sql"].startswith(f"UPDATE {table}")
+    ]
+    assert len(lock_and_update_queries) == 2
+    lock_query, update_query = lock_and_update_queries
+    assert lock_query.endswith(f"FOR UPDATE OF {table} SKIP LOCKED")
+    assert update_query.startswith(f"UPDATE {table}")
