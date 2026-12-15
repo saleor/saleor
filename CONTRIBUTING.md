@@ -107,7 +107,7 @@ An open issue does not establish that fixing it is a current project priority.
 Splitting bulk changes across multiple accounts, repositories, or time periods to
 circumvent this policy is prohibited.
 
-Violations may result in rejection or closure of submissions without further review.
+Violations may result in rejection o[118;1:3ur closure of submissions without further review.
 Repeated or serious violations may result in temporary suspension or a permanent ban
 from future contributions, at the maintainers' discretion.
 
@@ -121,7 +121,7 @@ objectives, and actual user needs, while allowing maintainers to allocate their 
 review capacity to changes that deliver meaningful value to the project and its community.
 
 Contributors may be asked to explain their use of the project, how the reported problem
-directly affects their use, deployment, or maintenance of Saleor, and ho[48;72;292;2448;4088t[118;1:3uw the proposed
+directly affects their use, deployment, or maintenance of Saleor, and how the proposed
 contribution addresses that problem.
 
 Maintainers reserve the right to reject or close contributions, including without further
