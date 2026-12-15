@@ -25,7 +25,6 @@ from ...core.dataloaders import BaseThumbnailBySizeAndFormatLoader, DataLoader
 ProductIdAndChannelSlug = tuple[int, str]
 VariantIdAndChannelSlug = tuple[int, str]
 VariantIdAndChannelId = tuple[int, int | None]
-CategoryTreePosition = tuple[int, int, int]
 
 
 class CategoryByIdLoader(DataLoader[int, Category]):
@@ -711,34 +710,39 @@ class CategoryChildrenByCategoryIdLoader(DataLoader):
         return [parent_to_children_mapping.get(key, []) for key in keys]
 
 
-class CategoryAncestorsByTreePositionLoader(
-    DataLoader[CategoryTreePosition, list[Category]]
-):
-    """Load ancestors by the `(tree_id, lft, rght)` of a category, ordered by pk."""
+class CategoryWithAncestorsByIdLoader(DataLoader[int, list[Category]]):
+    """Load a category together with all its ancestors, ordered by pk.
 
-    context_key = "category_ancestors_by_tree_position"
+    Runs one query per tree level. Matching on tree position (`lft`/`rght`)
+    would take a single query, but the `(tree_id, lft)` index only narrows it
+    to everything left of a category in its tree, so that query still reads a
+    large part of the table.
+    """
+
+    context_key = "category_with_ancestors_by_id"
 
     def batch_load(self, keys):
-        lookup = Q()
-        for tree_id, lft, rght in keys:
-            lookup |= Q(tree_id=tree_id, lft__lt=lft, rght__gt=rght)
+        categories: dict[int, Category] = {}
+        missing = set(keys)
+        while missing:
+            loaded = Category.objects.using(self.database_connection_name).in_bulk(
+                missing
+            )
+            categories.update(loaded)
+            missing = {
+                category.parent_id for category in loaded.values() if category.parent_id
+            } - categories.keys()
 
-        categories_by_tree = defaultdict(list)
-        for category in (
-            Category.objects.using(self.database_connection_name)
-            .filter(lookup)
-            .order_by("pk")
-        ):
-            categories_by_tree[category.tree_id].append(category)
+        def with_ancestors(category_id):
+            path: dict[int, Category] = {}
+            # Stopping at an already visited category keeps a parent cycle in
+            # the data from hanging the request.
+            while category_id in categories and category_id not in path:
+                path[category_id] = categories[category_id]
+                category_id = path[category_id].parent_id
+            return sorted(path.values(), key=lambda category: category.pk)
 
-        return [
-            [
-                category
-                for category in categories_by_tree[tree_id]
-                if category.lft < lft and category.rght > rght
-            ]
-            for tree_id, lft, rght in keys
-        ]
+        return [with_ancestors(key) for key in keys]
 
 
 class ThumbnailByCategoryIdSizeAndFormatLoader(BaseThumbnailBySizeAndFormatLoader):

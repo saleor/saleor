@@ -6,9 +6,9 @@ from .attributes import (
 )
 from .products import (
     AvailableProductVariantsByProductIdAndChannel,
-    CategoryAncestorsByTreePositionLoader,
     CategoryByIdLoader,
     CategoryChildrenByCategoryIdLoader,
+    CategoryWithAncestorsByIdLoader,
     CollectionByIdLoader,
     CollectionChannelListingByCollectionIdAndChannelSlugLoader,
     CollectionChannelListingByCollectionIdLoader,
@@ -43,9 +43,9 @@ from .products import (
 )
 
 __all__ = [
-    "CategoryAncestorsByTreePositionLoader",
     "CategoryByIdLoader",
     "CategoryChildrenByCategoryIdLoader",
+    "CategoryWithAncestorsByIdLoader",
     "CollectionByIdLoader",
     "CollectionChannelListingByCollectionIdAndChannelSlugLoader",
     "CollectionChannelListingByCollectionIdLoader",

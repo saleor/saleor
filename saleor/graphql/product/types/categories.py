@@ -33,9 +33,9 @@ from ...translations.fields import TranslationField
 from ...translations.types import CategoryTranslation
 from ...utils import get_user_or_app_from_context
 from ..dataloaders import (
-    CategoryAncestorsByTreePositionLoader,
     CategoryByIdLoader,
     CategoryChildrenByCategoryIdLoader,
+    CategoryWithAncestorsByIdLoader,
     ThumbnailByCategoryIdSizeAndFormatLoader,
 )
 from ..filters.product import ProductFilterInput, ProductWhereInput
@@ -129,8 +129,8 @@ class Category(ModelObjectType[models.Category]):
             return slice_ancestors([])
 
         return (
-            CategoryAncestorsByTreePositionLoader(info.context)
-            .load((root.tree_id, root.lft, root.rght))
+            CategoryWithAncestorsByIdLoader(info.context)
+            .load(root.parent_id)
             .then(slice_ancestors)
         )
 
