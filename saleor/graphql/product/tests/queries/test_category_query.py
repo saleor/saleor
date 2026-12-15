@@ -360,6 +360,30 @@ def test_category_ancestors_of_moved_category_are_ordered_by_pk(user_api_client)
     ]
 
 
+def test_category_ancestors_request_finishes_when_parents_form_a_cycle(
+    user_api_client,
+):
+    # given
+    root, middle, leaf = _create_category_chain("cycle", 3)
+    Category.objects.filter(pk=root.pk).update(parent=leaf)
+    variables = {
+        "id": graphene.Node.to_global_id("Category", leaf.pk),
+        "first": 10,
+    }
+
+    # when
+    # Without the loader's cycle guard this request never returns.
+    response = user_api_client.post_graphql(QUERY_CATEGORY_ANCESTORS, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert [edge["node"]["slug"] for edge in data["edges"]] == [
+        root.slug,
+        middle.slug,
+        leaf.slug,
+    ]
+
+
 def test_category_ancestors_of_categories_sharing_a_tree(user_api_client):
     # given
     query = """
