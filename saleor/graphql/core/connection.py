@@ -497,11 +497,16 @@ def create_connection_slice_from_pk_ordered_list(
     _validate_slice_args(info, args)
     _validate_connection_args(args)
     connection = slice_connection_iterable(instances, args, connection_type)
+    if not (args.get("first") or args.get("last")):
+        # A queryset builds no page without `first` or `last`.
+        connection.edges = []
+        connection.page_info.has_next_page = False
+        connection.page_info.has_previous_page = False
     for edge in connection.edges:
         edge.cursor = to_global_cursor([edge.node.pk])
-    if connection.edges:
-        connection.page_info.start_cursor = connection.edges[0].cursor
-        connection.page_info.end_cursor = connection.edges[-1].cursor
+    page_info = connection.page_info
+    page_info.start_cursor = connection.edges[0].cursor if connection.edges else None
+    page_info.end_cursor = connection.edges[-1].cursor if connection.edges else None
     return connection
 
 

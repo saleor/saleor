@@ -263,6 +263,43 @@ def test_category_ancestors_pagination(
     }
 
 
+@pytest.mark.parametrize("page", [{}, {"first": 0}, {"last": 0}])
+def test_category_ancestors_page_info_without_page_size(page, user_api_client):
+    # given
+    query = """
+        query ($id: ID!, $first: Int, $last: Int) {
+            category(id: $id) {
+                ancestors(first: $first, last: $last) {
+                    totalCount
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                        startCursor
+                        endCursor
+                    }
+                }
+            }
+        }
+    """
+    *ancestors, category = _create_category_chain("chain", 4)
+    variables = {"id": graphene.Node.to_global_id("Category", category.pk), **page}
+
+    # when
+    response = user_api_client.post_graphql(query, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert data == {
+        "totalCount": len(ancestors),
+        "pageInfo": {
+            "hasNextPage": False,
+            "hasPreviousPage": False,
+            "startCursor": None,
+            "endCursor": None,
+        },
+    }
+
+
 def test_category_ancestors_of_root_category(user_api_client, category):
     # given
     variables = {
