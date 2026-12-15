@@ -297,16 +297,35 @@ def _propagate_checkout_discount_on_checkout_lines_prices(
         ]
 
         total_price = sum(lines_total_prices, start=Money(0, currency))
-        remaining_discount = total_discount
+        # The discount cannot exceed the sum of the line prices.
+        remaining_discount = min(
+            max(total_discount, zero_money(currency)), total_price
+        )
+        remaining_lines_total = total_price
         for idx, line_info in enumerate(lines):
             line = line_info.line
             if not total_price:
                 yield line, zero_money(currency)
             elif idx < lines_count - 1:
                 line_total_price = lines_total_prices[idx]
+                remaining_lines_total -= line_total_price
                 share = line_total_price / total_price
                 discount = quantize_price(
                     min(share * total_discount, line_total_price), currency
+                )
+                # Rounding each share can make the shares add up to more (or
+                # less) than the total discount, leaving a negative (or
+                # over-price) remainder for the last line. Keep this line's
+                # discount within what is left and leave no more than the
+                # remaining lines can absorb.
+                discount = min(
+                    max(
+                        discount,
+                        remaining_discount - remaining_lines_total,
+                        zero_money(currency),
+                    ),
+                    line_total_price,
+                    remaining_discount,
                 )
                 yield (
                     line,
