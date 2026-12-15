@@ -491,9 +491,11 @@ def create_connection_slice_from_pk_ordered_list(
     """Paginate a list of instances ordered by pk the way their queryset would be.
 
     Edges get the cursors a queryset ordered by pk produces, so clients can pass
-    them on to a query that pages the queryset. `after` and `before` are not
-    supported: they would be read as list offsets and return the wrong page.
+    them on to a query that pages the queryset.
     """
+    if args.get("after") or args.get("before"):
+        # Cursors would be read as list offsets and return the wrong page.
+        raise ValueError("Paginating a list ordered by pk does not support cursors.")
     _validate_slice_args(info, args)
     _validate_connection_args(args)
     connection = slice_connection_iterable(instances, args, connection_type)
