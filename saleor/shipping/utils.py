@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import TYPE_CHECKING, Optional
 
@@ -68,10 +69,20 @@ def convert_to_shipping_method_data(
 def convert_checkout_delivery_to_shipping_method_data(
     checkout_delivery: CheckoutDelivery,
 ) -> "ShippingMethodData":
+    description = checkout_delivery.description
+    if not checkout_delivery.is_external and description:
+        # Older cache entries may contain a Python dict representation.
+        try:
+            decoded = json.loads(description)
+        except json.JSONDecodeError:
+            pass
+        else:
+            if isinstance(decoded, dict):
+                description = decoded
     return ShippingMethodData(
         id=checkout_delivery.shipping_method_id,
         name=checkout_delivery.name,
-        description=checkout_delivery.description,
+        description=description,
         maximum_delivery_days=checkout_delivery.maximum_delivery_days,
         minimum_delivery_days=checkout_delivery.minimum_delivery_days,
         metadata=checkout_delivery.metadata,
@@ -107,12 +118,16 @@ def convert_shipping_method_data_to_checkout_delivery(
         shipping_method_data.id if shipping_method_is_external else None
     )
 
+    description = shipping_method_data.description
+    if not shipping_method_is_external and isinstance(description, dict):
+        # CheckoutDelivery stores the rich text in a TextField.
+        description = json.dumps(description)
     return CheckoutDelivery(
         checkout=checkout,
         external_shipping_method_id=external_shipping_method_id,
         built_in_shipping_method_id=built_in_shipping_method_id,
         name=shipping_method_data.name or "",
-        description=shipping_method_data.description,
+        description=description,
         price_amount=shipping_method_data.price.amount,
         currency=shipping_method_data.price.currency,
         maximum_delivery_days=shipping_method_data.maximum_delivery_days,
