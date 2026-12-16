@@ -7,7 +7,6 @@ from uuid import UUID
 
 import graphene
 from django.conf import settings
-from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms.models import model_to_dict
@@ -62,6 +61,7 @@ from ..payment.models import Payment, Transaction
 from ..payment.utils import fetch_customer_id, store_customer_id
 from ..product.models import ProductTranslation, ProductVariantTranslation
 from ..shipping.interface import ShippingMethodData
+from ..site.utils import fetch_current_site_settings
 from ..tax.calculations import get_taxed_undiscounted_price
 from ..tax.utils import (
     get_tax_class_kwargs_for_order_line,
@@ -809,8 +809,7 @@ def _create_order(
     order_lines_info = order_data.pop("lines")
 
     if site_settings is None:
-        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-        site_settings = Site.objects.get_current().settings
+        site_settings = fetch_current_site_settings()
 
     status = (
         OrderStatus.UNFULFILLED
@@ -1122,8 +1121,7 @@ def complete_checkout_pre_payment_part(
     :raises ValidationError
     """
     if site_settings is None:
-        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-        site_settings = Site.objects.get_current().settings
+        site_settings = fetch_current_site_settings()
 
     fetch_checkout_data(checkout_info, manager, lines, requestor=app or user).get()
 
@@ -1413,8 +1411,7 @@ def _create_order_from_checkout(
 ):
     from ..order.utils import add_gift_cards_to_order
 
-    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-    site_settings = Site.objects.get_current().settings
+    site_settings = fetch_current_site_settings()
 
     reservation_enabled = is_reservation_enabled(site_settings)
     tax_configuration = checkout_info.tax_configuration
@@ -1898,8 +1895,7 @@ def complete_checkout_with_payment(
         checkout_info = fetch_checkout_info(checkout, lines, manager)
         assign_checkout_user(user, checkout_info)
 
-        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-        site_settings = site_settings or Site.objects.get_current().settings
+        site_settings = site_settings or fetch_current_site_settings()
         payment, customer_id, order_data = complete_checkout_pre_payment_part(
             manager=manager,
             checkout_info=checkout_info,

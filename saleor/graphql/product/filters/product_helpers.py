@@ -1,6 +1,5 @@
 import datetime
 
-from django.contrib.sites.models import Site
 from django.db.models import Exists, OuterRef, Q, Subquery, Sum
 from django.db.models.expressions import ExpressionWrapper
 from django.db.models.fields import IntegerField
@@ -18,6 +17,7 @@ from ....product.models import (
     ProductVariant,
     ProductVariantChannelListing,
 )
+from ....site.utils import fetch_current_site_settings
 from ....warehouse.models import Allocation, Reservation, Stock, Warehouse
 from ...utils import resolve_global_ids_to_primary_keys
 from ...utils.filters import (
@@ -166,12 +166,8 @@ def filter_products_by_stock_availability(qs, stock_availability, channel_slug):
 
 
 def get_available_warehouse_pks_for_product(qs, channel_slug):
-    # refetch the site to make sure that we have the latest settings
-    # TODO(legacy-site-cache): clears this pod only, see site/patch_sites.py
-    Site.objects.clear_cache()
-    include_shipping_zones = (
-        Site.objects.get_current().settings.use_legacy_shipping_zone_stock_availability
-    )
+    site_settings = fetch_current_site_settings(database_connection_name=qs.db)
+    include_shipping_zones = site_settings.use_legacy_shipping_zone_stock_availability
 
     if include_shipping_zones:
         warehouse_pks = list(

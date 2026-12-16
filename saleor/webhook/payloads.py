@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Optional, Union
 
 import graphene
-from django.contrib.sites.models import Site
+from django.conf import settings
 from django.db.models import F, QuerySet, Sum
 
 from ..account.models import User
@@ -16,7 +16,7 @@ from ..checkout.models import Checkout, CheckoutDelivery
 from ..checkout.utils import get_checkout_metadata
 from ..core.db.connection import allow_writer
 from ..core.prices import quantize_price, quantize_price_fields
-from ..core.utils import build_absolute_uri
+from ..core.utils import build_absolute_uri, get_domain
 from ..core.utils.anonymization import (
     anonymize_checkout,
     anonymize_order,
@@ -32,6 +32,7 @@ from ..payment.models import Payment, TransactionItem
 from ..product import ProductMediaTypes
 from ..product.models import Collection, Product, ProductMedia, ProductVariant
 from ..shipping.models import ShippingMethod
+from ..site.utils import fetch_current_site_settings
 from ..tax.models import TaxClassCountryRate
 from ..thumbnail.models import Thumbnail
 from ..warehouse.models import Warehouse
@@ -520,12 +521,11 @@ def generate_checkout_payload(
     # todo use the most appropriate warehouse
     warehouse = None
 
-    # refetch the site to make sure that we have the latest settings
-    # TODO(legacy-site-cache): clears this pod only, see site/patch_sites.py
-    Site.objects.clear_cache()
-    site = Site.objects.get_current()
+    site_settings = fetch_current_site_settings(
+        database_connection_name=settings.DATABASE_CONNECTION_DEFAULT_NAME
+    )
     calculate_stocks_with_shipping_zones = (
-        site.settings.use_legacy_shipping_zone_stock_availability
+        site_settings.use_legacy_shipping_zone_stock_availability
     )
     if calculate_stocks_with_shipping_zones:
         if checkout.shipping_address:
@@ -718,6 +718,7 @@ def generate_product_payload(
     product: "Product", requestor: Optional["RequestorOrLazyObject"] = None
 ):
     product = Product.objects.prefetched_for_webhook().get(pk=product.pk)
+    domain = get_domain()
     serializer = PayloadSerializer(
         extra_model_fields={"ProductVariant": ("quantity", "quantity_allocated")}
     )
@@ -735,7 +736,7 @@ def generate_product_payload(
                 {
                     "alt": media_obj.alt,
                     "url": (
-                        build_absolute_uri(media_obj.image.url)
+                        build_absolute_uri(media_obj.image.url, domain)
                         if media_obj.type == ProductMediaTypes.IMAGE
                         else media_obj.external_url
                     ),
@@ -807,11 +808,12 @@ def generate_product_variant_listings_payload(variant_channel_listings):
 @allow_writer()
 @traced_payload_generator
 def generate_product_variant_media_payload(product_variant):
+    domain = get_domain()
     return [
         {
             "alt": media_obj.media.alt,
             "url": (
-                build_absolute_uri(media_obj.media.image.url)
+                build_absolute_uri(media_obj.media.image.url, domain)
                 if media_obj.media.type == ProductMediaTypes.IMAGE
                 else media_obj.media.external_url
             ),

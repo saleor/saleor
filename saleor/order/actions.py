@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Optional, TypedDict
 from uuid import UUID
 
 import graphene
-from django.contrib.sites.models import Site
 from django.db import transaction
 from django.db.models import F
 
@@ -30,6 +29,7 @@ from ..payment import (
 from ..payment.interface import RefundData
 from ..payment.models import Payment, Transaction, TransactionItem
 from ..plugins.manager import PluginsManager
+from ..site.utils import fetch_current_site_settings
 from ..warehouse.management import (
     deallocate_stock,
     deallocate_stock_for_orders,
@@ -397,8 +397,7 @@ def handle_fully_paid_order(
         send_payment_confirmation(order_info, manager)
 
     if site_settings is None:
-        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-        site_settings = Site.objects.get_current().settings
+        site_settings = fetch_current_site_settings()
 
     if order_info.channel.automatically_fulfill_non_shippable_gift_card:
         order_lines = [line.line for line in order_info.lines_data]

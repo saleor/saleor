@@ -15,6 +15,7 @@ from ...attribute.tests.model_helpers import (
 from ...core.notify import NotifyEventType
 from ...core.prices import quantize_price
 from ...core.tests.utils import get_site_context_payload
+from ...core.utils import get_domain
 from ...discount import DiscountValueType
 from ...graphql.core.utils import to_global_id_or_none
 from ...graphql.order.utils import OrderLineData
@@ -109,7 +110,7 @@ def test_get_order_line_payload(order_line):
     attribute_data = get_attribute_data_from_order_lines([order_line])
 
     # when
-    payload = get_order_line_payload(order_line, attribute_data)
+    payload = get_order_line_payload(order_line, attribute_data, get_domain())
 
     # then
     attributes = get_product_attributes(product)
@@ -196,7 +197,7 @@ def test_get_order_line_payload_deleted_variant(order_line):
     attribute_data = get_attribute_data_from_order_lines([order_line])
 
     # when
-    payload = get_order_line_payload(order_line, attribute_data)
+    payload = get_order_line_payload(order_line, attribute_data, get_domain())
 
     # then
     assert payload["variant"] is None
@@ -226,7 +227,9 @@ def test_get_default_order_payload(order_line):
     order = order_line.order
     attribute_data = get_attribute_data_from_order_lines(order.lines.all())
     order.subtotal = get_subtotal(order.lines.all(), order.currency)
-    order_line_payload = get_order_line_payload(order_line, attribute_data)
+    order_line_payload = get_order_line_payload(
+        order_line, attribute_data, get_domain()
+    )
     redirect_url = "http://redirect.com/path"
     subtotal = order.subtotal
     order.total = subtotal + order.shipping_price
@@ -315,7 +318,7 @@ def test_get_default_fulfillment_payload(fulfillment, site_settings):
     order_payload["lines"] = sorted(order_payload["lines"], key=lambda line: line["id"])
     expected_physical_lines = sorted(
         [
-            get_default_fulfillment_line_payload(line, attribute_data)
+            get_default_fulfillment_line_payload(line, attribute_data, get_domain())
             for line in fulfillment.lines.all()
         ],
         key=lambda line: line["id"],
@@ -852,7 +855,7 @@ def test_get_default_images_payload(product_with_image):
     media_id = graphene.Node.to_global_id("ProductMedia", media.id)
 
     # when
-    payload = get_default_images_payload([media])
+    payload = get_default_images_payload([media], get_domain())
 
     # then
     images_payload = payload["first_image"]["original"]

@@ -9,7 +9,6 @@ from uuid import UUID
 
 import graphene
 from django.conf import settings
-from django.contrib.sites.models import Site
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from prices import Money
@@ -36,6 +35,7 @@ from ...product.models import (
     ProductVariant,
     ProductVariantChannelListing,
 )
+from ...site.utils import fetch_current_site_settings
 from ...warehouse.availability import check_stock_quantity_bulk
 from .. import (
     DiscountType,
@@ -336,10 +336,10 @@ def _get_best_gift_reward(
     if not variants:
         return None, None
 
-    include_shipping_zones = (
-        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-        Site.objects.get_current().settings.use_legacy_shipping_zone_stock_availability
+    site_settings = fetch_current_site_settings(
+        database_connection_name=database_connection_name
     )
+    include_shipping_zones = site_settings.use_legacy_shipping_zone_stock_availability
 
     try:
         check_stock_quantity_bulk(
