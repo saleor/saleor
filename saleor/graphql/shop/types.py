@@ -567,7 +567,7 @@ class Shop(graphene.ObjectType):
         return Domain(
             host=get_domain(site),
             ssl_enabled=is_ssl_enabled(),
-            url=build_absolute_uri("/"),
+            url=build_absolute_uri("/", get_domain(site)),
         )
 
     @staticmethod

@@ -11,7 +11,6 @@ from ...app.types import (
 )
 from ...core.exceptions import PermissionDenied
 from ...core.jwt import JWT_THIRDPARTY_ACCESS_TYPE
-from ...core.utils import build_absolute_uri
 from ...permission.auth_filters import AuthorizationFilters, is_staff_user
 from ...permission.enums import AccountPermissions, AppPermission
 from ...permission.utils import message_one_of_permissions_required
@@ -50,6 +49,7 @@ from ..core.types import (
 )
 from ..core.utils import from_global_id_or_error
 from ..meta.types import ObjectWithMetadata
+from ..site.dataloaders import build_absolute_uri_promise
 from ..utils import format_permissions_for_display, get_user_or_app_from_context
 from ..webhook.dataloaders import WebhooksByAppIdLoader
 from ..webhook.enums import WebhookEventTypeAsyncEnum, WebhookEventTypeSyncEnum
@@ -393,7 +393,7 @@ class AppBrandLogo(BaseObjectType):
         if not root.brand_logo_default:
             return None
         if size == 0:
-            return build_absolute_uri(root.brand_logo_default.url)
+            return build_absolute_uri_promise(info.context, root.brand_logo_default.url)
 
         format = get_thumbnail_format(format)
         selected_size = get_thumbnail_size(size, size_rounding)
@@ -411,7 +411,7 @@ class AppBrandLogo(BaseObjectType):
             url = get_image_or_proxy_url(
                 thumbnail, str(root.uuid), object_type, selected_size, format
             )
-            return build_absolute_uri(url)
+            return build_absolute_uri_promise(info.context, url)
 
         return (
             dataloader(info.context)

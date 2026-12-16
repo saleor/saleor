@@ -104,7 +104,9 @@ class WeightScalar(graphene.Scalar):
     @staticmethod
     def serialize(weight):
         if isinstance(weight, Weight):
-            weight = convert_weight_to_default_weight_unit(weight)
+            weight = convert_weight_to_default_weight_unit(
+                weight, get_default_weight_unit()
+            )
             return str(weight)
         return None
 

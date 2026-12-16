@@ -13,8 +13,9 @@ In the end, it does not really matter unless you travel between
 different planets.
 """
 
-from django.contrib.sites.models import Site
 from measurement.measures import Weight
+
+from ..site.utils import fetch_current_site_settings
 
 
 def zero_weight():
@@ -32,15 +33,15 @@ def convert_weight(weight: Weight, unit: str) -> Weight:
     return weight
 
 
-def get_default_weight_unit():
-    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
-    site = Site.objects.get_current()
-    return site.settings.default_weight_unit
+def get_default_weight_unit() -> str:
+    """Fetch the site's default weight unit from the database (one query per call)."""
+    return fetch_current_site_settings().default_weight_unit
 
 
-def convert_weight_to_default_weight_unit(weight: Weight) -> Weight:
+def convert_weight_to_default_weight_unit(
+    weight: Weight | None, default_unit: str
+) -> Weight | None:
     """Weight is kept in one unit, but should be returned in site default unit."""
-    default_unit = get_default_weight_unit()
     if weight is not None:
         if weight.unit != default_unit:
             weight = convert_weight(weight, default_unit)
