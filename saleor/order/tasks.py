@@ -175,6 +175,7 @@ def _expire_orders(manager, now, site_settings):
 def expire_orders_task():
     now = timezone.now()
     manager = get_plugins_manager(allow_replica=True)
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site_settings = Site.objects.get_current().settings
     _expire_orders(manager, now, site_settings)
 

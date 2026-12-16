@@ -616,6 +616,7 @@ def get_user_from_token(claims: CodeIDToken) -> User:
     if not user_email:
         raise AuthenticationError("Missing user's email.")
 
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site_settings = Site.objects.get_current().settings
     user = User.objects.filter(email=user_email).first()
     if not user or not user.can_login(site_settings):

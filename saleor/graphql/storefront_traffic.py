@@ -22,6 +22,7 @@ def _get_allow_storefront_traffic_cache_key() -> str:
     that cache is warm — which it is in production and, via the autouse fixture in
     ``saleor/graphql/conftest.py``, in tests.
     """
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site = Site.objects.get_current()
     return f"allow_storefront_traffic:{site.pk}"
 
@@ -45,6 +46,7 @@ def get_allow_storefront_traffic() -> bool:
         allow_storefront_traffic = (
             SiteSettings.objects.using(settings.DATABASE_CONNECTION_REPLICA_NAME)
             .values_list("allow_storefront_traffic", flat=True)
+            # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
             .get(site=Site.objects.get_current())
         )
         set_allow_storefront_traffic_cache(allow_storefront_traffic)

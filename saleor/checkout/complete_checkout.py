@@ -809,6 +809,7 @@ def _create_order(
     order_lines_info = order_data.pop("lines")
 
     if site_settings is None:
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site_settings = Site.objects.get_current().settings
 
     status = (
@@ -1121,6 +1122,7 @@ def complete_checkout_pre_payment_part(
     :raises ValidationError
     """
     if site_settings is None:
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site_settings = Site.objects.get_current().settings
 
     fetch_checkout_data(checkout_info, manager, lines, requestor=app or user).get()
@@ -1411,6 +1413,7 @@ def _create_order_from_checkout(
 ):
     from ..order.utils import add_gift_cards_to_order
 
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site_settings = Site.objects.get_current().settings
 
     reservation_enabled = is_reservation_enabled(site_settings)
@@ -1895,6 +1898,7 @@ def complete_checkout_with_payment(
         checkout_info = fetch_checkout_info(checkout, lines, manager)
         assign_checkout_user(user, checkout_info)
 
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site_settings = site_settings or Site.objects.get_current().settings
         payment, customer_id, order_data = complete_checkout_pre_payment_part(
             manager=manager,

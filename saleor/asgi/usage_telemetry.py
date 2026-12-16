@@ -53,6 +53,7 @@ def get_usage_telemetry():
     """
     try:
         Site = apps.get_model("sites", "Site")
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site_settings = Site.objects.get_current().settings
         usage_telemetry_reported_at = site_settings.usage_telemetry_reported_at
 
@@ -194,6 +195,7 @@ def send_usage_telemetry(data: dict):
 def update_usage_telemetry_reported_at(dt, close_connections):
     Site = apps.get_model("sites", "Site")
     try:
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site_settings = Site.objects.get_current().settings
         site_settings.usage_telemetry_reported_at = dt
         site_settings.save(update_fields=["usage_telemetry_reported_at"])

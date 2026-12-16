@@ -521,6 +521,7 @@ def generate_checkout_payload(
     warehouse = None
 
     # refetch the site to make sure that we have the latest settings
+    # TODO(legacy-site-cache): clears this pod only, see site/patch_sites.py
     Site.objects.clear_cache()
     site = Site.objects.get_current()
     calculate_stocks_with_shipping_zones = (

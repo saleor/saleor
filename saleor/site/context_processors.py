@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 def site(request: "HttpRequest") -> dict:
     """Add site settings to the context under the 'site' key."""
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site = get_current_site(request)
     if isinstance(site, Site):
         prefetch_related_objects([site], "settings__translations")

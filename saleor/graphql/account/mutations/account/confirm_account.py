@@ -181,6 +181,7 @@ class ConfirmAccount(BaseMutation):
             user=user,
             # Note: doesn't use Site.objects.get_current().settings as it will
             # retrieve stale data (in-memory cache)
+            # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
             site_settings=SiteSettings.objects.get(site=Site.objects.get_current()),
             data=data,
         )

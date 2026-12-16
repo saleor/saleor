@@ -33,6 +33,7 @@ def convert_weight(weight: Weight, unit: str) -> Weight:
 
 
 def get_default_weight_unit():
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site = Site.objects.get_current()
     return site.settings.default_weight_unit
 

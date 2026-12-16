@@ -7,6 +7,7 @@ LOGO_URL = "images/saleor-logo-sign.png"
 
 
 def get_site_context():
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     site: Site = Site.objects.get_current()
     site_context = {
         "domain": get_domain(),

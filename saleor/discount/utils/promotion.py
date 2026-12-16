@@ -337,6 +337,7 @@ def _get_best_gift_reward(
         return None, None
 
     include_shipping_zones = (
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         Site.objects.get_current().settings.use_legacy_shipping_zone_stock_availability
     )
 

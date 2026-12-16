@@ -25,6 +25,7 @@ def get_domain(site: Site | None = None) -> str:
     if settings.PUBLIC_URL:
         return urlparse(settings.PUBLIC_URL).netloc
     if site is None:
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site = Site.objects.get_current()
     return site.domain
 
@@ -32,6 +33,7 @@ def get_domain(site: Site | None = None) -> str:
 def get_public_url(domain: str | None = None) -> str:
     if settings.PUBLIC_URL:
         return settings.PUBLIC_URL
+    # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
     host = domain or Site.objects.get_current().domain
     protocol = "https" if settings.ENABLE_SSL else "http"
     return f"{protocol}://{host}"

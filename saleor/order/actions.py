@@ -397,6 +397,7 @@ def handle_fully_paid_order(
         send_payment_confirmation(order_info, manager)
 
     if site_settings is None:
+        # TODO(legacy-site-cache): may be stale, see saleor/site/patch_sites.py
         site_settings = Site.objects.get_current().settings
 
     if order_info.channel.automatically_fulfill_non_shippable_gift_card:

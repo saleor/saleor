@@ -3,6 +3,23 @@
 Since django.contrib.sites may not be thread-safe when there are
 multiple instances of the application server, we're patching it with
 a thread-safe structure and methods that use it underneath.
+
+DEPRECATED: do not add new readers of `Site.objects.get_current()` or
+`get_current_site()`. Nothing should rely on this cache:
+
+- `THREADED_SITE_CACHE` is a plain per-process dict with no TTL and no eviction;
+  an entry lives until the process restarts.
+- It is not invalidated when `Site` or `SiteSettings` is saved. Django's own
+  `clear_site_cache` signal handler clears Django's `SITE_CACHE`, not this dict.
+- On a miss it may load from the read replica, so it can cache a lagging value.
+- `Site.objects.clear_cache()` empties it only in the calling process, and only a
+  few code paths call it, so freshness differs randomly between pods.
+
+Use the GraphQL dataloader (`get_site_promise(info.context)`) or fetch
+`SiteSettings` from the database (or receive it from the caller) instead.
+
+Existing readers are marked with `TODO(legacy-site-cache)`. Remove this module
+once they are migrated.
 """
 
 import threading
@@ -17,6 +34,7 @@ with lock:
 
 
 def new_get_current(self, request=None):
+    """Return the cached current site; may be stale, see module docstring."""
     from django.conf import settings
 
     from ..graphql.core.context import get_database_connection_name
@@ -68,6 +86,7 @@ def new_get_current(self, request=None):
 
 
 def new_clear_cache(self):
+    """Clear the site cache in the current process only."""
     global THREADED_SITE_CACHE
     with lock:
         THREADED_SITE_CACHE = {}
