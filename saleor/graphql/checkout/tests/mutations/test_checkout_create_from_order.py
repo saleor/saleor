@@ -7,6 +7,7 @@ from .....checkout.error_codes import CheckoutCreateFromOrderUnavailableVariantE
 from .....checkout.models import Checkout
 from .....product.models import ProductChannelListing, ProductVariantChannelListing
 from .....warehouse.models import Stock
+from ....core.enums import LanguageCodeEnum
 from ....tests.utils import get_graphql_content
 from ...enums import CheckoutCreateFromOrderErrorCode
 
@@ -900,3 +901,41 @@ def test_checkout_create_from_order_channel_without_shipping_zones_excluded_from
     data = content["data"]["checkoutCreateFromOrder"]
     assert not data["unavailableVariants"]
     assert data["checkout"] is not None
+
+
+@pytest.mark.parametrize(
+    ("order_language", "default_content_language", "expected_language"),
+    [
+        (LanguageCodeEnum.PL, LanguageCodeEnum.DE, LanguageCodeEnum.PL),
+        (None, LanguageCodeEnum.DE, LanguageCodeEnum.DE),
+        (None, None, LanguageCodeEnum.EN),
+    ],
+)
+def test_checkout_create_from_order_language_code(
+    order_language,
+    default_content_language,
+    expected_language,
+    user_api_client,
+    order_with_lines,
+    site_settings,
+):
+    # given
+    order_with_lines.user = user_api_client.user
+    order_with_lines.language_code = order_language.value if order_language else ""
+    order_with_lines.save(update_fields=["user", "language_code"])
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+    Stock.objects.update(quantity=10)
+    variables = {"id": graphene.Node.to_global_id("Order", order_with_lines.pk)}
+
+    # when
+    response = user_api_client.post_graphql(
+        MUTATION_CHECKOUT_CREATE_FROM_ORDER, variables
+    )
+    content = get_graphql_content(response)
+
+    # then
+    assert content["data"]["checkoutCreateFromOrder"]["errors"] == []
+    assert Checkout.objects.get().language_code == expected_language.value
