@@ -1,3 +1,4 @@
+import logging
 import math
 from collections import defaultdict
 from collections.abc import Iterable
@@ -50,6 +51,8 @@ if TYPE_CHECKING:
 
 
 T_REQUESTOR = App | User | None
+
+logger = logging.getLogger(__name__)
 
 
 class StockData(NamedTuple):
@@ -577,6 +580,12 @@ def decrease_allocations(
     try:
         deallocate_stock(lines_info, site_settings, requestor)
     except AllocationError as exc:
+        logger.warning(
+            "Allocations for order lines %s in orders %s were less than the "
+            "quantity to deallocate; setting quantity_allocated to 0",
+            [line.pk for line in exc.order_lines],
+            sorted({line.order_id for line in exc.order_lines}),
+        )
         Allocation.objects.order_by("stock_id").filter(
             order_line__in=exc.order_lines
         ).update(quantity_allocated=0)
