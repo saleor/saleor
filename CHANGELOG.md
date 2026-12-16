@@ -80,6 +80,9 @@ permissions.
   - Collections: `collectionAddProducts`, `collectionRemoveProducts` and `collectionReorderProducts` accept `collectionExternalReference`.
   - Errors for an invalid or unknown ID keep their current `field`: `voucherId` in `voucherCataloguesAdd` / `voucherCataloguesRemove` and `id` in `productVariantStocksCreate` / `productVariantStocksUpdate` / `productVariantStocksDelete`. Errors for an external reference are reported on the external reference argument (e.g. `externalReference`, `variantExternalReference`).
 - Added `metadata` and `privateMetadata` to `WarehouseCreateInput`, `WarehouseUpdateInput`, `AttributeCreateInput`, `AttributeUpdateInput`, `PromotionCreateInput`, `PromotionUpdateInput` and `VoucherInput`, so warehouses, attributes, promotions and vouchers can get metadata in the same create/update call (including `attributeBulkCreate` and `attributeBulkUpdate`). Given keys are added or overwritten; other existing keys are kept.
+- Added `Shop.defaultContentLanguage` and `ShopSettingsInput.defaultContentLanguage` to describe the language of the untranslated (base) content, such as product names. Apps can use it to tell which language the base fields are written in. The field is `null` until set.
+  - When set, it replaces the hardcoded `EN` fallback for `languageCode` in `checkoutCreate`, `accountRegister`, `customerCreate`, `staffCreate` and `draftOrderCreate` when the client doesn't provide one. When not set, the behavior is unchanged.
+  - `draftOrderCreate` now resolves promotion translations for new lines in the order's language instead of always `EN`.
 
 ### Webhooks
 

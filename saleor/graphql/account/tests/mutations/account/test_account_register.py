@@ -16,6 +16,7 @@ from ......core.tokens import account_confirm_token_generator
 from ......core.utils.url import prepare_url
 from ......settings import AUTH_PASSWORD_VALIDATORS
 from ......tests import race_condition
+from .....core.enums import LanguageCodeEnum
 from .....tests.utils import get_graphql_content
 
 ACCOUNT_REGISTER_MUTATION = """
@@ -609,3 +610,65 @@ def test_register_assigns_default_customer_type(
     assert not content["data"]["accountRegister"]["errors"]
     new_user = User.objects.get(email=email)
     assert new_user.customer_type == default_customer_type
+
+
+ACCOUNT_REGISTER_LANGUAGE_MUTATION = """
+    mutation RegisterAccount($input: AccountRegisterInput!) {
+        accountRegister(input: $input) {
+            user {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "input_language", "expected_language"),
+    [
+        (None, None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.DE, None, LanguageCodeEnum.DE),
+        (LanguageCodeEnum.DE, LanguageCodeEnum.PL, LanguageCodeEnum.PL),
+    ],
+)
+@override_settings(ENABLE_ACCOUNT_CONFIRMATION_BY_EMAIL=False)
+def test_account_register_language_code_fallback(
+    default_content_language,
+    input_language,
+    expected_language,
+    api_client,
+    site_settings,
+):
+    # given
+    site_settings.enable_account_confirmation_by_email = False
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(
+        update_fields=[
+            "enable_account_confirmation_by_email",
+            "default_content_language",
+        ]
+    )
+    email = "customer@example.com"
+    variables = {
+        "input": {
+            "email": email,
+            "password": "Password",
+            "languageCode": input_language.name if input_language else None,
+        }
+    }
+
+    # when
+    response = api_client.post_graphql(ACCOUNT_REGISTER_LANGUAGE_MUTATION, variables)
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["accountRegister"]
+    assert data["errors"] == []
+    assert data["user"]["languageCode"] == expected_language.name
+    assert User.objects.get(email=email).language_code == expected_language.value

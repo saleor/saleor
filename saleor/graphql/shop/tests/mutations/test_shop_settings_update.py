@@ -6,6 +6,7 @@ import pytest
 from .....core.error_codes import ShopErrorCode
 from .....core.jwt import JWT_OWNER_FIELD
 from .....site.models import Site
+from ....core.enums import LanguageCodeEnum
 from ....storefront_traffic import (
     get_allow_storefront_traffic,
     set_allow_storefront_traffic_cache,
@@ -946,3 +947,193 @@ def test_shop_settings_update_allow_storefront_traffic_requires_permission(
     assert_no_permission(response)
     site_settings.refresh_from_db(fields=("allow_storefront_traffic",))
     assert site_settings.allow_storefront_traffic is True
+
+
+SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION = """
+    mutation updateSettings($input: ShopSettingsInput!) {
+        shopSettingsUpdate(input: $input) {
+            shop {
+                defaultContentLanguage {
+                    code
+                }
+            }
+            errors {
+                field
+                message
+                code
+            }
+        }
+    }
+"""
+
+
+def test_shop_settings_update_sets_default_content_language(
+    staff_api_client, site_settings, permission_manage_settings
+):
+    # given
+    assert site_settings.default_content_language is None
+    language = LanguageCodeEnum.DE
+    variables = {"input": {"defaultContentLanguage": language.name}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_settings],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["shopSettingsUpdate"]
+    assert data["errors"] == []
+    assert data["shop"]["defaultContentLanguage"] == {"code": language.name}
+    site_settings.refresh_from_db(fields=["default_content_language"])
+    assert site_settings.default_content_language == language.value
+
+
+def test_shop_settings_update_default_content_language_null_is_rejected(
+    staff_api_client, site_settings, permission_manage_settings
+):
+    # given
+    language = LanguageCodeEnum.DE
+    site_settings.default_content_language = language.value
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {"input": {"defaultContentLanguage": None}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_settings],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["shopSettingsUpdate"]
+    assert data["shop"] is None
+    assert len(data["errors"]) == 1
+    error = data["errors"][0]
+    assert error["field"] == "defaultContentLanguage"
+    assert error["code"] == ShopErrorCode.REQUIRED.name
+    assert error["message"] == "Default content language cannot be unset."
+    site_settings.refresh_from_db(fields=["default_content_language"])
+    assert site_settings.default_content_language == language.value
+
+
+def test_shop_settings_update_omitted_default_content_language_is_kept(
+    staff_api_client, site_settings, permission_manage_settings
+):
+    # given
+    language = LanguageCodeEnum.DE
+    site_settings.default_content_language = language.value
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {"input": {"headerText": "Header"}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_settings],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["shopSettingsUpdate"]
+    assert data["errors"] == []
+    assert data["shop"]["defaultContentLanguage"] == {"code": language.name}
+
+
+def test_shop_settings_update_default_content_language_invalid_value(
+    staff_api_client, site_settings, permission_manage_settings
+):
+    # given
+    variables = {"input": {"defaultContentLanguage": "NOT_A_LANGUAGE"}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_settings],
+        check_no_permissions=False,
+    )
+    content = response.json()
+
+    # then
+    assert len(content["errors"]) == 1
+    assert content["errors"][0]["message"] == (
+        'Variable "$input" got invalid value '
+        '{"defaultContentLanguage": "NOT_A_LANGUAGE"}.\n'
+        'In field "defaultContentLanguage": Expected type "LanguageCodeEnum", '
+        'found "NOT_A_LANGUAGE".'
+    )
+    site_settings.refresh_from_db(fields=["default_content_language"])
+    assert site_settings.default_content_language is None
+
+
+def test_shop_settings_update_default_content_language_no_permission(
+    staff_api_client, site_settings
+):
+    # given
+    variables = {"input": {"defaultContentLanguage": LanguageCodeEnum.DE.name}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION, variables
+    )
+
+    # then
+    assert_no_permission(response)
+    site_settings.refresh_from_db(fields=["default_content_language"])
+    assert site_settings.default_content_language is None
+
+
+CHECKOUT_CREATE_LANGUAGE_MUTATION = """
+    mutation createCheckout($input: CheckoutCreateInput!) {
+        checkoutCreate(input: $input) {
+            checkout {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+def test_default_content_language_update_is_used_with_warm_site_cache(
+    staff_api_client,
+    api_client,
+    site_settings,
+    permission_manage_settings,
+    channel_USD,
+):
+    # given - warm the process-wide site cache with the old (unset) value
+    Site.objects.clear_cache()
+    assert Site.objects.get_current().settings.default_content_language is None
+    language = LanguageCodeEnum.DE
+    response = staff_api_client.post_graphql(
+        SHOP_SETTINGS_UPDATE_DEFAULT_CONTENT_LANGUAGE_MUTATION,
+        {"input": {"defaultContentLanguage": language.name}},
+        permissions=[permission_manage_settings],
+    )
+    assert get_graphql_content(response)["data"]["shopSettingsUpdate"]["errors"] == []
+
+    # when
+    response = api_client.post_graphql(
+        CHECKOUT_CREATE_LANGUAGE_MUTATION,
+        {
+            "input": {
+                "channel": channel_USD.slug,
+                "email": "customer@example.com",
+                "lines": [],
+            }
+        },
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["checkoutCreate"]
+    assert data["errors"] == []
+    assert data["checkout"]["languageCode"] == language.name

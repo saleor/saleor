@@ -15,6 +15,7 @@ from ......giftcard.search import update_gift_cards_search_vector
 from ......permission.enums import AccountPermissions
 from ......webhook.event_types import WebhookEventAsyncType
 from ......webhook.payloads import generate_meta, generate_requestor
+from .....core.enums import LanguageCodeEnum
 from .....tests.utils import assert_no_permission, get_graphql_content
 
 STAFF_UPDATE_MUTATIONS = """
@@ -652,3 +653,51 @@ def test_staff_update_trigger_gift_card_search_vector_update(
     for card in gift_card_list:
         card.refresh_from_db()
         assert card.search_index_dirty is True
+
+
+STAFF_UPDATE_LANGUAGE_MUTATION = """
+    mutation UpdateStaff($id: ID!, $input: StaffUpdateInput!) {
+        staffUpdate(id: $id, input: $input) {
+            user {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+def test_staff_update_keeps_language_code_when_default_content_language_set(
+    staff_api_client, site_settings, permission_manage_staff
+):
+    # given
+    staff_language = LanguageCodeEnum.PL
+    staff_user = User.objects.create(
+        email="staffuser@example.com",
+        is_staff=True,
+        language_code=staff_language.value,
+    )
+    site_settings.default_content_language = LanguageCodeEnum.DE.value
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {
+        "id": graphene.Node.to_global_id("User", staff_user.pk),
+        "input": {"firstName": "Updated"},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        STAFF_UPDATE_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_staff],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["staffUpdate"]
+    assert data["errors"] == []
+    assert data["user"]["languageCode"] == staff_language.name
+    staff_user.refresh_from_db(fields=["language_code"])
+    assert staff_user.language_code == staff_language.value

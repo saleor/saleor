@@ -25,6 +25,7 @@ from ....core.types import NonNullList, StaffError
 from ....core.utils import WebhookEventInfo
 from ....meta.inputs import MetadataInput
 from ....plugins.dataloaders import get_plugin_manager_promise
+from ....site.dataloaders import get_site_promise
 from ...utils import get_groups_which_user_can_manage
 from ..base import UserInput
 
@@ -100,6 +101,9 @@ class StaffCreate(DeprecatedModelMutation):
     @classmethod
     def clean_input(cls, info: ResolveInfo, instance, data, **kwargs):
         cleaned_input = super().clean_input(info, instance, data, **kwargs)
+        if not instance.pk:
+            site = get_site_promise(info.context).get()
+            cleaned_input["language_code"] = site.settings.get_default_language_code()
 
         errors = defaultdict(list)
         if cleaned_input.get("redirect_url"):

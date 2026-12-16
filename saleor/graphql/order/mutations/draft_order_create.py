@@ -248,8 +248,12 @@ class DraftOrderCreate(
         if channel:
             cleaned_input["currency"] = channel.currency_code
 
+        if not cleaned_input.get("language_code"):
+            site = get_site_promise(info.context).get()
+            cleaned_input["language_code"] = site.settings.get_default_language_code()
+
         lines = data.pop("lines", None)
-        cls.clean_lines(cleaned_input, lines, channel)
+        cls.clean_lines(cleaned_input, lines, channel, cleaned_input["language_code"])
         cleaned_input["status"] = OrderStatus.DRAFT
         cleaned_input["origin"] = OrderOrigin.DRAFT
         cleaned_input["lines_count"] = len(cleaned_input.get("lines_data", []))
@@ -316,7 +320,7 @@ class DraftOrderCreate(
             )
 
     @classmethod
-    def clean_lines(cls, cleaned_input, lines, channel):
+    def clean_lines(cls, cleaned_input, lines, channel, language_code):
         if not lines:
             return
         grouped_lines_data: list[OrderLineData] = []
@@ -325,7 +329,9 @@ class DraftOrderCreate(
         variant_pks = cls.get_global_ids_or_error(
             [line.get("variant_id") for line in lines], ProductVariant, "variant_id"
         )
-        variants_data = get_variant_rule_info_map(variant_pks, channel.id)
+        variants_data = get_variant_rule_info_map(
+            variant_pks, channel.id, language_code
+        )
         variants = [data.variant for data in variants_data.values()]
         validate_product_is_published_in_channel(variants, channel)
         validate_variant_channel_listings(variants, channel)

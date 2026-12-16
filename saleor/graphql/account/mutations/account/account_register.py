@@ -1,5 +1,4 @@
 import graphene
-from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -155,7 +154,9 @@ class AccountRegister(DeprecatedModelMutation):
         except ValidationError as e:
             raise ValidationError({"password": e}) from e
 
-        data["language_code"] = data.get("language_code", settings.LANGUAGE_CODE)
+        data["language_code"] = (
+            data.get("language_code") or site.settings.get_default_language_code()
+        )
         return super().clean_input(info, instance, data, **kwargs)
 
     @classmethod

@@ -15456,6 +15456,13 @@ type Shop implements ObjectWithMetadata {
   """
   allowStorefrontTraffic: Boolean!
 
+  """
+  Language of the untranslated (base) content, such as product names and descriptions. Clients should use the base fields for this language instead of looking for translations. When not set, Saleor uses `EN` as the fallback language for new checkouts, orders, and customers that don't provide a language code.
+  
+  Added in Saleor 3.23.
+  """
+  defaultContentLanguage: LanguageDisplay
+
   """Default weight unit."""
   defaultWeightUnit: WeightUnitsEnum
 
@@ -24258,6 +24265,13 @@ input ShopSettingsInput {
   Added in Saleor 3.23.
   """
   allowStorefrontTraffic: Boolean
+
+  """
+  Language of the untranslated (base) content, such as product names and descriptions. Clients should use the base fields for this language instead of looking for translations. Once set, it can be changed but not unset; `null` is rejected. When not set, Saleor uses `EN` as the fallback language for new checkouts, orders, and customers that don't provide a language code.
+  
+  Added in Saleor 3.23.
+  """
+  defaultContentLanguage: LanguageCodeEnum
 
   """
   Shop public metadata. Can be read by any API client authorized to read the object it's attached to.

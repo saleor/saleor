@@ -11,7 +11,7 @@ from ....webhook.event_types import WebhookEventAsyncType
 from ...core import ResolveInfo
 from ...core.descriptions import ADDED_IN_323, DEPRECATED_IN_3X_INPUT
 from ...core.doc_category import DOC_CATEGORY_SHOP
-from ...core.enums import WeightUnitsEnum
+from ...core.enums import LanguageCodeEnum, WeightUnitsEnum
 from ...core.mutations import BaseMutation
 from ...core.types import ShopError
 from ...core.types import common as common_types
@@ -82,6 +82,16 @@ class ShopSettingsInput(graphene.InputObjectType):
             "disabled, only apps and staff users may call the API directly; all "
             "other requests are rejected with an HTTP 401 and the "
             "`STOREFRONT_TRAFFIC_NOT_ALLOWED` error code." + ADDED_IN_323
+        ),
+    )
+    default_content_language = LanguageCodeEnum(
+        description=(
+            "Language of the untranslated (base) content, such as product names "
+            "and descriptions. Clients should use the base fields for this language "
+            "instead of looking for translations. Once set, it can be changed but not "
+            "unset; `null` is rejected. When not set, Saleor uses `EN` "
+            "as the fallback language for new checkouts, orders, and customers that "
+            "don't provide a language code." + ADDED_IN_323
         ),
     )
     metadata = common_types.NonNullList(
@@ -215,6 +225,19 @@ class ShopSettingsUpdate(BaseMutation):
                     {"customer_set_password_url": e},
                     code=ShopErrorCode.INVALID.value,
                 ) from e
+
+        if (
+            "default_content_language" in data
+            and data["default_content_language"] is None
+        ):
+            raise ValidationError(
+                {
+                    "default_content_language": ValidationError(
+                        "Default content language cannot be unset.",
+                        code=ShopErrorCode.REQUIRED.value,
+                    )
+                }
+            )
 
         if "reserve_stock_duration_anonymous_user" in data:
             new_value = data["reserve_stock_duration_anonymous_user"]

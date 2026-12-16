@@ -13,6 +13,7 @@ from ......core.notify import NotifyEventType
 from ......core.tests.utils import get_site_context_payload
 from ......core.utils.url import prepare_url
 from ......tests import race_condition
+from .....core.enums import LanguageCodeEnum
 from .....tests.utils import get_graphql_content
 from ....tests.utils import convert_dict_keys_to_camel_case
 
@@ -926,3 +927,62 @@ def test_create_address_skip_validation(
         address = User.objects.get(email=email).default_billing_address
         assert address.postal_code == invalid_postal_code
         assert address.validation_skipped is True
+
+
+CUSTOMER_CREATE_LANGUAGE_MUTATION = """
+    mutation CreateCustomer($input: UserCreateInput!) {
+        customerCreate(input: $input) {
+            user {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "input_language", "expected_language"),
+    [
+        (None, None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.DE, None, LanguageCodeEnum.DE),
+        (LanguageCodeEnum.DE, LanguageCodeEnum.PL, LanguageCodeEnum.PL),
+    ],
+)
+def test_customer_create_language_code_fallback(
+    default_content_language,
+    input_language,
+    expected_language,
+    staff_api_client,
+    site_settings,
+    permission_manage_users,
+):
+    # given
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+    email = "customer@example.com"
+    variables = {
+        "input": {
+            "email": email,
+            "languageCode": input_language.name if input_language else None,
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        CUSTOMER_CREATE_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_users],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["customerCreate"]
+    assert data["errors"] == []
+    assert data["user"]["languageCode"] == expected_language.name
+    assert User.objects.get(email=email).language_code == expected_language.value

@@ -30,6 +30,7 @@ from ...core.mutations import DeprecatedModelMutation, ModelDeleteMutation
 from ...core.types import BaseInputObjectType, NonNullList
 from ...meta.inputs import MetadataInput, MetadataInputDescription
 from ...plugins.dataloaders import get_plugin_manager_promise
+from ...site.dataloaders import get_site_promise
 from ..utils import (
     get_not_manageable_permissions_when_deactivate_or_remove_users,
     get_out_of_scope_users,
@@ -380,6 +381,11 @@ class BaseCustomerCreate(DeprecatedModelMutation, I18nMixin):
         # The confirmation will take place when the user sets the password.
         if not instance.id:
             cleaned_input["is_confirmed"] = False
+            if not cleaned_input.get("language_code"):
+                site = get_site_promise(info.context).get()
+                cleaned_input["language_code"] = (
+                    site.settings.get_default_language_code()
+                )
 
         attributes = cleaned_input.get("attributes")
         if attributes:
