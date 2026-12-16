@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+import pytest
 from prices import Money, TaxedMoney
 
 from ...discount import DiscountValueType, RewardValueType, VoucherType
@@ -7,12 +8,14 @@ from ...discount.models import PromotionRule
 from ...plugins.manager import get_plugins_manager
 from ...tax.utils import calculate_tax_rate
 from ..base_calculations import (
+    _propagate_checkout_discount_on_checkout_lines_prices,
     base_checkout_total,
     calculate_base_line_total_price,
     calculate_base_line_unit_price,
     checkout_total,
 )
-from ..fetch import fetch_checkout_info, fetch_checkout_lines
+from ..fetch import CheckoutLineInfo, fetch_checkout_info, fetch_checkout_lines
+from ..models import CheckoutLine
 
 
 def test_calculate_base_line_unit_price(checkout_with_single_item):
@@ -850,3 +853,61 @@ def test_checkout_total_gift_promotion(
         net * checkout.lines.first().quantity + shipping_channel_listings.price
     )
     assert total == expected_price
+
+
+@pytest.mark.parametrize(
+    ("_case", "discount", "expected_totals"),
+    [
+        (
+            "rounding_up_shares_do_not_make_last_line_negative",
+            "0.03",
+            ["0.99", "0.99", "0.99", "1.00", "1.00"],
+        ),
+        (
+            "rounding_down_shares_do_not_over_discount_last_line",
+            "4.97",
+            ["0.01", "0.01", "0.01", "0.00", "0.00"],
+        ),
+    ],
+)
+def test_propagate_checkout_discount_on_checkout_lines_prices_rounding(
+    _case, discount, expected_totals
+):
+    # given
+    currency = "USD"
+    line_price = Decimal("1.00")
+    lines = [
+        CheckoutLineInfo(
+            line=CheckoutLine(
+                quantity=1,
+                currency=currency,
+                undiscounted_unit_price_amount=line_price,
+            ),
+            variant=None,
+            product=None,
+            product_type=None,
+            collections=[],
+            channel=None,
+            discounts=[],
+            rules_info=[],
+            channel_listing=None,
+            voucher=None,
+            voucher_code=None,
+        )
+        for _ in range(5)
+    ]
+    total_discount = Money(Decimal(discount), currency)
+
+    # when
+    totals = [
+        total_price
+        for _, total_price in _propagate_checkout_discount_on_checkout_lines_prices(
+            lines, total_discount, currency
+        )
+    ]
+
+    # then
+    assert totals == [Money(Decimal(total), currency) for total in expected_totals]
+    assert sum(totals, Money(0, currency)) == Money(
+        line_price * len(lines), currency
+    ) - total_discount

@@ -9,6 +9,7 @@ from ...discount import DiscountType, DiscountValueType
 from ...order.base_calculations import (
     apply_subtotal_discount_to_order_lines,
     calculate_prices,
+    propagate_order_discount_on_order_lines_prices,
 )
 from ..models import OrderLine
 
@@ -754,3 +755,49 @@ def test_apply_subtotal_discount_to_order_lines_order_with_single_line(
         )
         == line.total_price_net
     )
+
+
+@pytest.mark.parametrize(
+    ("_case", "discount", "expected_totals"),
+    [
+        (
+            "rounding_up_shares_do_not_make_last_line_negative",
+            "0.03",
+            ["0.99", "0.99", "0.99", "1.00", "1.00"],
+        ),
+        (
+            "rounding_down_shares_do_not_over_discount_last_line",
+            "4.97",
+            ["0.01", "0.01", "0.01", "0.00", "0.00"],
+        ),
+    ],
+)
+def test_propagate_order_discount_on_order_lines_prices_rounding(
+    _case, discount, expected_totals
+):
+    # given
+    currency = "USD"
+    line_price = Decimal("1.00")
+    lines = [
+        OrderLine(
+            quantity=1,
+            currency=currency,
+            base_unit_price_amount=line_price,
+            undiscounted_base_unit_price_amount=line_price,
+        )
+        for _ in range(5)
+    ]
+    base_subtotal = Money(line_price * len(lines), currency)
+    subtotal_discount = Money(Decimal(discount), currency)
+
+    # when
+    totals = [
+        total_price
+        for _, total_price in propagate_order_discount_on_order_lines_prices(
+            lines, base_subtotal, subtotal_discount
+        )
+    ]
+
+    # then
+    assert totals == [Money(Decimal(total), currency) for total in expected_totals]
+    assert sum(totals, zero_money(currency)) == base_subtotal - subtotal_discount

@@ -235,17 +235,42 @@ def propagate_order_discount_on_order_lines_prices(
     # Handle order with multiple lines - propagate the order discount proportionally
     # to the lines.
     elif lines_count > 1:
-        remaining_discount = subtotal_discount
+        currency = base_subtotal.currency
+        lines_total_prices = [
+            base_order_line_total(line).price_with_discounts.net for line in lines
+        ]
+        # The discount cannot exceed the sum of the line prices.
+        remaining_discount = min(
+            max(subtotal_discount, zero_money(currency)),
+            sum(lines_total_prices, zero_money(currency)),
+        )
+        remaining_lines_total = sum(lines_total_prices, zero_money(currency))
         for idx, line in enumerate(lines):
             if not base_subtotal.amount:
-                yield line, zero_money(base_subtotal.currency)
+                yield line, zero_money(currency)
             elif idx < lines_count - 1:
+                line_total_price = lines_total_prices[idx]
+                remaining_lines_total -= line_total_price
                 share = (
                     line.base_unit_price_amount * line.quantity / base_subtotal.amount
                 )
                 discount = quantize_price(
-                    min(share * subtotal_discount, base_subtotal),
-                    base_subtotal.currency,
+                    min(share * subtotal_discount, line_total_price),
+                    currency,
+                )
+                # Rounding each share can make the shares add up to more (or
+                # less) than the total discount, leaving a negative (or
+                # over-price) remainder for the last line. Keep this line's
+                # discount within what is left and leave no more than the
+                # remaining lines can absorb.
+                discount = min(
+                    max(
+                        discount,
+                        remaining_discount - remaining_lines_total,
+                        zero_money(currency),
+                    ),
+                    line_total_price,
+                    remaining_discount,
                 )
                 yield (
                     line,
