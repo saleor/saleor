@@ -36,7 +36,6 @@ def test_initialize_site_recreates_site_and_settings(settings):
     qs_site_settings = SiteSettings.objects.filter(site_id=settings.SITE_ID)
     assert qs_site.delete()
 
-    Site.objects.clear_cache()
     assert qs_site.exists() is False
     assert qs_site_settings.exists() is False
 
@@ -58,8 +57,6 @@ def test_initialize_site_does_not_recreate_when_exists(settings):
     qs_site = Site.objects.filter(pk=settings.SITE_ID)
     qs_site_settings = SiteSettings.objects.filter(site_id=settings.SITE_ID)
     assert qs_site.exists() is True
-
-    Site.objects.clear_cache()
 
     # when
     initialize_site()

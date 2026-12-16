@@ -8,7 +8,6 @@ from unittest.mock import ANY, sentinel
 
 import graphene
 import pytest
-from django.contrib.sites.models import Site
 from django.core.serializers.json import DjangoJSONEncoder
 from freezegun import freeze_time
 
@@ -1831,7 +1830,6 @@ def test_generate_checkout_payload_warehouse_without_shipping_zones_excluded_fro
     # given
     site_settings.use_legacy_shipping_zone_stock_availability = False
     site_settings.save(update_fields=["use_legacy_shipping_zone_stock_availability"])
-    Site.objects.clear_cache()
 
     checkout = checkout_with_prices
     checkout.channel.shipping_zones.clear()

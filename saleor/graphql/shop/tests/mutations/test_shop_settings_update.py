@@ -5,7 +5,6 @@ import pytest
 
 from .....core.error_codes import ShopErrorCode
 from .....core.jwt import JWT_OWNER_FIELD
-from .....site.models import Site
 from ....storefront_traffic import (
     get_allow_storefront_traffic,
     set_allow_storefront_traffic_cache,
@@ -242,8 +241,7 @@ def test_shop_customer_set_password_url_update(
     content = get_graphql_content(response)
     data = content["data"]["shopSettingsUpdate"]
     assert not data["errors"]
-    Site.objects.clear_cache()
-    site_settings = Site.objects.get_current().settings
+    site_settings.refresh_from_db()
     assert site_settings.customer_set_password_url == customer_set_password_url
 
 
@@ -681,8 +679,6 @@ def test_shop_settings_update_name(
     data = content["data"]["shopSettingsUpdate"]
     assert not data["errors"]
     assert data["shop"]["name"] == new_name
-    # Read the row back rather than `Site.objects.get_current()`, which may serve a
-    # site cached earlier in the process and miss the update.
     site_settings.site.refresh_from_db(fields=("name",))
     assert site_settings.site.name == new_name
 
@@ -708,9 +704,6 @@ def test_shop_settings_update_name_too_long(
     errors = content["data"]["shopSettingsUpdate"]["errors"]
     assert len(errors) == 1
     assert errors[0]["field"] == "name"
-    # Read the row back rather than `Site.objects.get_current()`, which may serve a
-    # site cached earlier in the process and hide a write that should not have
-    # happened.
     site_settings.site.refresh_from_db(fields=("name",))
     assert site_settings.site.name == original_name
 
