@@ -19,6 +19,7 @@ from ....core.types import (
     SeoInput,
     Upload,
 )
+from ....core.utils import ext_ref_to_global_id_or_error
 from ....core.validators import (
     clean_editorjs_field,
     clean_seo_fields,
@@ -74,6 +75,12 @@ class CategoryCreate(DeprecatedModelMutation):
             ),
             name="parent",
         )
+        parent_external_reference = graphene.String(
+            description=(
+                "External reference of the parent category. Can't be combined with "
+                "`parent`." + ADDED_IN_323
+            ),
+        )
 
     class Meta:
         description = "Creates a new category."
@@ -104,7 +111,9 @@ class CategoryCreate(DeprecatedModelMutation):
         except ValidationError as e:
             e.code = ProductErrorCode.REQUIRED.value
             raise ValidationError({"slug": e}) from e
-        parent_id = data["parent_id"]
+        parent_id = cls.get_parent_id(
+            data["parent_id"], data["parent_external_reference"]
+        )
         if parent_id:
             parent = cls.get_node_or_error(
                 info, parent_id, field="parent", only_type=Category
@@ -114,6 +123,28 @@ class CategoryCreate(DeprecatedModelMutation):
             clean_image_file(cleaned_input, "background_image", ProductErrorCode)
         clean_seo_fields(cleaned_input)
         return cleaned_input
+
+    @staticmethod
+    def get_parent_id(
+        parent_id: str | None, parent_external_reference: str | None
+    ) -> str | None:
+        if not parent_external_reference:
+            return parent_id
+        if parent_id:
+            raise ValidationError(
+                {
+                    "parent_external_reference": ValidationError(
+                        "Argument 'parent' cannot be combined with "
+                        "'parentExternalReference'",
+                        code=ProductErrorCode.INVALID.value,
+                    )
+                }
+            )
+        return ext_ref_to_global_id_or_error(
+            models.Category,
+            parent_external_reference,
+            field="parent_external_reference",
+        )
 
     @classmethod
     def save(cls, info: ResolveInfo, instance, cleaned_input, /, instance_tracker=None):
@@ -129,6 +160,9 @@ class CategoryCreate(DeprecatedModelMutation):
     def perform_mutation(cls, root, info: ResolveInfo, /, **data):
         parent_id = data.pop("parent_id", None)
         data["input"]["parent_id"] = parent_id
+        data["input"]["parent_external_reference"] = data.pop(
+            "parent_external_reference", None
+        )
         return super().perform_mutation(root, info, **data)
 
     @classmethod

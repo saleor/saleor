@@ -495,3 +495,145 @@ def test_takes_category_tree_lock_before_insert(
     created_category = Category.objects.get(slug=category_slug)
     assert created_category.name == category_name
     assert created_category.parent_id == parent_pk
+
+
+CATEGORY_CREATE_WITH_PARENT_EXTERNAL_REFERENCE_MUTATION = """
+    mutation categoryCreate(
+        $name: String!, $parent: ID, $parentExternalReference: String
+    ) {
+        categoryCreate(
+            input: {name: $name},
+            parent: $parent,
+            parentExternalReference: $parentExternalReference
+        ) {
+            category {
+                id
+                name
+                parent {
+                    id
+                }
+            }
+            errors {
+                field
+                code
+                message
+            }
+        }
+    }
+"""
+
+
+def test_create_with_parent_external_reference(
+    staff_api_client, category, permission_manage_products, mocker
+):
+    # given
+    parent_external_reference = "parent-ext-ref"
+    category.external_reference = parent_external_reference
+    category.save(update_fields=["external_reference"])
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.category_created")
+    name = "Child category"
+    variables = {"name": name, "parentExternalReference": parent_external_reference}
+
+    # when
+    response = staff_api_client.post_graphql(
+        CATEGORY_CREATE_WITH_PARENT_EXTERNAL_REFERENCE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["categoryCreate"]
+    assert data["errors"] == []
+    child = Category.objects.get(name=name)
+    assert child.parent_id == category.pk
+    assert data["category"] == {
+        "id": graphene.Node.to_global_id("Category", child.pk),
+        "name": name,
+        "parent": {"id": graphene.Node.to_global_id("Category", category.pk)},
+    }
+    webhook.assert_called_once_with(child)
+
+
+@pytest.mark.parametrize(
+    ("_case", "parent_external_reference"),
+    [
+        ("null", None),
+        ("empty", ""),
+    ],
+)
+def test_create_top_level_with_blank_parent_external_reference(
+    _case, parent_external_reference, staff_api_client, permission_manage_products
+):
+    # given
+    name = "Top level category"
+    variables = {"name": name, "parentExternalReference": parent_external_reference}
+
+    # when
+    response = staff_api_client.post_graphql(
+        CATEGORY_CREATE_WITH_PARENT_EXTERNAL_REFERENCE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["categoryCreate"]
+    assert data["errors"] == []
+    child = Category.objects.get(name=name)
+    assert child.parent_id is None
+    assert data["category"]["parent"] is None
+
+
+@pytest.mark.parametrize(
+    ("_case", "parent_external_reference", "error_code", "message"),
+    [
+        (
+            "both",
+            "parent-ext-ref",
+            ProductErrorCode.INVALID,
+            "Argument 'parent' cannot be combined with 'parentExternalReference'",
+        ),
+        (
+            "not_found",
+            "missing-ref",
+            ProductErrorCode.NOT_FOUND,
+            "Couldn't resolve to a node: missing-ref",
+        ),
+    ],
+)
+def test_create_with_invalid_parent_external_reference(
+    _case,
+    parent_external_reference,
+    error_code,
+    message,
+    staff_api_client,
+    category,
+    permission_manage_products,
+    mocker,
+):
+    # given
+    category.external_reference = "parent-ext-ref"
+    category.save(update_fields=["external_reference"])
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.category_created")
+    name = "Child category"
+    variables = {"name": name, "parentExternalReference": parent_external_reference}
+    if _case == "both":
+        variables["parent"] = graphene.Node.to_global_id("Category", category.pk)
+
+    # when
+    response = staff_api_client.post_graphql(
+        CATEGORY_CREATE_WITH_PARENT_EXTERNAL_REFERENCE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["categoryCreate"]
+    assert data["category"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"][0] == {
+        "field": "parentExternalReference",
+        "code": error_code.name,
+        "message": message,
+    }
+    assert Category.objects.filter(name=name).exists() is False
+    webhook.assert_not_called()
