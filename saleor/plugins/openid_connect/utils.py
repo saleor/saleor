@@ -475,7 +475,7 @@ def get_or_create_user_from_payload(
         )
     except User.DoesNotExist:
         defaults_create["customer_type"] = get_default_customer_type()
-        defaults_create["language_code"] = _get_default_language_code()
+        defaults_create["language_code"] = _get_default_language_code
         user, created = User.objects.get_or_create(
             email=user_email,
             defaults=defaults_create,
@@ -487,7 +487,7 @@ def get_or_create_user_from_payload(
     except User.MultipleObjectsReturned:
         logger.warning("Multiple users returned for single OIDC sub ID")
         defaults_create["customer_type"] = get_default_customer_type()
-        defaults_create["language_code"] = _get_default_language_code()
+        defaults_create["language_code"] = _get_default_language_code
         user, created = User.objects.get_or_create(
             email=user_email,
             defaults=defaults_create,
