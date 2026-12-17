@@ -4487,7 +4487,13 @@ def test_draft_order_create_language_code_fallback(
     assert Order.objects.get(pk=order_pk).language_code == expected_language.value
 
 
-def test_draft_order_create_translates_promotion_name_to_default_content_language(
+@pytest.mark.parametrize(
+    ("default_content_language", "input_language"),
+    [(LanguageCodeEnum.FR, None), (None, LanguageCodeEnum.FR)],
+)
+def test_translates_promotion_name_to_order_language(
+    default_content_language,
+    input_language,
     staff_api_client,
     permission_group_manage_orders,
     site_settings,
@@ -4497,7 +4503,9 @@ def test_draft_order_create_translates_promotion_name_to_default_content_languag
 ):
     # given
     permission_group_manage_orders.user_set.add(staff_api_client.user)
-    site_settings.default_content_language = LanguageCodeEnum.FR.value
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
     site_settings.save(update_fields=["default_content_language"])
     variables = {
         "input": {
@@ -4512,6 +4520,8 @@ def test_draft_order_create_translates_promotion_name_to_default_content_languag
             ],
         }
     }
+    if input_language:
+        variables["input"]["languageCode"] = input_language.name
 
     # when
     response = staff_api_client.post_graphql(
