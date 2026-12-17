@@ -3,6 +3,7 @@ from unittest.mock import call, patch
 from urllib.parse import urlencode
 
 import graphene
+import pytest
 from django.utils.functional import SimpleLazyObject
 from freezegun import freeze_time
 
@@ -16,6 +17,7 @@ from ......core.utils.json_serializer import CustomJsonEncoder
 from ......core.utils.url import prepare_url
 from ......webhook.event_types import WebhookEventAsyncType
 from ......webhook.payloads import generate_meta, generate_requestor
+from .....core.enums import LanguageCodeEnum
 from .....tests.utils import assert_no_permission, get_graphql_content
 
 STAFF_CREATE_MUTATION = """
@@ -528,3 +530,55 @@ def test_create_assigns_default_customer_type(
     assert not content["data"]["staffCreate"]["errors"]
     new_user = User.objects.get(email=email)
     assert new_user.customer_type == default_customer_type
+
+
+STAFF_CREATE_LANGUAGE_MUTATION = """
+    mutation CreateStaff($input: StaffCreateInput!) {
+        staffCreate(input: $input) {
+            user {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "expected_language"),
+    [
+        (None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.DE, LanguageCodeEnum.DE),
+    ],
+)
+def test_staff_create_language_code_fallback(
+    default_content_language,
+    expected_language,
+    staff_api_client,
+    site_settings,
+    permission_manage_staff,
+):
+    # given
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+    email = "new-staff@example.com"
+    variables = {"input": {"email": email}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        STAFF_CREATE_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_staff],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["staffCreate"]
+    assert data["errors"] == []
+    assert data["user"]["languageCode"] == expected_language.name
+    assert User.objects.get(email=email).language_code == expected_language.value

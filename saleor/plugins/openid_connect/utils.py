@@ -40,7 +40,7 @@ from ...graphql.account.mutations.authentication.utils import (
 from ...order.utils import match_orders_with_new_user
 from ...permission.enums import get_permission_names, get_permissions_from_codenames
 from ...permission.models import Permission
-from ...site.models import Site
+from ...site.models import Site, SiteSettings
 from ..error_codes import PluginErrorCode
 from ..models import PluginConfiguration
 from . import PLUGIN_ID
@@ -475,6 +475,7 @@ def get_or_create_user_from_payload(
         )
     except User.DoesNotExist:
         defaults_create["customer_type"] = get_default_customer_type()
+        defaults_create["language_code"] = _get_default_language_code
         user, created = User.objects.get_or_create(
             email=user_email,
             defaults=defaults_create,
@@ -486,6 +487,7 @@ def get_or_create_user_from_payload(
     except User.MultipleObjectsReturned:
         logger.warning("Multiple users returned for single OIDC sub ID")
         defaults_create["customer_type"] = get_default_customer_type()
+        defaults_create["language_code"] = _get_default_language_code
         user, created = User.objects.get_or_create(
             email=user_email,
             defaults=defaults_create,
@@ -510,6 +512,15 @@ def get_or_create_user_from_payload(
 
     cache.set(cache_key, user.id, min(JWKS_CACHE_TIME, OIDC_DEFAULT_CACHE_TIME))
     return user, created, updated
+
+
+def _get_default_language_code() -> str:
+    # The settings row is read from the DB, not through `Site.objects.get_current()`
+    # (its cached `settings` may be stale); the cached `Site` is only used for its pk.
+    site_settings = SiteSettings.objects.only("default_content_language").get(
+        site=Site.objects.get_current()
+    )
+    return site_settings.get_default_language_code()
 
 
 def get_domain_from_email(email: str):

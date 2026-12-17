@@ -342,6 +342,16 @@ class Shop(graphene.ObjectType):
         ),
         required=True,
     )
+    default_content_language = graphene.Field(
+        LanguageDisplay,
+        description=(
+            "Language of the untranslated (base) content, such as product names "
+            "and descriptions. Clients should use the base fields for this language "
+            "instead of looking for translations. When not set, Saleor uses `EN` "
+            "as the fallback language for new checkouts, orders, and customers that "
+            "don't provide a language code." + ADDED_IN_323
+        ),
+    )
     default_weight_unit = WeightUnitsEnum(description="Default weight unit.")
     translation = TranslationField(ShopTranslation, type_name="shop", resolver=None)
     reserve_stock_duration_anonymous_user = PermissionsField(
@@ -629,6 +639,17 @@ class Shop(graphene.ObjectType):
     @load_site_callback
     def resolve_allow_storefront_traffic(_, _info, site):
         return site.settings.allow_storefront_traffic
+
+    @staticmethod
+    @load_site_callback
+    def resolve_default_content_language(_, _info, site):
+        language_code = site.settings.default_content_language
+        if not language_code:
+            return None
+        return LanguageDisplay(
+            code=LanguageCodeEnum[str_to_enum(language_code)],
+            language=dict(settings.LANGUAGES)[language_code],
+        )
 
     @staticmethod
     @load_site_callback

@@ -9,6 +9,7 @@ from ......account.error_codes import AccountErrorCode
 from ......attribute.models import AssignedUserAttributeValue
 from ......giftcard.models import GiftCard
 from ......giftcard.search import update_gift_cards_search_vector
+from .....core.enums import LanguageCodeEnum
 from .....tests.utils import get_graphql_content
 from ....tests.utils import convert_dict_keys_to_camel_case
 
@@ -1231,3 +1232,48 @@ def test_update_address_skip_validation(
         address = customer_user.default_billing_address
         assert address.postal_code == invalid_postal_code
         assert address.validation_skipped is True
+
+
+CUSTOMER_UPDATE_LANGUAGE_MUTATION = """
+    mutation UpdateCustomer($id: ID!, $input: CustomerInput!) {
+        customerUpdate(id: $id, input: $input) {
+            user {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+def test_customer_update_keeps_language_code_when_default_content_language_set(
+    staff_api_client, site_settings, customer_user, permission_manage_users
+):
+    # given
+    customer_language = LanguageCodeEnum.PL
+    customer_user.language_code = customer_language.value
+    customer_user.save(update_fields=["language_code"])
+    site_settings.default_content_language = LanguageCodeEnum.DE.value
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {
+        "id": graphene.Node.to_global_id("User", customer_user.pk),
+        "input": {"note": "Updated note"},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        CUSTOMER_UPDATE_LANGUAGE_MUTATION,
+        variables,
+        permissions=[permission_manage_users],
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["customerUpdate"]
+    assert data["errors"] == []
+    assert data["user"]["languageCode"] == customer_language.name
+    customer_user.refresh_from_db(fields=["language_code"])
+    assert customer_user.language_code == customer_language.value

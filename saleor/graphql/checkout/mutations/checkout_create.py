@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING, Optional
 
 import graphene
-from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from ....checkout import AddressType, models
@@ -459,8 +458,10 @@ class CheckoutCreate(DeprecatedModelMutation, I18nMixin):
             email = data.pop("email", None)
             cleaned_input["email"] = email or user.email
 
-        language_code = data.get("language_code", settings.LANGUAGE_CODE)
-        cleaned_input["language_code"] = language_code
+        cleaned_input["language_code"] = (
+            data.get("language_code")
+            or get_site_promise(info.context).get().settings.get_default_language_code()
+        )
 
         cleaned_input["shipping_address"] = shipping_address
         cleaned_input["billing_address"] = billing_address

@@ -26,6 +26,7 @@ from ....core.jwt import (
     jwt_user_payload,
 )
 from ....core.jwt_manager import get_jwt_manager
+from ....graphql.core.enums import LanguageCodeEnum
 from ....permission.models import Permission
 from ..exceptions import AuthenticationError
 from ..utils import (
@@ -1572,3 +1573,53 @@ def test_get_or_create_user_from_payload_assigns_default_customer_type(
     # then
     assert created is True
     assert user_from_payload.customer_type == default_customer_type
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "expected_language"),
+    [
+        (None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.DE, LanguageCodeEnum.DE),
+    ],
+)
+def test_get_or_create_user_from_payload_sets_default_language_code(
+    default_content_language, expected_language, id_payload, site_settings
+):
+    # given
+    User.objects.filter(email=id_payload["email"]).delete()
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+
+    # when
+    user, created, _ = get_or_create_user_from_payload(
+        id_payload, "https://saleor.io/oauth"
+    )
+
+    # then
+    assert created is True
+    user.refresh_from_db(fields=["language_code"])
+    assert user.language_code == expected_language.value
+
+
+def test_get_or_create_user_from_payload_keeps_existing_user_language_code(
+    id_payload, site_settings, customer_user
+):
+    # given
+    customer_language = LanguageCodeEnum.PL
+    customer_user.email = id_payload["email"]
+    customer_user.language_code = customer_language.value
+    customer_user.save(update_fields=["email", "language_code"])
+    site_settings.default_content_language = LanguageCodeEnum.DE.value
+    site_settings.save(update_fields=["default_content_language"])
+
+    # when
+    user, created, _ = get_or_create_user_from_payload(
+        id_payload, "https://saleor.io/oauth"
+    )
+
+    # then
+    assert created is False
+    user.refresh_from_db(fields=["language_code"])
+    assert user.language_code == customer_language.value

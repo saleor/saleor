@@ -75,6 +75,11 @@ class SiteSettings(ModelWithMetadata):
     fulfillment_auto_approve = models.BooleanField(default=True)
     fulfillment_allow_unpaid = models.BooleanField(default=True)
     allow_storefront_traffic = models.BooleanField(default=True, db_default=True)
+    # Language of the untranslated (base) content, e.g. product names.
+    # Null means the merchant has not set it yet.
+    default_content_language = models.CharField(
+        max_length=35, choices=settings.LANGUAGES, blank=True, null=True
+    )
     preserve_all_address_fields = models.BooleanField(
         default=False,
         db_default=False,
@@ -167,6 +172,10 @@ class SiteSettings(ModelWithMetadata):
             (SitePermissions.MANAGE_SETTINGS.codename, "Manage settings."),
             (SitePermissions.MANAGE_TRANSLATIONS.codename, "Manage translations."),
         )
+
+    def get_default_language_code(self) -> str:
+        """Return the language code to use when a client doesn't provide one."""
+        return self.default_content_language or settings.LANGUAGE_CODE
 
     @property
     def default_from_email(self) -> str:

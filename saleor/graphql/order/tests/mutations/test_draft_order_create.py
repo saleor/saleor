@@ -16,7 +16,12 @@ from .....core.models import EventDelivery
 from .....core.prices import quantize_price
 from .....core.taxes import TaxError
 from .....discount import DiscountType, DiscountValueType, RewardType, RewardValueType
-from .....discount.models import VoucherChannelListing, VoucherCode, VoucherCustomer
+from .....discount.models import (
+    OrderLineDiscount,
+    VoucherChannelListing,
+    VoucherCode,
+    VoucherCustomer,
+)
 from .....order import OrderStatus
 from .....order import events as order_events
 from .....order.calculations import process_order_prices
@@ -28,6 +33,7 @@ from .....tax import TaxCalculationStrategy
 from .....tests.utils import round_up
 from .....webhook.event_types import WebhookEventAsyncType, WebhookEventSyncType
 from .....webhook.transport.asynchronous.transport import generate_deferred_payloads
+from ....core.enums import LanguageCodeEnum
 from ....tests.utils import assert_no_permission, get_graphql_content
 
 DRAFT_ORDER_CREATE_MUTATION = """
@@ -4419,3 +4425,113 @@ def test_draft_order_create_with_inactive_voucher_code(
     assert len(errors) == 1
     assert errors[0]["code"] == OrderErrorCode.INVALID_VOUCHER_CODE.name
     assert errors[0]["field"] == "voucherCode"
+
+
+DRAFT_ORDER_CREATE_LANGUAGE_MUTATION = """
+    mutation draftCreate($input: DraftOrderCreateInput!) {
+        draftOrderCreate(input: $input) {
+            order {
+                id
+                languageCodeEnum
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "input_language", "expected_language"),
+    [
+        (None, None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.DE, None, LanguageCodeEnum.DE),
+        (LanguageCodeEnum.DE, LanguageCodeEnum.PL, LanguageCodeEnum.PL),
+    ],
+)
+def test_draft_order_create_language_code_fallback(
+    default_content_language,
+    input_language,
+    expected_language,
+    staff_api_client,
+    permission_group_manage_orders,
+    site_settings,
+    channel_USD,
+):
+    # given
+    permission_group_manage_orders.user_set.add(staff_api_client.user)
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {
+        "input": {
+            "channelId": graphene.Node.to_global_id("Channel", channel_USD.id),
+            "languageCode": input_language.name if input_language else None,
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        DRAFT_ORDER_CREATE_LANGUAGE_MUTATION, variables
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["draftOrderCreate"]
+    assert data["errors"] == []
+    assert data["order"]["languageCodeEnum"] == expected_language.name
+    _, order_pk = graphene.Node.from_global_id(data["order"]["id"])
+    assert Order.objects.get(pk=order_pk).language_code == expected_language.value
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "input_language"),
+    [(LanguageCodeEnum.FR, None), (None, LanguageCodeEnum.FR)],
+)
+def test_translates_promotion_name_to_order_language(
+    default_content_language,
+    input_language,
+    staff_api_client,
+    permission_group_manage_orders,
+    site_settings,
+    variant_on_promotion,
+    promotion_rule_translation_fr,
+    channel_USD,
+):
+    # given
+    permission_group_manage_orders.user_set.add(staff_api_client.user)
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {
+        "input": {
+            "channelId": graphene.Node.to_global_id("Channel", channel_USD.id),
+            "lines": [
+                {
+                    "variantId": graphene.Node.to_global_id(
+                        "ProductVariant", variant_on_promotion.id
+                    ),
+                    "quantity": 1,
+                }
+            ],
+        }
+    }
+    if input_language:
+        variables["input"]["languageCode"] = input_language.name
+
+    # when
+    response = staff_api_client.post_graphql(
+        DRAFT_ORDER_CREATE_LANGUAGE_MUTATION, variables
+    )
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["draftOrderCreate"]
+    assert data["errors"] == []
+    _, order_pk = graphene.Node.from_global_id(data["order"]["id"])
+    line_discount = OrderLineDiscount.objects.get(line__order_id=order_pk)
+    assert line_discount.translated_name == promotion_rule_translation_fr.name

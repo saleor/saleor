@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING, NamedTuple, Union
 
 import graphene
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from promise import Promise
 
@@ -301,9 +300,7 @@ class VariantData(NamedTuple):
     rules_info: list[VariantPromotionRuleInfo]
 
 
-def get_variant_rule_info_map(
-    variant_ids, channel_id, language_code=settings.LANGUAGE_CODE
-):
+def get_variant_rule_info_map(variant_ids, channel_id, language_code):
     variant_id_to_variant_and_rules_info_map = {}
     variants = product_models.ProductVariant.objects.filter(
         pk__in=variant_ids

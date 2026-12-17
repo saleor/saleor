@@ -19,6 +19,7 @@ from .....core.models import EventDelivery
 from .....product.models import ProductChannelListing, ProductVariantChannelListing
 from .....warehouse.models import Reservation, Stock
 from .....webhook.event_types import WebhookEventAsyncType
+from ....core.enums import LanguageCodeEnum
 from ....tests.utils import (
     assert_no_permission,
     get_graphql_content,
@@ -3185,3 +3186,59 @@ def test_checkout_create_with_private_metadata_customer_is_denied(
     assert new_checkout is None
 
     assert_no_permission(response)
+
+
+CHECKOUT_CREATE_LANGUAGE_MUTATION = """
+    mutation createCheckout($input: CheckoutCreateInput!) {
+        checkoutCreate(input: $input) {
+            checkout {
+                languageCode
+            }
+            errors {
+                field
+                code
+            }
+        }
+    }
+"""
+
+
+@pytest.mark.parametrize(
+    ("default_content_language", "input_language", "expected_language"),
+    [
+        (None, None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.DE, None, LanguageCodeEnum.DE),
+        (LanguageCodeEnum.DE, LanguageCodeEnum.PL, LanguageCodeEnum.PL),
+    ],
+)
+def test_checkout_create_language_code_fallback(
+    default_content_language,
+    input_language,
+    expected_language,
+    api_client,
+    site_settings,
+    channel_USD,
+):
+    # given
+    site_settings.default_content_language = (
+        default_content_language.value if default_content_language else None
+    )
+    site_settings.save(update_fields=["default_content_language"])
+    variables = {
+        "input": {
+            "channel": channel_USD.slug,
+            "email": "customer@example.com",
+            "lines": [],
+            "languageCode": input_language.name if input_language else None,
+        }
+    }
+
+    # when
+    response = api_client.post_graphql(CHECKOUT_CREATE_LANGUAGE_MUTATION, variables)
+    content = get_graphql_content(response)
+
+    # then
+    data = content["data"]["checkoutCreate"]
+    assert data["errors"] == []
+    assert data["checkout"]["languageCode"] == expected_language.name
+    assert Checkout.objects.get().language_code == expected_language.value
