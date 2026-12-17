@@ -372,12 +372,7 @@ class CheckoutCreateFromOrder(BaseMutation):
         checkout = checkout_models.Checkout(
             channel_id=order.channel_id,
             currency=order.currency,
-            language_code=(
-                order.language_code
-                or get_site_promise(info.context)
-                .get()
-                .settings.get_default_language_code()
-            ),
+            language_code=order.language_code,
         )
         if user:
             checkout.user = user

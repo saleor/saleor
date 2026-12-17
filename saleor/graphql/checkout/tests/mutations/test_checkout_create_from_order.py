@@ -907,8 +907,8 @@ def test_checkout_create_from_order_channel_without_shipping_zones_excluded_from
     ("order_language", "default_content_language", "expected_language"),
     [
         (LanguageCodeEnum.PL, LanguageCodeEnum.DE, LanguageCodeEnum.PL),
-        (None, LanguageCodeEnum.DE, LanguageCodeEnum.DE),
-        (None, None, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.EN, LanguageCodeEnum.DE, LanguageCodeEnum.EN),
+        (LanguageCodeEnum.PL, None, LanguageCodeEnum.PL),
     ],
 )
 def test_checkout_create_from_order_language_code(
@@ -921,7 +921,7 @@ def test_checkout_create_from_order_language_code(
 ):
     # given
     order_with_lines.user = user_api_client.user
-    order_with_lines.language_code = order_language.value if order_language else ""
+    order_with_lines.language_code = order_language.value
     order_with_lines.save(update_fields=["user", "language_code"])
     site_settings.default_content_language = (
         default_content_language.value if default_content_language else None

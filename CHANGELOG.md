@@ -82,7 +82,7 @@ permissions.
 - Added `metadata` and `privateMetadata` to `WarehouseCreateInput`, `WarehouseUpdateInput`, `AttributeCreateInput`, `AttributeUpdateInput`, `PromotionCreateInput`, `PromotionUpdateInput` and `VoucherInput`, so warehouses, attributes, promotions and vouchers can get metadata in the same create/update call (including `attributeBulkCreate` and `attributeBulkUpdate`). Given keys are added or overwritten; other existing keys are kept.
 - Added `Shop.defaultContentLanguage` and `ShopSettingsInput.defaultContentLanguage` to describe the language of the untranslated (base) content, such as product names. Apps can use it to tell which language the base fields are written in. The field is `null` until set.
   - When set, it replaces the hardcoded `EN` fallback for `languageCode` in `checkoutCreate`, `accountRegister`, `customerCreate`, `staffCreate` and `draftOrderCreate` when the client doesn't provide one, and for customers created on first OpenID Connect login. When not set, the behavior is unchanged.
-  - `checkoutCreateFromOrder` now copies the order's language code to the new checkout, falling back to `defaultContentLanguage` and then `EN`.
+  - `checkoutCreateFromOrder` now copies the order's language code to the new checkout instead of defaulting to `EN`.
   - `draftOrderCreate` now resolves promotion translations for new lines in the order's language instead of always `EN`.
 
 ### Webhooks
