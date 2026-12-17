@@ -42,8 +42,10 @@ there is only one.
 
 **Don't use `Site.objects.get_current()`.** Django's implementation caches the `Site` (and the
 `settings` loaded on it) per process with no cross-pod invalidation, and it reads from the writer.
-`fetch_current_site()` is uncached (one query per call), so fetch once per unit of work and pass the
-result down rather than calling it in a loop; the dataloader is already per-request.
+`fetch_current_site()` caches only within one unit of work: the GraphQL view and every Celery task
+(`RestrictWriterDBTask`) open `current_site_cache()`, so repeated calls there cost one query. Outside
+such a scope (management commands, ASGI middleware) every call queries — open the scope yourself
+around a loop. Never cache the site per process.
 
 ## Graphql
 

@@ -16,7 +16,7 @@ from ..core.editorjs import clean_editorjs
 from ..core.models import ModelWithMetadata
 from ..core.units import WeightUnits
 from ..core.utils.translations import Translation
-from ..core.weight import convert_weight, get_default_weight_unit, zero_weight
+from ..core.weight import zero_weight
 from ..permission.enums import ShippingPermissions
 from ..tax.models import TaxClass
 from . import PostalCodeRuleInclusionType, ShippingMethodType
@@ -72,13 +72,6 @@ def _applicable_price_based_methods(
 
 
 def _get_weight_type_display(min_weight, max_weight):
-    default_unit = get_default_weight_unit()
-
-    if min_weight.unit != default_unit:
-        min_weight = convert_weight(min_weight, default_unit)
-    if max_weight and max_weight.unit != default_unit:
-        max_weight = convert_weight(max_weight, default_unit)
-
     if max_weight is None:
         return f"{min_weight} and up"
     return f"{min_weight} to {max_weight}"

@@ -19,7 +19,6 @@ from ..attribute.models import (
 from ..core.notification.utils import get_site_context
 from ..core.notify import NotifyEventType, NotifyHandler
 from ..core.prices import quantize_price, quantize_price_fields
-from ..core.utils import get_domain
 from ..core.utils.url import build_absolute_uri, prepare_url
 from ..discount import DiscountType
 from ..graphql.core.utils import to_global_id_or_none
@@ -86,29 +85,26 @@ def get_attribute_data_from_order_lines(lines: Iterable["OrderLine"]) -> Attribu
     )
 
 
-def get_image_payload(instance: ProductMedia, domain: str):
+def get_image_payload(instance: ProductMedia):
     return {
         # This is temporary solution, the get_product_image_thumbnail_url
         # should be optimize - we should fetch all thumbnails at once instead of
         # fetching thumbnails by one for each size
         str(size): build_absolute_uri(
-            get_image_or_proxy_url(None, str(instance.id), "ProductMedia", size, None),
-            domain,
+            get_image_or_proxy_url(None, str(instance.id), "ProductMedia", size, None)
         )
         for size in THUMBNAIL_SIZES
     }
 
 
-def get_default_images_payload(images: list[ProductMedia], domain: str):
+def get_default_images_payload(images: list[ProductMedia]):
     first_image_payload = None
     first_image = images[0] if images else None
     if first_image:
-        first_image_payload = {"original": get_image_payload(first_image, domain)}
+        first_image_payload = {"original": get_image_payload(first_image)}
     images_payload = None
     if images:
-        images_payload = [
-            {"original": get_image_payload(image, domain) for image in images}  # noqa: B035
-        ]
+        images_payload = [{"original": get_image_payload(image) for image in images}]  # noqa: B035
     return {"first_image": first_image_payload, "images": images_payload}
 
 
@@ -160,18 +156,18 @@ def get_product_attributes_payload(product, attribute_data: AttributeData):
     return attributes_payload
 
 
-def get_product_payload(product: Product, attribute_data: AttributeData, domain: str):
+def get_product_payload(product: Product, attribute_data: AttributeData):
     all_media = product.media.all()
     images = [media for media in all_media if media.type == ProductMediaTypes.IMAGE]
     return {
         "id": to_global_id_or_none(product),
         "attributes": get_product_attributes_payload(product, attribute_data),
         "weight": str(product.weight or ""),
-        **get_default_images_payload(images, domain),
+        **get_default_images_payload(images),
     }
 
 
-def get_product_variant_payload(variant: ProductVariant, domain: str):
+def get_product_variant_payload(variant: ProductVariant):
     all_media = variant.media.all()
     images = [media for media in all_media if media.type == ProductMediaTypes.IMAGE]
     return {
@@ -180,20 +176,16 @@ def get_product_variant_payload(variant: ProductVariant, domain: str):
         "is_preorder": variant.is_preorder_active(),
         "preorder_global_threshold": variant.preorder_global_threshold,
         "preorder_end_date": variant.preorder_end_date,
-        **get_default_images_payload(images, domain),
+        **get_default_images_payload(images),
     }
 
 
-def get_order_line_payload(
-    line: "OrderLine", attribute_data: AttributeData, domain: str
-):
+def get_order_line_payload(line: "OrderLine", attribute_data: AttributeData):
     variant_dependent_fields = {}
     if line.variant:
         variant_dependent_fields = {
-            "product": get_product_payload(
-                line.variant.product, attribute_data, domain
-            ),
-            "variant": get_product_variant_payload(line.variant, domain),
+            "product": get_product_payload(line.variant.product, attribute_data),
+            "variant": get_product_variant_payload(line.variant),
         }
     currency = line.currency
 
@@ -229,11 +221,11 @@ def get_order_line_payload(
 
 
 def get_lines_payload(
-    order_lines: Iterable["OrderLine"], attribute_data: AttributeData, domain: str
+    order_lines: Iterable["OrderLine"], attribute_data: AttributeData
 ):
     payload = []
     for line in order_lines:
-        payload.append(get_order_line_payload(line, attribute_data, domain))
+        payload.append(get_order_line_payload(line, attribute_data))
     return payload
 
 
@@ -357,7 +349,7 @@ def get_default_order_payload(
             "subtotal_gross_amount": quantize_price(subtotal.gross.amount, currency),
             "subtotal_net_amount": quantize_price(subtotal.net.amount, currency),
             "tax_amount": quantize_price(tax, currency),
-            "lines": get_lines_payload(lines, attribute_data, get_domain()),
+            "lines": get_lines_payload(lines, attribute_data),
             "billing_address": get_address_payload(order.billing_address),
             "shipping_address": get_address_payload(order.shipping_address),
             "shipping_method_name": order.shipping_method_name,
@@ -372,11 +364,11 @@ def get_default_order_payload(
 
 
 def get_default_fulfillment_line_payload(
-    line: "FulfillmentLine", attribute_data: AttributeData, domain: str
+    line: "FulfillmentLine", attribute_data: AttributeData
 ):
     return {
         "id": to_global_id_or_none(line),
-        "order_line": get_order_line_payload(line.order_line, attribute_data, domain),
+        "order_line": get_order_line_payload(line.order_line, attribute_data),
         "quantity": line.quantity,
     }
 
@@ -390,7 +382,6 @@ def get_default_fulfillment_payload(order, fulfillment):
     attribute_data = get_attribute_data_from_order_lines(
         [line.order_line for line in lines]
     )
-    domain = get_domain()
 
     payload = {
         "order": get_default_order_payload(
@@ -401,8 +392,7 @@ def get_default_fulfillment_payload(order, fulfillment):
             "is_tracking_number_url": fulfillment.is_tracking_number_url,
         },
         "physical_lines": [
-            get_default_fulfillment_line_payload(line, attribute_data, domain)
-            for line in lines
+            get_default_fulfillment_line_payload(line, attribute_data) for line in lines
         ],
         # Note: saleor keeps 'digital_lines' for backward compatibility but this
         #       may be removed once ProductType supports metadata

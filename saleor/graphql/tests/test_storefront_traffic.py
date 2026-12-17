@@ -1,10 +1,12 @@
 from types import SimpleNamespace
 
 import pytest
+from django.test import override_settings
 from jwt import InvalidTokenError
 
 from saleor.core.auth import SALEOR_AUTH_HEADER
 from saleor.graphql.storefront_traffic import (
+    _get_allow_storefront_traffic_cache_key,
     clear_allow_storefront_traffic_cache,
     is_storefront_traffic_blocked,
 )
@@ -132,3 +134,21 @@ def test_unexpected_user_object_is_not_privileged(site_settings):
     # when / then
     with pytest.warns(UserWarning, match="An invalid user object was found"):
         assert is_storefront_traffic_blocked(request) is True
+
+
+def test_cache_key_uses_site_pk_for_every_host_spelling(site_settings, rf):
+    # given
+    domain = site_settings.site.domain
+    host_with_port = f"{domain}:8000"
+    request = rf.get("/", HTTP_HOST=domain)
+    request_with_port = rf.get("/", HTTP_HOST=host_with_port)
+
+    # when
+    with override_settings(SITE_ID=None, ALLOWED_HOSTS=[domain, host_with_port]):
+        key = _get_allow_storefront_traffic_cache_key(request)
+        key_with_port = _get_allow_storefront_traffic_cache_key(request_with_port)
+
+    # then
+    expected_key = f"allow_storefront_traffic:{site_settings.site.pk}"
+    assert key == expected_key
+    assert key_with_port == expected_key

@@ -12,6 +12,7 @@ from promise import Promise
 
 from ...core.utils import build_absolute_uri, get_domain
 from ...core.weight import convert_weight_to_default_weight_unit
+from ...site.utils import get_site_lookup
 from ..core.dataloaders import DataLoader
 
 
@@ -36,15 +37,14 @@ class SiteByHostLoader(DataLoader[str, Site]):
 
 
 def get_site_promise(request) -> Promise[Site]:
-    if getattr(settings, "SITE_ID", ""):
-        site_id = settings.SITE_ID
-        return SiteByIdLoader(request).load(site_id)
+    lookup = get_site_lookup(request)
+    if lookup.host is None:
+        return SiteByIdLoader(request).load(lookup.site_id)
 
-    host = request.get_host()
     return (
         SiteByHostLoader(request)
-        .load(host)
-        .then(partial(ensure_that_site_is_not_none, request, host))
+        .load(lookup.host)
+        .then(partial(ensure_that_site_is_not_none, request, lookup.host))
     )
 
 

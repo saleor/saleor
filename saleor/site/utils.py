@@ -1,4 +1,7 @@
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from django.apps import apps
 from django.conf import settings
@@ -12,16 +15,58 @@ if TYPE_CHECKING:
     from .models import SiteSettings
 
 
+class SiteLookup(NamedTuple):
+    """How to find the current site: by `site_id` when set, otherwise by `host`."""
+
+    site_id: int | None
+    host: str | None
+
+
+# Rows fetched within the current unit of work (a request or a Celery task); `None`
+# outside one. Never process-wide: the scope is dropped when the unit of work ends.
+_unit_of_work_cache: ContextVar[dict[tuple, Any] | None] = ContextVar(
+    "current_site_cache", default=None
+)
+
+
+@contextmanager
+def current_site_cache() -> Iterator[None]:
+    """Reuse the current site and its settings for one unit of work.
+
+    Open it around a whole request or task. Inside, `fetch_current_site` and
+    `fetch_current_site_settings` query once and then return the same row. Data
+    written to the site later in the same unit of work is not re-read; that is the
+    same staleness a replica read has.
+    """
+    token = _unit_of_work_cache.set({})
+    try:
+        yield
+    finally:
+        _unit_of_work_cache.reset(token)
+
+
+def get_site_lookup(request: "HttpRequest | None" = None) -> SiteLookup:
+    """Identify the current site by `SITE_ID`, else by the request host, no query."""
+    if site_id := getattr(settings, "SITE_ID", None):
+        return SiteLookup(site_id=site_id, host=None)
+    if request is None:
+        raise ImproperlyConfigured(
+            "You're using the Django sites framework without having"
+            " set the SITE_ID setting. Create a site in your database and"
+            " set the SITE_ID setting or pass a request to fix this error."
+        )
+    return SiteLookup(site_id=None, host=request.get_host())
+
+
 def fetch_current_site(
     request: "HttpRequest | None" = None,
     database_connection_name: str | None = None,
 ) -> "Site":
     """Fetch the current site from the database.
 
-    Nothing is cached: every call runs a query, so the result reflects the latest
-    committed row. Fetch once per unit of work and pass the result down instead of
-    calling this in a loop. In the GraphQL layer use the `get_site_promise`
-    dataloader instead.
+    Outside `current_site_cache` every call runs a query; inside it, the row is
+    fetched once per unit of work. In the GraphQL layer prefer the
+    `get_site_promise` dataloader.
 
     The site is picked by `SITE_ID` when it is set, otherwise by the request host
     (with, then without, the port). Reads go to the replica unless
@@ -57,23 +102,26 @@ def _get_current(
     request: "HttpRequest | None",
     database_connection_name: str | None,
 ):
-    queryset = model.objects.using(
+    lookup = get_site_lookup(request)
+    database_connection_name = (
         database_connection_name or settings.DATABASE_CONNECTION_REPLICA_NAME
     )
-    if site_id := getattr(settings, "SITE_ID", None):
-        return queryset.get(**{f"{site_lookup_prefix}pk": site_id})
+    cache = _unit_of_work_cache.get()
+    cache_key = (model, lookup, database_connection_name)
+    if cache is not None and cache_key in cache:
+        return cache[cache_key]
 
-    if request is None:
-        raise ImproperlyConfigured(
-            "You're using the Django sites framework without having"
-            " set the SITE_ID setting. Create a site in your database and"
-            " set the SITE_ID setting or pass a request to fix this error."
-        )
+    queryset = model.objects.using(database_connection_name)
+    if lookup.host is None:
+        instance = queryset.get(**{f"{site_lookup_prefix}pk": lookup.site_id})
+    else:
+        domain_lookup = f"{site_lookup_prefix}domain__iexact"
+        try:
+            instance = queryset.get(**{domain_lookup: lookup.host})
+        except model.DoesNotExist:
+            domain, _port = split_domain_port(lookup.host)
+            instance = queryset.get(**{domain_lookup: domain})
 
-    domain_lookup = f"{site_lookup_prefix}domain__iexact"
-    host = request.get_host()
-    try:
-        return queryset.get(**{domain_lookup: host})
-    except model.DoesNotExist:
-        domain, _port = split_domain_port(host)
-        return queryset.get(**{domain_lookup: domain})
+    if cache is not None:
+        cache[cache_key] = instance
+    return instance

@@ -1,14 +1,16 @@
 import warnings
 
-from django.conf import settings
 from django.core.cache import cache
-from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest
 from jwt import InvalidTokenError
 
 from ..account.models import User
 from ..core.auth import get_token_from_request
-from ..site.utils import fetch_current_site_settings
+from ..site.utils import (
+    fetch_current_site,
+    fetch_current_site_settings,
+    get_site_lookup,
+)
 from .core import SaleorContext
 
 STOREFRONT_TRAFFIC_ERROR_CODE = "STOREFRONT_TRAFFIC_NOT_ALLOWED"
@@ -19,15 +21,11 @@ STOREFRONT_TRAFFIC_CACHE_TIMEOUT = 5 * 60
 def _get_allow_storefront_traffic_cache_key(request: HttpRequest | None) -> str:
     """Namespace the cache key per site, so tenants cannot read each other's flag.
 
-    The site is identified the same way `get_site_promise` resolves it (`SITE_ID`,
-    else the request host) but without a database query, so the guard stays free on
-    every request while the flag is cached.
+    With `SITE_ID` set the key costs no query. Otherwise the site is fetched by the
+    request host, once per request thanks to `current_site_cache`.
     """
-    if site_id := getattr(settings, "SITE_ID", None):
-        return f"allow_storefront_traffic:{site_id}"
-    if request is None:
-        raise ImproperlyConfigured("SITE_ID is not set and no request was given.")
-    return f"allow_storefront_traffic:{request.get_host().lower()}"
+    site_id = get_site_lookup(request).site_id or fetch_current_site(request).pk
+    return f"allow_storefront_traffic:{site_id}"
 
 
 def set_allow_storefront_traffic_cache(
