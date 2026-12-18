@@ -94,6 +94,60 @@ mutation orderCreateFromCheckout(
 """
 
 
+@pytest.mark.parametrize(
+    ("_case", "public_metadata_is_supplied", "public_metadata"),
+    [
+        ("omitted public metadata", False, None),
+        ("null public metadata", True, None),
+        (
+            "populated public metadata",
+            True,
+            [{"key": "key", "value": "value"}],
+        ),
+    ],
+)
+def test_order_from_checkout_rejects_empty_private_metadata_key(
+    _case,
+    public_metadata_is_supplied,
+    public_metadata,
+    app_api_client,
+    checkout_with_item,
+    permission_handle_checkouts,
+):
+    # given
+    checkout = checkout_with_item
+    assert Order.objects.exists() is False
+    variables = {
+        "id": graphene.Node.to_global_id("Checkout", checkout.pk),
+        "privateMetadata": [{"key": "", "value": "example"}],
+    }
+    if public_metadata_is_supplied:
+        variables["metadata"] = public_metadata
+
+    # when
+    response = app_api_client.post_graphql(
+        MUTATION_ORDER_CREATE_FROM_CHECKOUT,
+        variables,
+        permissions=[permission_handle_checkouts],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["orderCreateFromCheckout"]
+    assert data["order"] is None
+    assert len(data["errors"]) == 1
+    assert data["errors"] == [
+        {
+            "field": "privateMetadata",
+            "message": "Metadata key cannot be empty.",
+            "code": OrderCreateFromCheckoutErrorCode.REQUIRED.name,
+            "variants": None,
+        }
+    ]
+    assert Order.objects.exists() is False
+    assert Checkout.objects.filter(pk=checkout.pk).exists() is True
+
+
 def test_order_from_checkout_with_inactive_channel(
     app_api_client,
     permission_handle_checkouts,
