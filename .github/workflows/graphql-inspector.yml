@@ -2,6 +2,7 @@ name: GraphQL Inspector
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths: ["**.graphql"]
 
 permissions: {}
@@ -9,14 +10,24 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Breaking changes that are intended are approved with this label.
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'approved-breaking-change') }}
 
+    # Read-only on purpose: pull requests from forks always get a read-only token, so the check must not need to write anything.
     permissions:
       contents: read
-      checks: write
 
     steps:
+      # On pull_request this checks out the merge commit GitHub creates (refs/pull/N/merge). fetch-depth: 2 also fetches its parents, so HEAD^1 is available below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: graphql-hive/graphql-inspector@8733c10560f98b868d3eb4db1325c8edf64936b3 # @graphql-inspector/action@5.0.21
         with:
-          schema: "${{ github.event.pull_request.base.sha }}:saleor/graphql/schema.graphql"
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Compares the schema of the base branch (HEAD^1, the merge commit's first parent) with the schema of the merge commit (the checked-out file), so the result shows what merging the pull request would change.
+      - name: Check for breaking changes
+        run: >-
+          npx --yes -p @graphql-inspector/cli@7.0.10 -p graphql@16.15.0
+          graphql-inspector diff
+          "git:HEAD^1:saleor/graphql/schema.graphql"
+          saleor/graphql/schema.graphql
