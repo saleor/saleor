@@ -108,21 +108,21 @@ mutation orderCreateFromCheckout(
 )
 def test_order_from_checkout_rejects_empty_private_metadata_key(
     _case,
-    metadata_is_supplied,
-    metadata,
+    public_metadata_is_supplied,
+    public_metadata,
     app_api_client,
     checkout_with_item,
     permission_handle_checkouts,
 ):
     # given
     checkout = checkout_with_item
-    order_count = Order.objects.count()
+    assert Order.objects.exists() is False
     variables = {
         "id": graphene.Node.to_global_id("Checkout", checkout.pk),
         "privateMetadata": [{"key": "", "value": "example"}],
     }
-    if metadata_is_supplied:
-        variables["metadata"] = metadata
+    if public_metadata_is_supplied:
+        variables["metadata"] = public_metadata
 
     # when
     response = app_api_client.post_graphql(
@@ -144,7 +144,7 @@ def test_order_from_checkout_rejects_empty_private_metadata_key(
             "variants": None,
         }
     ]
-    assert Order.objects.count() == order_count
+    assert Order.objects.exists() is False
     assert Checkout.objects.filter(pk=checkout.pk).exists() is True
 
 
