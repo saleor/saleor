@@ -97,6 +97,9 @@ async def test_telemetry_middleware(mock_set_global_attrs):
     assert mock_app.call_args.args[:2] == (scope, receive)
 
 
+UNTRACED_PATH = "/untraced/"
+
+
 def build_http_scope(path="/graphql/", method="POST", headers=None):
     return {
         "type": "http",
@@ -241,14 +244,14 @@ async def test_telemetry_middleware_is_parent_of_application_spans(get_test_span
 @pytest.mark.parametrize(
     ("_case", "scope"),
     [
-        ("untraced path", build_http_scope(path="/health/", method="GET")),
+        ("untraced path", build_http_scope(path=UNTRACED_PATH, method="GET")),
         ("lifespan", {"type": "lifespan"}),
         ("websocket", {"type": "websocket", "path": "/graphql/", "headers": []}),
     ],
 )
 async def test_telemetry_middleware_skips_span(_case, scope, get_test_spans, settings):
     # given
-    assert settings.TELEMETRY_UNTRACED_PATHS == ["/health/"]
+    settings.TELEMETRY_UNTRACED_PATHS = [UNTRACED_PATH]
     app = AsyncMock(return_value=None)
     receive = MagicMock()
     send = MagicMock()
