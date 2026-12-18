@@ -95,7 +95,7 @@ mutation orderCreateFromCheckout(
 
 
 @pytest.mark.parametrize(
-    ("_case", "metadata_is_supplied", "metadata"),
+    ("_case", "public_metadata_is_supplied", "public_metadata"),
     [
         ("omitted public metadata", False, None),
         ("null public metadata", True, None),
