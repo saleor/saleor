@@ -192,7 +192,7 @@ def _overwrite_values(
     )
 
     value_ids = [v.id for values in attr_val_map.values() for v in values]
-    new_value_ids = value_ids
+    new_value_ids = set(value_ids)
     assignment_attr_map = {a.assignment.attribute_id: a for a in assignments}
     if isinstance(instance, ProductVariant):
         value_assignment_model.objects.filter(
@@ -210,8 +210,8 @@ def _overwrite_values(
         # Clear all assignments that don't match the values we'd like to assign
         assigned_values.exclude(value_id__in=value_ids).delete()
 
-        new_value_ids = list(
-            set(value_ids) - set(assigned_values.values_list("value_id", flat=True))
+        new_value_ids = set(value_ids) - set(
+            assigned_values.values_list("value_id", flat=True)
         )
 
     # Create new assignments
@@ -264,9 +264,14 @@ def _order_assigned_attr_values(
             **instance_field_kwarg,
         ).iterator(chunk_size=1000)
     )
+    # O(1) value-id -> position lookup per attribute instead of list.index()
+    values_ordering = {
+        attribute_id: {value_id: i for i, value_id in enumerate(value_ids)}
+        for attribute_id, value_ids in values_order_map.items()
+    }
     for value in assigned_values:
         attribute_id = value_id_to_attribute_id[value.value_id]
-        value.sort_order = values_order_map[attribute_id].index(value.value_id)
+        value.sort_order = values_ordering[attribute_id][value.value_id]
 
     assignment_model.objects.bulk_update(assigned_values, ["sort_order"])
 
@@ -278,17 +283,25 @@ def _order_variant_assigned_attr_values(
     assignments,
     attr_val_map,
 ) -> None:
+    # Pre-build lookups from the already-loaded assignments to avoid a lazy
+    # assignment load (N+1) and an O(n) list.index() per value
+    assignment_variant_map = {a.pk: a.variant_id for a in assignments}
+    values_ordering: dict[int, dict[int, int]] = {
+        key: {value_id: i for i, value_id in enumerate(value_ids)}
+        for key, value_ids in values_order_map.items()
+    }
+
     assigned_attrs_values = AssignedVariantAttributeValue.objects.filter(
         assignment_id__in=(a.pk for a in assignments),
         value_id__in=(v.pk for values in attr_val_map.values() for v in values),
     )
     for value in assigned_attrs_values:
-        value.sort_order = values_order_map[value.assignment_id].index(value.value_id)
+        value.sort_order = values_ordering[value.assignment_id][value.value_id]
 
         # While migrating to a new structure we need to make sure we also
         # copy the assigned variant to AssignedVariantAttributeValue
         # where it will live after issue #12881 will be implemented
-        value.variant_id = value.assignment.variant_id
+        value.variant_id = assignment_variant_map[value.assignment_id]
 
     # Remove "variant" once the above double save is removed
     AssignedVariantAttributeValue.objects.bulk_update(

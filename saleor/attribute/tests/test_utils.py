@@ -257,6 +257,37 @@ def test_validate_attribute_owns_values():
     }
 
 
+@pytest.mark.parametrize(
+    ("_case", "value_count"),
+    [
+        ("few_values", 5),
+        ("many_values", 50),
+    ],
+)
+def test_associate_attribute_to_variant_instance_constant_queries(
+    _case, variant, attribute_value_generator, django_assert_num_queries, value_count
+):
+    """Ensure the query count does not grow with the number of variant values.
+
+    Ordering the assigned values used to lazy-load each value's assignment
+    and compute its position with list.index(), so the query count scaled
+    with the number of values.
+    """
+    # given
+    attribute = variant.product.product_type.variant_attributes.first()
+    for i in range(value_count):
+        attribute_value_generator(attribute=attribute, slug=f"attr-value-{i}")
+    values = attribute.values.all()
+    assert len(values) > value_count
+
+    # when & then
+    with django_assert_num_queries(9):
+        associate_attribute_values_to_instance(
+            variant,
+            {attribute.pk: list(values)},
+        )
+
+
 def test_associate_attribute_to_variant_copies_data_over_to_new_field(
     variant, attribute_value_generator
 ):
