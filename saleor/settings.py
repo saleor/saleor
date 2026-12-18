@@ -1234,6 +1234,10 @@ TELEMETRY_METER_CLASS = "saleor.core.telemetry.metric.Meter"
 TELEMETRY_INSTRUMENTORS = get_list(
     os.environ.get("TELEMETRY_INSTRUMENTORS", "psycopg,celery,redis,botocore,threading")
 )
+# Request paths, matched exactly, that get no request span. Health and readiness probes are called many times a second and do nothing worth tracing.
+TELEMETRY_UNTRACED_PATHS = get_list(
+    os.environ.get("TELEMETRY_UNTRACED_PATHS", "/health/")
+)
 # Whether to raise or log exceptions for telemetry unit conversion errors
 # Disabled by default to prevent disruptions caused by unexpected unit conversion issues
 TELEMETRY_RAISE_UNIT_CONVERSION_ERRORS = False
