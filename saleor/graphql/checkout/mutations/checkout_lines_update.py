@@ -24,10 +24,10 @@ from .checkout_lines_add import CheckoutLinesAdd
 from .utils import (
     PRICE_OVERRIDE_REASON_INPUT_DESCRIPTION,
     CheckoutLineData,
-    check_lines_quantity,
     get_variants_and_total_quantities,
     group_lines_input_data_on_update,
 )
+from .utils_quantity_availability_adjustment import check_lines_quantity
 
 
 class CheckoutLineUpdateInput(BaseInputObjectType):
@@ -151,6 +151,7 @@ class CheckoutLinesUpdate(CheckoutLinesAdd):
         checkout_lines_data,
         checkout_info,
         lines_info,
+        allow_partial_quantity=False,
     ):
         app = get_app_promise(info.context).get()
         # if the requestor is not app, the quantity is required for all lines
@@ -176,6 +177,7 @@ class CheckoutLinesUpdate(CheckoutLinesAdd):
             checkout_lines_data,
             checkout_info,
             lines_info,
+            allow_partial_quantity=allow_partial_quantity,
         )
 
     @classmethod
@@ -298,3 +300,7 @@ class CheckoutLinesUpdate(CheckoutLinesAdd):
                     )
                 }
             )
+
+
+# Partial quantities are supported only when adding lines.
+del CheckoutLinesUpdate._meta.fields["adjusted_lines"]

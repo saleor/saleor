@@ -441,7 +441,8 @@ def test_check_stock_quantity_bulk_with_reservations(
             check_reservations=True,
         )
 
-    # test that it passes if checkout lines are excluded
+    # test that it passes if checkout lines are excluded: their reservations are
+    # no longer subtracted, while their quantities count towards the total
     checkout_lines, _ = fetch_checkout_lines(
         checkout_line_with_one_reservation.checkout
     )
@@ -449,7 +450,7 @@ def test_check_stock_quantity_bulk_with_reservations(
         check_stock_quantity_bulk(
             [variant_with_many_stocks],
             country_code,
-            [available_quantity + 1],
+            [available_quantity],
             channel_USD.slug,
             global_quantity_limit,
             include_shipping_zones=True,

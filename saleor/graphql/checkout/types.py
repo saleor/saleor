@@ -107,6 +107,9 @@ from .utils import prevent_sync_event_circular_query
 if TYPE_CHECKING:
     from ...checkout.fetch import CheckoutInfo, CheckoutLineInfo
     from ...plugins.manager import PluginsManager
+    from .mutations.utils_quantity_availability_adjustment import (
+        CheckoutLineQuantityAdjustment as CheckoutLineQuantityAdjustmentData,
+    )
 
 
 def get_dataloaders_for_recalculate_discounts(
@@ -179,6 +182,63 @@ class CheckoutLineProblemVariantNotAvailable(
     ):
         return SyncWebhookControlContext(
             node=root.node.line, allow_sync_webhooks=root.allow_sync_webhooks
+        )
+
+
+class CheckoutLineQuantityAdjustment(
+    SyncWebhookControlContextObjectType["CheckoutLineQuantityAdjustmentData"]
+):
+    line = graphene.Field(
+        "saleor.graphql.checkout.types.CheckoutLine",
+        description=(
+            "The checkout line the quantity was added to. Null when nothing was added."
+        ),
+    )
+    variant = graphene.Field(
+        "saleor.graphql.product.types.ProductVariant",
+        description="The variant whose quantity was reduced.",
+        required=True,
+    )
+    requested_quantity = graphene.Int(
+        description="The quantity requested in the input line.", required=True
+    )
+    added_quantity = graphene.Int(
+        description="The quantity added to the checkout.", required=True
+    )
+    available_quantity = graphene.Int(
+        description=(
+            "The highest total quantity of the variant the checkout can hold, "
+            "limited by the available stock and the quantity limit per checkout."
+        ),
+        required=True,
+    )
+
+    class Meta:
+        default_resolver = SyncWebhookControlContextObjectType.resolver_with_context
+        description = (
+            "A checkout line input whose quantity was reduced to the quantity "
+            "available for the checkout." + ADDED_IN_323
+        )
+        doc_category = DOC_CATEGORY_CHECKOUT
+
+    @staticmethod
+    def resolve_line(
+        root: SyncWebhookControlContext["CheckoutLineQuantityAdjustmentData"],
+        _info: ResolveInfo,
+    ):
+        if root.node.line is None:
+            return None
+        return SyncWebhookControlContext(
+            node=root.node.line, allow_sync_webhooks=root.allow_sync_webhooks
+        )
+
+    @staticmethod
+    def resolve_variant(
+        root: SyncWebhookControlContext["CheckoutLineQuantityAdjustmentData"],
+        _info: ResolveInfo,
+    ):
+        return ChannelContext(
+            node=root.node.variant, channel_slug=root.node.channel_slug
         )
 
 

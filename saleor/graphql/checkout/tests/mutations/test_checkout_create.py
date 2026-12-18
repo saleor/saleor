@@ -1333,6 +1333,11 @@ def test_checkout_create_cannot_add_invalid_quantities(
             "channel": channel_USD.slug,
         }
     }
+    expected_variants = (
+        [variant_id]
+        if error_code == CheckoutErrorCode.QUANTITY_GREATER_THAN_LIMIT
+        else None
+    )
     assert not Checkout.objects.exists()
     response = api_client.post_graphql(MUTATION_CHECKOUT_CREATE, variables)
     content = get_graphql_content(response)["data"]["checkoutCreate"]
@@ -1342,7 +1347,7 @@ def test_checkout_create_cannot_add_invalid_quantities(
             "field": "quantity",
             "message": expected_error_message,
             "code": error_code.name,
-            "variants": None,
+            "variants": expected_variants,
             "addressType": None,
         }
     ]
