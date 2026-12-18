@@ -389,10 +389,15 @@ def validate_voucher_for_checkout(
     from ...checkout.utils import calculate_checkout_quantity
 
     quantity = calculate_checkout_quantity(lines)
+    # Lines carry the checkout's current specific-product (or apply once per order)
+    # voucher, so `min_spent` must be judged on the subtotal before any voucher
+    # discount. Otherwise the voucher fails its own minimum on the next
+    # recalculation, and a new voucher is judged against the old voucher's price.
     subtotal = base_calculations.base_checkout_subtotal(
         lines,
         checkout_info.channel,
         checkout_info.checkout.currency,
+        include_voucher=False,
     )
 
     customer_email = cast(str, get_customer_email_for_voucher_usage(checkout_info))

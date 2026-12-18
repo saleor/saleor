@@ -178,7 +178,7 @@ def test_checkout_add_voucher_code_with_display_gross_prices(
 
     monkeypatch.setattr(
         "saleor.checkout.utils.base_calculations.base_checkout_subtotal",
-        lambda *args: Money(100, "USD"),
+        lambda *args, **kwargs: Money(100, "USD"),
     )
 
     variables = {
@@ -212,7 +212,7 @@ def test_checkout_add_voucher_code_without_display_gross_prices(
 
     monkeypatch.setattr(
         "saleor.checkout.utils.base_calculations.base_checkout_subtotal",
-        lambda *args: Money(95, "USD"),
+        lambda *args, **kwargs: Money(95, "USD"),
     )
 
     variables = {
