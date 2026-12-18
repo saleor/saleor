@@ -64,7 +64,7 @@ def get_out_of_scope_permissions(
     return missing_permissions
 
 
-def get_out_of_scope_users(root_user: "User", users: list["User"]):
+def get_out_of_scope_users(root_user: "User | App", users: list["User"]):
     """Return users whose permission scope is wider than the given user."""
     out_of_scope_users = []
     for user in users:

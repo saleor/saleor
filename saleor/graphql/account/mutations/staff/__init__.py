@@ -7,6 +7,7 @@ from .customer_delete import CustomerDelete
 from .customer_update import CustomerUpdate
 from .staff_create import StaffCreate
 from .staff_delete import StaffDelete
+from .staff_force_password_reset import StaffForcePasswordReset
 from .staff_update import StaffUpdate
 from .user_avatar_delete import UserAvatarDelete
 from .user_avatar_update import UserAvatarUpdate
@@ -21,6 +22,7 @@ __all__ = [
     "CustomerUpdate",
     "StaffCreate",
     "StaffDelete",
+    "StaffForcePasswordReset",
     "StaffUpdate",
     "UserAvatarDelete",
     "UserAvatarUpdate",

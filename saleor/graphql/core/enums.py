@@ -275,6 +275,11 @@ CustomerTypeDeleteErrorCode: Final[graphene.Enum] = graphene.Enum.from_enum(
 )
 CustomerTypeDeleteErrorCode.doc_category = DOC_CATEGORY_USERS
 
+StaffForcePasswordResetErrorCode: Final[graphene.Enum] = graphene.Enum.from_enum(
+    account_error_codes.StaffForcePasswordResetErrorCode
+)
+StaffForcePasswordResetErrorCode.doc_category = DOC_CATEGORY_USERS
+
 CustomerTypeReorderAttributesErrorCode: Final[graphene.Enum] = graphene.Enum.from_enum(
     account_error_codes.CustomerTypeReorderAttributesErrorCode
 )
