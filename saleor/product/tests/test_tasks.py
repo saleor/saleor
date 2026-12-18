@@ -926,3 +926,50 @@ def test_recalculate_discounted_price_no_webhook_when_prices_unchanged(
 
     # then
     assert not call_event_mock.called
+
+
+@patch("saleor.product.tasks.recalculate_discounted_price_for_products_task.delay")
+@patch("saleor.product.tasks.DISCOUNTED_PRODUCT_BATCH", 1)
+def test_recalculate_discounted_price_task_only_updates_selected_listing(
+    delay_mock, product, channel_USD, channel_PLN
+):
+    # given
+    variant = product.variants.first()
+    selected = product.channel_listings.get(channel=channel_USD)
+    selected.discounted_price_dirty = True
+    selected.discounted_price_amount = Decimal(0)
+    selected.save(update_fields=["discounted_price_dirty", "discounted_price_amount"])
+    excluded = product.channel_listings.create(
+        channel=channel_PLN,
+        currency=channel_PLN.currency_code,
+        discounted_price_amount=Decimal(99),
+        discounted_price_dirty=True,
+    )
+    excluded_variant = variant.channel_listings.create(
+        channel=channel_PLN,
+        currency=channel_PLN.currency_code,
+        price_amount=Decimal(50),
+        discounted_price_amount=Decimal(99),
+    )
+    assert selected.pk < excluded.pk
+
+    # when
+    recalculate_discounted_price_for_products_task()
+
+    # then
+    selected.refresh_from_db(
+        fields=["discounted_price_amount", "discounted_price_dirty"]
+    )
+    excluded.refresh_from_db(
+        fields=["discounted_price_amount", "discounted_price_dirty"]
+    )
+    excluded_variant.refresh_from_db(fields=["discounted_price_amount"])
+    assert (
+        selected.discounted_price
+        == variant.channel_listings.get(channel=channel_USD).price
+    )
+    assert selected.discounted_price_dirty is False
+    assert excluded.discounted_price_amount == Decimal(99)
+    assert excluded.discounted_price_dirty is True
+    assert excluded_variant.discounted_price_amount == Decimal(99)
+    delay_mock.assert_called_once_with()

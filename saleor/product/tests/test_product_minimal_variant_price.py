@@ -743,9 +743,15 @@ def test_update_discounted_prices_returns_empty_when_prices_unchanged(
     assert changed_prices == []
 
 
+@pytest.mark.parametrize("batch_size", [1, 100])
+@pytest.mark.parametrize("different_rules", [False, True])
 def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
-    product, channel_USD, channel_PLN
+    product, channel_USD, channel_PLN, batch_size, monkeypatch, different_rules
 ):
+    monkeypatch.setattr(
+        "saleor.product.utils.variant_prices.PRICE_LISTING_BATCH_SIZE",
+        batch_size,
+    )
     # given
     variant = product.variants.first()
     variant_channel_listing_usd = variant.channel_listings.get(
@@ -787,8 +793,20 @@ def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
         reward_value_type=RewardValueType.FIXED,
         reward_value=reward_value,
     )
-    rule.channels.add(channel_USD, channel_PLN)
+    rule.channels.add(channel_USD)
     rule.variants.add(variant)
+    pln_rule = rule
+    pln_reward = reward_value
+    if different_rules:
+        pln_reward = Decimal(5)
+        pln_rule = promotion.rules.create(
+            name="PLN promotion rule",
+            catalogue_predicate=rule.catalogue_predicate,
+            reward_value_type=RewardValueType.FIXED,
+            reward_value=pln_reward,
+        )
+        pln_rule.variants.add(variant)
+    pln_rule.channels.add(channel_PLN)
 
     # when
     changed_prices = update_discounted_prices_for_promotion(
@@ -810,4 +828,74 @@ def test_update_discounted_prices_returns_changed_prices_for_multiple_channels(
     assert cp_pln.variant_id == variant.id
     assert cp_pln.currency == channel_PLN.currency_code
     assert cp_pln.previous_price_amount == variant_price_pln
-    assert cp_pln.new_price_amount == variant_price_pln - reward_value
+    assert cp_pln.new_price_amount == variant_price_pln - pln_reward
+    assert (
+        ProductChannelListing.objects.get(
+            product=product, channel=channel_USD
+        ).discounted_price_amount
+        == variant_price_usd.amount - reward_value
+    )
+    assert (
+        ProductChannelListing.objects.get(
+            product=product, channel=channel_PLN
+        ).discounted_price_amount
+        == variant_price_pln - pln_reward
+    )
+    assert set(
+        VariantChannelListingPromotionRule.objects.filter(
+            variant_channel_listing__variant=variant
+        ).values_list("variant_channel_listing__channel_id", "promotion_rule_id")
+    ) == {(channel_USD.pk, rule.pk), (channel_PLN.pk, pln_rule.pk)}
+    assert (
+        update_discounted_prices_for_promotion(Product.objects.filter(pk=product.pk))
+        == []
+    )
+
+
+def test_recalculation_respects_selected_listing_ids(product, channel_USD, channel_PLN):
+    # given
+    variant = product.variants.first()
+    selected = product.channel_listings.get(channel=channel_USD)
+    excluded = product.channel_listings.create(
+        channel=channel_PLN,
+        currency=channel_PLN.currency_code,
+        discounted_price_amount=Decimal(99),
+        discounted_price_dirty=True,
+    )
+    excluded_variant = variant.channel_listings.create(
+        channel=channel_PLN,
+        currency=channel_PLN.currency_code,
+        price_amount=Decimal(50),
+        discounted_price_amount=Decimal(99),
+    )
+    selected.discounted_price_dirty = True
+    selected.save(update_fields=["discounted_price_dirty"])
+    selected_variant = variant.channel_listings.get(channel=channel_USD)
+    selected_variant.discounted_price_amount = Decimal(99)
+    selected_variant.save(update_fields=["discounted_price_amount"])
+
+    # when
+    changes = update_discounted_prices_for_promotion(
+        Product.objects.filter(pk=product.pk),
+        only_dirty_products=True,
+        listing_ids={selected.pk},
+    )
+
+    # then
+    selected_variant.refresh_from_db(fields=["discounted_price_amount"])
+    selected.refresh_from_db(fields=["discounted_price_amount"])
+    excluded.refresh_from_db(fields=["discounted_price_amount"])
+    excluded_variant.refresh_from_db(fields=["discounted_price_amount"])
+    assert selected.discounted_price == selected_variant.price
+    assert selected_variant.discounted_price == selected_variant.price
+    assert excluded.discounted_price_amount == Decimal(99)
+    assert excluded_variant.discounted_price_amount == Decimal(99)
+    assert changes == [
+        VariantDiscountedPriceChange(
+            variant_id=variant.pk,
+            channel_slug=channel_USD.slug,
+            previous_price_amount=Decimal(99),
+            new_price_amount=selected_variant.price_amount,
+            currency=channel_USD.currency_code,
+        )
+    ]

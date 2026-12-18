@@ -518,6 +518,9 @@ def _get_defaults_for_gift_line(
 
 def get_variants_to_promotion_rules_map(
     variant_qs: "ProductVariantQueryset",
+    *,
+    channel_id: int | None = None,
+    channel_ids: set[int] | None = None,
 ) -> dict[int, list[PromotionRuleInfo]]:
     """Return map of variant ids to the list of promotion rules that can be applied.
 
@@ -537,6 +540,16 @@ def get_variants_to_promotion_rules_map(
         settings.DATABASE_CONNECTION_REPLICA_NAME
     ).filter(Exists(variant_qs.filter(id=OuterRef("productvariant_id"))))
 
+    if channel_id is not None:
+        promotion_rule_variants = promotion_rule_variants.filter(
+            promotionrule__channels__pk=channel_id
+        )
+
+    if channel_ids is not None:
+        promotion_rule_variants = promotion_rule_variants.filter(
+            promotionrule__channels__pk__in=channel_ids
+        ).distinct()
+
     # fetch rules only for active promotions
     rules = PromotionRule.objects.using(
         settings.DATABASE_CONNECTION_REPLICA_NAME
@@ -544,7 +557,12 @@ def get_variants_to_promotion_rules_map(
         Exists(promotions.filter(id=OuterRef("promotion_id"))),
         Exists(promotion_rule_variants.filter(promotionrule_id=OuterRef("pk"))),
     )
-    rule_to_channel_ids_map = _get_rule_to_channel_ids_map(rules)
+    if channel_id is not None:
+        rule_to_channel_ids_map = {}
+    else:
+        rule_to_channel_ids_map = _get_rule_to_channel_ids_map(
+            rules, channel_ids=channel_ids
+        )
     rules_in_bulk = rules.in_bulk()
 
     for promotion_rule_variant in promotion_rule_variants.iterator(chunk_size=1000):
@@ -557,7 +575,11 @@ def get_variants_to_promotion_rules_map(
         rules_info_per_variant[variant_id].append(
             PromotionRuleInfo(
                 rule=rule,
-                channel_ids=rule_to_channel_ids_map.get(rule_id, []),
+                channel_ids=(
+                    [channel_id]
+                    if channel_id is not None
+                    else rule_to_channel_ids_map.get(rule_id, [])
+                ),
             )
         )
 
@@ -609,12 +631,19 @@ def fetch_promotion_rules_for_checkout_or_order(
     return applicable_rules
 
 
-def _get_rule_to_channel_ids_map(rules: QuerySet):
+def _get_rule_to_channel_ids_map(
+    rules: QuerySet, *, channel_ids: set[int] | None = None
+):
     rule_to_channel_ids_map = defaultdict(list)
     PromotionRuleChannel = PromotionRule.channels.through
     promotion_rule_channels = PromotionRuleChannel.objects.using(
         settings.DATABASE_CONNECTION_REPLICA_NAME
     ).filter(Exists(rules.filter(id=OuterRef("promotionrule_id"))))
+    if channel_ids is not None:
+        promotion_rule_channels = promotion_rule_channels.filter(
+            channel_id__in=channel_ids
+        )
+
     for promotion_rule_channel in promotion_rule_channels:
         rule_id = promotion_rule_channel.promotionrule_id
         channel_id = promotion_rule_channel.channel_id

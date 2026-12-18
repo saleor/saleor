@@ -264,7 +264,7 @@ def recalculate_discounted_price_for_products_task():
             settings.DATABASE_CONNECTION_REPLICA_NAME
         ).filter(id__in=products_ids)
         changed_prices = update_discounted_prices_for_promotion(
-            products, only_dirty_products=True
+            products, only_dirty_products=True, listing_ids=listing_ids
         )
         _send_variant_price_updated_webhooks(changed_prices)
         with transaction.atomic():
