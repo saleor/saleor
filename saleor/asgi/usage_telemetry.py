@@ -21,6 +21,7 @@ from django.utils import timezone
 from .. import __version__ as saleor_version
 from ..attribute import AttributeEntityType, AttributeInputType, AttributeType
 from ..core.http_client import HTTPClient
+from ..site.utils import fetch_current_site_settings
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +53,7 @@ def get_usage_telemetry():
     Data will not be gathered if usage telemetry was recently sent.
     """
     try:
-        Site = apps.get_model("sites", "Site")
-        site_settings = Site.objects.get_current().settings
+        site_settings = fetch_current_site_settings()
         usage_telemetry_reported_at = site_settings.usage_telemetry_reported_at
 
         cutoff_datetime = timezone.now() - settings.SEND_USAGE_TELEMETRY_AFTER_TIMEDELTA
@@ -192,9 +192,10 @@ def send_usage_telemetry(data: dict):
 
 
 def update_usage_telemetry_reported_at(dt, close_connections):
-    Site = apps.get_model("sites", "Site")
     try:
-        site_settings = Site.objects.get_current().settings
+        site_settings = fetch_current_site_settings(
+            database_connection_name=settings.DATABASE_CONNECTION_DEFAULT_NAME
+        )
         site_settings.usage_telemetry_reported_at = dt
         site_settings.save(update_fields=["usage_telemetry_reported_at"])
     finally:

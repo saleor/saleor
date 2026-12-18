@@ -40,7 +40,7 @@ from ...graphql.account.mutations.authentication.utils import (
 from ...order.utils import match_orders_with_new_user
 from ...permission.enums import get_permission_names, get_permissions_from_codenames
 from ...permission.models import Permission
-from ...site.models import Site
+from ...site.utils import fetch_current_site_settings
 from ..error_codes import PluginErrorCode
 from ..models import PluginConfiguration
 from . import PLUGIN_ID
@@ -616,7 +616,7 @@ def get_user_from_token(claims: CodeIDToken) -> User:
     if not user_email:
         raise AuthenticationError("Missing user's email.")
 
-    site_settings = Site.objects.get_current().settings
+    site_settings = fetch_current_site_settings()
     user = User.objects.filter(email=user_email).first()
     if not user or not user.can_login(site_settings):
         raise AuthenticationError("User does not exist.")

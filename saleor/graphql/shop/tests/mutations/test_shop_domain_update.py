@@ -1,8 +1,9 @@
-from .....site.models import Site
 from ....tests.utils import get_graphql_content
 
 
-def test_shop_domain_update(staff_api_client, permission_manage_settings, settings):
+def test_shop_domain_update(
+    staff_api_client, permission_manage_settings, settings, site_settings
+):
     settings.PUBLIC_URL = None
     # given
     query = """
@@ -19,7 +20,7 @@ def test_shop_domain_update(staff_api_client, permission_manage_settings, settin
     """
     new_name = "saleor test store"
     variables = {"input": {"domain": "lorem-ipsum.com", "name": new_name}}
-    site = Site.objects.get_current()
+    site = site_settings.site
     assert site.domain != "lorem-ipsum.com"
 
     # when

@@ -1,6 +1,5 @@
 import graphene
 
-from ...core.utils import build_absolute_uri
 from ...csv import models
 from ...permission.auth_filters import AuthorizationFilters
 from ...permission.enums import AccountPermissions, AppPermission
@@ -12,6 +11,7 @@ from ..core import ResolveInfo
 from ..core.connection import CountableConnection
 from ..core.scalars import DateTime
 from ..core.types import Job, ModelObjectType, NonNullList
+from ..site.dataloaders import build_absolute_uri_promise
 from ..utils import get_user_or_app_from_context
 from .dataloaders import EventsByExportFileIdLoader
 from .enums import ExportEventEnum
@@ -88,11 +88,11 @@ class ExportFile(ModelObjectType[models.ExportFile]):
         model = models.ExportFile
 
     @staticmethod
-    def resolve_url(root: models.ExportFile, _info: ResolveInfo):
+    def resolve_url(root: models.ExportFile, info: ResolveInfo):
         content_file = root.content_file
         if not content_file:
             return None
-        return build_absolute_uri(content_file.url)
+        return build_absolute_uri_promise(info.context, content_file.url)
 
     @staticmethod
     def resolve_user(root: models.ExportFile, info: ResolveInfo):

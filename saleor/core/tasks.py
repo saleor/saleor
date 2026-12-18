@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from ..celeryconf import app
 from ..core.db.connection import allow_writer
+from ..site.utils import current_site_cache
 from . import private_storage
 from .models import EventDelivery, EventPayload
 
@@ -30,6 +31,11 @@ class RestrictWriterDBTask(Task):
     """
 
     def __call__(self, *args, **kwargs):
+        # Fetch the site and its settings at most once per task run.
+        with current_site_cache():
+            return self._call_with_writer_restriction(*args, **kwargs)
+
+    def _call_with_writer_restriction(self, *args, **kwargs):
         from django.utils.module_loading import import_string
 
         func_path = settings.CELERY_RESTRICT_WRITER_METHOD

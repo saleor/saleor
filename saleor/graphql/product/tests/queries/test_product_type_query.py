@@ -2,7 +2,6 @@ from unittest.mock import patch
 
 import graphene
 import pytest
-from django.contrib.sites.models import Site
 from measurement.measures import Weight
 
 from .....attribute import AttributeInputType, AttributeType
@@ -587,7 +586,6 @@ def test_product_type_query_by_id_weight_returned_in_default_unit(
 
     site_settings.default_weight_unit = WeightUnits.OZ
     site_settings.save(update_fields=["default_weight_unit"])
-    Site.objects.clear_cache()
 
     variables = {"id": graphene.Node.to_global_id("ProductType", product_type.pk)}
 

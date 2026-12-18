@@ -4,7 +4,6 @@ from urllib.parse import unquote, urlparse
 import graphene
 from django.core.files.storage import default_storage
 
-from ....core.utils import build_absolute_uri
 from ....thumbnail import DEFAULT_THUMBNAIL_SIZE_ROUNDING
 from ...account.enums import AddressTypeEnum
 from ...core.doc_category import (
@@ -986,10 +985,13 @@ class Image(graphene.ObjectType):
     class Meta:
         description = "Represents an image."
 
-    def resolve_url(root, _info: "ResolveInfo"):
+    def resolve_url(root, info: "ResolveInfo"):
         if urlparse(root.url).netloc:
             return root.url
-        return build_absolute_uri(root.url)
+        # Imported here: site dataloaders depend on this module (import cycle).
+        from ...site.dataloaders import build_absolute_uri_promise
+
+        return build_absolute_uri_promise(info.context, root.url)
 
 
 class File(graphene.ObjectType):
@@ -999,12 +1001,17 @@ class File(graphene.ObjectType):
     )
 
     @staticmethod
-    def resolve_url(root, _info: "ResolveInfo"):
+    def resolve_url(root, info: "ResolveInfo"):
         # check if URL is absolute:
         if urlparse(root.url).netloc:
             return root.url
         # unquote used for preventing double URL encoding
-        return build_absolute_uri(default_storage.url(unquote(root.url)))
+        # Imported here: site dataloaders depend on this module (import cycle).
+        from ...site.dataloaders import build_absolute_uri_promise
+
+        return build_absolute_uri_promise(
+            info.context, default_storage.url(unquote(root.url))
+        )
 
 
 class PriceInput(graphene.InputObjectType):

@@ -13,6 +13,8 @@ from django.utils.text import slugify
 from requests import Response
 from text_unidecode import unidecode
 
+from ...site.utils import fetch_current_site
+
 if TYPE_CHECKING:
     from ...attribute.models import Attribute
 
@@ -22,17 +24,18 @@ if TYPE_CHECKING:
 
 
 def get_domain(site: Site | None = None) -> str:
+    """Return the API domain; without `site` it is fetched from the database."""
     if settings.PUBLIC_URL:
         return urlparse(settings.PUBLIC_URL).netloc
     if site is None:
-        site = Site.objects.get_current()
+        site = fetch_current_site()
     return site.domain
 
 
 def get_public_url(domain: str | None = None) -> str:
     if settings.PUBLIC_URL:
         return settings.PUBLIC_URL
-    host = domain or Site.objects.get_current().domain
+    host = domain or fetch_current_site().domain
     protocol = "https" if settings.ENABLE_SSL else "http"
     return f"{protocol}://{host}"
 

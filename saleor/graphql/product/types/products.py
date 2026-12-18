@@ -10,9 +10,7 @@ from promise import Promise
 from ....attribute import models as attribute_models
 from ....channel.models import Channel
 from ....core.db.connection import allow_writer_in_context
-from ....core.utils import build_absolute_uri
 from ....core.utils.country import get_active_country
-from ....core.weight import convert_weight_to_default_weight_unit
 from ....permission.auth_filters import AuthorizationFilters
 from ....permission.enums import OrderPermissions, ProductPermissions
 from ....permission.utils import has_one_of_permissions
@@ -111,7 +109,11 @@ from ...product.dataloaders.products import (
     AvailableProductVariantsByProductIdAndChannel,
     ProductVariantsByProductIdAndChannel,
 )
-from ...site.dataloaders import load_site_callback
+from ...site.dataloaders import (
+    build_absolute_uri_promise,
+    convert_weight_to_default_weight_unit_promise,
+    load_site_callback,
+)
 from ...tax.dataloaders import (
     ProductChargeTaxesByTaxClassIdLoader,
     TaxClassByIdLoader,
@@ -864,8 +866,10 @@ class ProductVariant(ChannelContextType[models.ProductVariant]):
         return ImagesByProductVariantIdLoader(info.context).load(root.node.id)
 
     @staticmethod
-    def resolve_weight(root: ChannelContext[models.ProductVariant], _info):
-        return convert_weight_to_default_weight_unit(root.node.weight)
+    def resolve_weight(root: ChannelContext[models.ProductVariant], info):
+        return convert_weight_to_default_weight_unit_promise(
+            info.context, root.node.weight
+        )
 
     @staticmethod
     @traced_resolver
@@ -1226,7 +1230,9 @@ class Product(ChannelContextType[models.Product]):
                 url = get_image_or_proxy_url(
                     thumbnail, image.id, "ProductMedia", size, format
                 )
-                return Image(alt=image.alt, url=build_absolute_uri(url))
+                return build_absolute_uri_promise(info.context, url).then(
+                    lambda absolute_url: Image(alt=image.alt, url=absolute_url)
+                )
 
             return (
                 ThumbnailByProductMediaIdSizeAndFormatLoader(info.context)
@@ -1644,8 +1650,10 @@ class Product(ChannelContextType[models.Product]):
         )
 
     @staticmethod
-    def resolve_weight(root: ChannelContext[models.Product], _info):
-        return convert_weight_to_default_weight_unit(root.node.weight)
+    def resolve_weight(root: ChannelContext[models.Product], info):
+        return convert_weight_to_default_weight_unit_promise(
+            info.context, root.node.weight
+        )
 
     @staticmethod
     def resolve_is_available_for_purchase(root: ChannelContext[models.Product], info):
@@ -2053,8 +2061,8 @@ class ProductType(ModelObjectType[models.ProductType]):
         return create_connection_slice(qs, info, kwargs, AttributeCountableConnection)
 
     @staticmethod
-    def resolve_weight(root: models.ProductType, _info):
-        return convert_weight_to_default_weight_unit(root.weight)
+    def resolve_weight(root: models.ProductType, info):
+        return convert_weight_to_default_weight_unit_promise(info.context, root.weight)
 
     @staticmethod
     def resolve_tax_class(root: models.ProductType, info):
@@ -2122,24 +2130,24 @@ class ProductMedia(ModelObjectType[models.ProductMedia]):
         # Bypass proxy URL when image is already in-place and original size is
         # requested.
         if root.image and size == 0:
-            return build_absolute_uri(root.image.url)
+            return build_absolute_uri_promise(info.context, root.image.url)
 
         # If image is not there yet and original size is requested return proxy URL for
         # original.
         if size == 0:
-            return build_absolute_uri(
-                get_original_image_proxy_url(str(root.id), "ProductMedia")
+            return build_absolute_uri_promise(
+                info.context, get_original_image_proxy_url(str(root.id), "ProductMedia")
             )
 
         # Else, return proxy URL for thumbnail.
         format = get_thumbnail_format(format)
         selected_size = get_thumbnail_size(size, size_rounding)
 
-        def _resolve_url(thumbnail) -> str:
+        def _resolve_url(thumbnail):
             url = get_image_or_proxy_url(
                 thumbnail, str(root.id), "ProductMedia", selected_size, format
             )
-            return build_absolute_uri(url)
+            return build_absolute_uri_promise(info.context, url)
 
         return (
             ThumbnailByProductMediaIdSizeAndFormatLoader(info.context)
@@ -2197,7 +2205,7 @@ class ProductImage(BaseObjectType):
             return None
 
         if size == 0:
-            return build_absolute_uri(root.image.url)
+            return build_absolute_uri_promise(info.context, root.image.url)
 
         format = get_thumbnail_format(format)
         selected_size = get_thumbnail_size(size, size_rounding)
@@ -2206,7 +2214,7 @@ class ProductImage(BaseObjectType):
             url = get_image_or_proxy_url(
                 thumbnail, str(root.id), "ProductMedia", selected_size, format
             )
-            return build_absolute_uri(url)
+            return build_absolute_uri_promise(info.context, url)
 
         return (
             ThumbnailByProductMediaIdSizeAndFormatLoader(info.context)
