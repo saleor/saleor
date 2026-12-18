@@ -426,3 +426,94 @@ def test_create_warehouse_invalid_address_skip_validation(
     address = Address.objects.get()
     assert address.postal_code == invalid_postal_code
     assert address.validation_skipped is True
+
+
+WAREHOUSE_ADDRESS_METADATA = {"address-key": "address-value"}
+WAREHOUSE_WITH_ADDRESS_METADATA_INPUT = {
+    "name": "Warehouse with metadata",
+    "address": {
+        "streetAddress1": "Teczowa 8",
+        "city": "Wroclaw",
+        "country": "PL",
+        "postalCode": "53-601",
+        "metadata": [
+            {"key": key, "value": value}
+            for key, value in WAREHOUSE_ADDRESS_METADATA.items()
+        ],
+    },
+}
+
+
+def test_create_with_metadata(staff_api_client, permission_manage_products, mocker):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.warehouse_created")
+    warehouse_input = WAREHOUSE_WITH_ADDRESS_METADATA_INPUT
+    metadata = {"public-key": "public-value"}
+    private_metadata = {"private-key": "private-value"}
+    variables = {
+        "input": {
+            **warehouse_input,
+            "metadata": [
+                {"key": key, "value": value} for key, value in metadata.items()
+            ],
+            "privateMetadata": [
+                {"key": key, "value": value} for key, value in private_metadata.items()
+            ],
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        MUTATION_CREATE_WAREHOUSE,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["createWarehouse"]
+    assert data["errors"] == []
+    instance = Warehouse.objects.get(name=warehouse_input["name"])
+    assert instance.metadata == metadata
+    assert instance.private_metadata == private_metadata
+    assert instance.address.metadata == WAREHOUSE_ADDRESS_METADATA
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_create_with_empty_metadata_key(
+    _case, input_field, staff_api_client, permission_manage_products, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.warehouse_created")
+    warehouse_input = WAREHOUSE_WITH_ADDRESS_METADATA_INPUT
+    address_count = Address.objects.count()
+    variables = {
+        "input": {**warehouse_input, input_field: [{"key": "", "value": "value"}]}
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        MUTATION_CREATE_WAREHOUSE,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["createWarehouse"]
+    assert data["warehouse"] is None
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": WarehouseErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+        }
+    ]
+    assert Warehouse.objects.filter(name=warehouse_input["name"]).exists() is False
+    assert Address.objects.count() == address_count
+    webhook.assert_not_called()

@@ -617,3 +617,84 @@ def test_update_warehouse_invalid_address_skip_validation(
     warehouse.refresh_from_db()
     assert warehouse.address.postal_code == invalid_postal_code
     assert warehouse.address.validation_skipped is True
+
+
+def test_update_with_metadata(
+    staff_api_client, warehouse, permission_manage_products, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.warehouse_updated")
+    warehouse.store_value_in_metadata({"existing-key": "existing-value"})
+    warehouse.store_value_in_private_metadata({"existing-private-key": "value"})
+    warehouse.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Warehouse", warehouse.pk),
+        "input": {
+            "metadata": [{"key": "public-key", "value": "public-value"}],
+            "privateMetadata": [{"key": "private-key", "value": "private-value"}],
+        },
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        MUTATION_UPDATE_WAREHOUSE,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["updateWarehouse"]
+    assert data["errors"] == []
+    warehouse.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert warehouse.metadata == {
+        "existing-key": "existing-value",
+        "public-key": "public-value",
+    }
+    assert warehouse.private_metadata == {
+        "existing-private-key": "value",
+        "private-key": "private-value",
+    }
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_update_with_empty_metadata_key(
+    _case, input_field, staff_api_client, warehouse, permission_manage_products, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.warehouse_updated")
+    original_metadata = {"existing-key": "existing-value"}
+    warehouse.store_value_in_metadata(original_metadata)
+    warehouse.store_value_in_private_metadata(original_metadata)
+    warehouse.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Warehouse", warehouse.pk),
+        "input": {input_field: [{"key": "", "value": "value"}]},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        MUTATION_UPDATE_WAREHOUSE,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["updateWarehouse"]
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": WarehouseErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+        }
+    ]
+    warehouse.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert warehouse.metadata == original_metadata
+    assert warehouse.private_metadata == original_metadata
+    webhook.assert_not_called()
