@@ -1,7 +1,9 @@
 from decimal import Decimal
 
 import graphene
+import pytest
 
+from ...attribute.utils import associate_attribute_values_to_instance
 from ...discount import RewardValueType
 from ...discount.models import PromotionRule
 from ...discount.utils.promotion import update_rule_variant_relation
@@ -177,3 +179,76 @@ def test_fetch_variants_for_promotion_rules_discount_race_condition(
     rule_variants = rule.variants.all()
     assert len(rule_variants) == 1
     assert new_variant in rule_variants
+
+
+@pytest.mark.parametrize(
+    ("_case", "filter_by_value"),
+    [
+        ("attribute_slug_only", False),
+        ("attribute_slug_and_value_slug", True),
+    ],
+)
+def test_fetch_variants_for_promotion_rules_variant_attributes_predicate(
+    _case,
+    filter_by_value,
+    catalogue_promotion_without_rules,
+    channel_USD,
+    product_variant_list,
+    weight_attribute,
+):
+    # given
+    variant = product_variant_list[0]
+    variant.product.product_type.variant_attributes.add(weight_attribute)
+    attribute_value = weight_attribute.values.first()
+    associate_attribute_values_to_instance(
+        variant, {weight_attribute.pk: [attribute_value]}
+    )
+
+    attribute_predicate = {"slug": weight_attribute.slug}
+    if filter_by_value:
+        attribute_predicate["value"] = {"slug": {"eq": attribute_value.slug}}
+
+    rule = catalogue_promotion_without_rules.rules.create(
+        name="Percentage promotion rule",
+        catalogue_predicate={"variantPredicate": {"attributes": [attribute_predicate]}},
+        reward_value_type=RewardValueType.PERCENTAGE,
+        reward_value=Decimal(10),
+    )
+    rule.channels.add(channel_USD)
+
+    # when
+    fetch_variants_for_promotion_rules(PromotionRule.objects.all())
+
+    # then
+    assert list(rule.variants.values_list("pk", flat=True)) == [variant.pk]
+
+
+@pytest.mark.parametrize(
+    ("_case", "variant_predicate"),
+    [
+        ("unknown_attribute_slug", {"attributes": [{"slug": "non-existing"}]}),
+        ("empty_sku_list", {"sku": {"oneOf": []}}),
+    ],
+)
+def test_fetch_variants_for_promotion_rules_variant_predicate_matching_nothing(
+    _case,
+    variant_predicate,
+    catalogue_promotion_without_rules,
+    channel_USD,
+    product_variant_list,
+):
+    # given
+    rule = catalogue_promotion_without_rules.rules.create(
+        name="Percentage promotion rule",
+        catalogue_predicate={"variantPredicate": variant_predicate},
+        reward_value_type=RewardValueType.PERCENTAGE,
+        reward_value=Decimal(10),
+    )
+    rule.channels.add(channel_USD)
+    rule.variants.add(*product_variant_list)
+
+    # when
+    fetch_variants_for_promotion_rules(PromotionRule.objects.all())
+
+    # then
+    assert rule.variants.exists() is False
