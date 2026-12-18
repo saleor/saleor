@@ -485,6 +485,33 @@ def slice_connection_iterable(
     return slice
 
 
+def create_connection_slice_from_pk_ordered_list(
+    instances: list, info: "ResolveInfo", args, connection_type
+):
+    """Paginate a list of instances ordered by pk the way their queryset would be.
+
+    Edges get the cursors a queryset ordered by pk produces, so clients can pass
+    them on to a query that pages the queryset.
+    """
+    if args.get("after") or args.get("before"):
+        # Cursors would be read as list offsets and return the wrong page.
+        raise ValueError("Paginating a list ordered by pk does not support cursors.")
+    _validate_slice_args(info, args)
+    _validate_connection_args(args)
+    connection = slice_connection_iterable(instances, args, connection_type)
+    if not (args.get("first") or args.get("last")):
+        # A queryset builds no page without `first` or `last`.
+        connection.edges = []
+        connection.page_info.has_next_page = False
+        connection.page_info.has_previous_page = False
+    for edge in connection.edges:
+        edge.cursor = to_global_cursor([edge.node.pk])
+    page_info = connection.page_info
+    page_info.start_cursor = connection.edges[0].cursor if connection.edges else None
+    page_info.end_cursor = connection.edges[-1].cursor if connection.edges else None
+    return connection
+
+
 def filter_connection_queryset(
     iterable, args, request=None, root=None, allow_replica=False
 ):

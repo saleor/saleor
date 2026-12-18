@@ -4,11 +4,14 @@ from unittest.mock import MagicMock
 import graphene
 import pytest
 from django.core.files import File
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from .....product.models import Category, Product
 from .....product.utils.costs import get_product_costs_data
 from .....tests.utils import dummy_editorjs
 from .....thumbnail.models import Thumbnail
+from ....core.connection import to_global_cursor
 from ....core.enums import LanguageCodeEnum, ThumbnailFormatEnum
 from ....tests.utils import (
     get_graphql_content,
@@ -170,6 +173,314 @@ def test_category_query_with_ancestors(user_api_client, product, channel_USD):
     assert category_data is not None
     assert len(category_data["ancestors"]["edges"]) == child.get_ancestors().count()
     assert len(category_data["children"]["edges"]) == child.get_children().count()
+
+
+QUERY_CATEGORY_ANCESTORS = """
+    query (
+        $id: ID!, $first: Int, $last: Int, $after: String, $before: String
+    ) {
+        category(id: $id) {
+            ancestors(first: $first, last: $last, after: $after, before: $before) {
+                totalCount
+                pageInfo {
+                    hasNextPage
+                    hasPreviousPage
+                    startCursor
+                    endCursor
+                }
+                edges {
+                    cursor
+                    node {
+                        slug
+                    }
+                }
+            }
+        }
+    }
+"""
+
+
+def _create_category_chain(prefix, depth):
+    chain = []
+    for level in range(depth):
+        chain.append(
+            Category.objects.create(
+                name=f"{prefix} {level}",
+                slug=f"{prefix}-{level}",
+                parent=chain[-1] if chain else None,
+            )
+        )
+    return chain
+
+
+@pytest.mark.parametrize(
+    ("_case", "page", "expected", "has_next", "has_previous"),
+    [
+        ("first_all", {"first": 10}, slice(0, 4), False, False),
+        ("first_exact", {"first": 4}, slice(0, 4), False, False),
+        ("first_partial", {"first": 2}, slice(0, 2), True, False),
+        ("last_all", {"last": 10}, slice(0, 4), False, False),
+        ("last_partial", {"last": 2}, slice(2, 4), False, True),
+        ("after", {"first": 2, "after": 1}, slice(2, 4), False, True),
+        ("before", {"last": 2, "before": 2}, slice(0, 2), True, False),
+    ],
+)
+def test_category_ancestors_pagination(
+    _case, page, expected, has_next, has_previous, user_api_client
+):
+    # given
+    *ancestors, category = _create_category_chain("chain", 5)
+    _create_category_chain("other", 5)
+    Category.objects.create(name="Sibling", slug="sibling", parent=ancestors[-1])
+    cursors = [to_global_cursor([ancestor.pk]) for ancestor in ancestors]
+    variables = {
+        "id": graphene.Node.to_global_id("Category", category.pk),
+        **{
+            name: cursors[value] if name in ("after", "before") else value
+            for name, value in page.items()
+        },
+    }
+
+    # when
+    response = user_api_client.post_graphql(QUERY_CATEGORY_ANCESTORS, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert data == {
+        "totalCount": len(ancestors),
+        "pageInfo": {
+            "hasNextPage": has_next,
+            "hasPreviousPage": has_previous,
+            "startCursor": cursors[expected][0],
+            "endCursor": cursors[expected][-1],
+        },
+        "edges": [
+            {"cursor": cursor, "node": {"slug": ancestor.slug}}
+            for cursor, ancestor in zip(
+                cursors[expected], ancestors[expected], strict=True
+            )
+        ],
+    }
+
+
+@pytest.mark.parametrize("page", [{}, {"first": 0}, {"last": 0}])
+def test_category_ancestors_page_info_without_page_size(page, user_api_client):
+    # given
+    query = """
+        query ($id: ID!, $first: Int, $last: Int) {
+            category(id: $id) {
+                ancestors(first: $first, last: $last) {
+                    totalCount
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                        startCursor
+                        endCursor
+                    }
+                }
+            }
+        }
+    """
+    *ancestors, category = _create_category_chain("chain", 4)
+    variables = {"id": graphene.Node.to_global_id("Category", category.pk), **page}
+
+    # when
+    response = user_api_client.post_graphql(query, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert data == {
+        "totalCount": len(ancestors),
+        "pageInfo": {
+            "hasNextPage": False,
+            "hasPreviousPage": False,
+            "startCursor": None,
+            "endCursor": None,
+        },
+    }
+
+
+def test_category_ancestors_of_root_category(user_api_client, category):
+    # given
+    variables = {
+        "id": graphene.Node.to_global_id("Category", category.pk),
+        "first": 10,
+    }
+
+    # when
+    response = user_api_client.post_graphql(QUERY_CATEGORY_ANCESTORS, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert data["totalCount"] == 0
+    assert data["edges"] == []
+
+
+def test_category_ancestors_first_and_last_provided(user_api_client, category):
+    # given
+    variables = {
+        "id": graphene.Node.to_global_id("Category", category.pk),
+        "first": 1,
+        "last": 1,
+    }
+
+    # when
+    response = user_api_client.post_graphql(QUERY_CATEGORY_ANCESTORS, variables)
+
+    # then
+    content = get_graphql_content_from_response(response)
+    assert len(content["errors"]) == 1
+    assert (
+        content["errors"][0]["message"]
+        == "Argument `last` cannot be combined with `first`."
+    )
+
+
+def test_category_ancestors_of_moved_category_are_ordered_by_pk(user_api_client):
+    # given
+    category = Category.objects.create(name="Older", slug="older")
+    leaf = Category.objects.create(name="Leaf", slug="leaf", parent=category)
+    new_root = Category.objects.create(name="Newer", slug="newer")
+    category.refresh_from_db()
+    category.parent = new_root
+    category.save()
+    variables = {
+        "id": graphene.Node.to_global_id("Category", leaf.pk),
+        "first": 10,
+    }
+
+    # when
+    response = user_api_client.post_graphql(QUERY_CATEGORY_ANCESTORS, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert [edge["node"]["slug"] for edge in data["edges"]] == [
+        category.slug,
+        new_root.slug,
+    ]
+
+
+def test_category_ancestors_request_finishes_when_parents_form_a_cycle(
+    user_api_client,
+):
+    # given
+    root, middle, leaf = _create_category_chain("cycle", 3)
+    Category.objects.filter(pk=root.pk).update(parent=leaf)
+    variables = {
+        "id": graphene.Node.to_global_id("Category", leaf.pk),
+        "first": 10,
+    }
+
+    # when
+    # Without the loader's cycle guard this request never returns.
+    response = user_api_client.post_graphql(QUERY_CATEGORY_ANCESTORS, variables)
+
+    # then
+    data = get_graphql_content(response)["data"]["category"]["ancestors"]
+    assert [edge["node"]["slug"] for edge in data["edges"]] == [
+        root.slug,
+        middle.slug,
+        leaf.slug,
+    ]
+
+
+def test_category_ancestors_of_categories_sharing_a_tree(user_api_client):
+    # given
+    query = """
+        query {
+            categories(first: 10) {
+                edges {
+                    node {
+                        slug
+                        ancestors(first: 10) {
+                            edges {
+                                node {
+                                    slug
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    """
+    root = Category.objects.create(name="Root", slug="root")
+    parent = Category.objects.create(name="Parent", slug="parent", parent=root)
+    Category.objects.create(name="Child", slug="child", parent=parent)
+    uncle = Category.objects.create(name="Uncle", slug="uncle", parent=root)
+    Category.objects.create(name="Cousin", slug="cousin", parent=uncle)
+
+    # when
+    response = user_api_client.post_graphql(query)
+
+    # then
+    categories = get_graphql_content(response)["data"]["categories"]["edges"]
+    ancestors_by_category = {
+        category["node"]["slug"]: [
+            edge["node"]["slug"] for edge in category["node"]["ancestors"]["edges"]
+        ]
+        for category in categories
+    }
+    assert ancestors_by_category == {
+        "root": [],
+        "parent": ["root"],
+        "child": ["root", "parent"],
+        "uncle": ["root"],
+        "cousin": ["root", "uncle"],
+    }
+
+
+def test_category_ancestors_query_count_does_not_grow_with_products(
+    user_api_client, product_list, channel_USD
+):
+    # given
+    query = """
+        query ($first: Int!, $channel: String!) {
+            products(first: $first, channel: $channel) {
+                edges {
+                    node {
+                        category {
+                            ancestors(first: 3) {
+                                edges {
+                                    node {
+                                        slug
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    """
+    expected = []
+    for index, product in enumerate(product_list):
+        *ancestors, category = _create_category_chain(f"tree-{index}", 3)
+        product.category = category
+        product.save(update_fields=["category"])
+        expected.append([ancestor.slug for ancestor in ancestors])
+    # Warm up per-process caches so only the product count differs.
+    user_api_client.post_graphql(query, {"first": 1, "channel": channel_USD.slug})
+
+    # when
+    with CaptureQueriesContext(connection) as single_product_queries:
+        user_api_client.post_graphql(query, {"first": 1, "channel": channel_USD.slug})
+    with CaptureQueriesContext(connection) as all_products_queries:
+        response = user_api_client.post_graphql(
+            query, {"first": len(product_list), "channel": channel_USD.slug}
+        )
+
+    # then
+    products = get_graphql_content(response)["data"]["products"]["edges"]
+    ancestors_by_product = [
+        [
+            edge["node"]["slug"]
+            for edge in product["node"]["category"]["ancestors"]["edges"]
+        ]
+        for product in products
+    ]
+    assert sorted(ancestors_by_product) == sorted(expected)
+    assert len(all_products_queries) == len(single_product_queries)
 
 
 def test_category_query_invalid_id(user_api_client, product, channel_USD):

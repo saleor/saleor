@@ -8,6 +8,7 @@ from .products import (
     AvailableProductVariantsByProductIdAndChannel,
     CategoryByIdLoader,
     CategoryChildrenByCategoryIdLoader,
+    CategoryWithAncestorsByIdLoader,
     CollectionByIdLoader,
     CollectionChannelListingByCollectionIdAndChannelSlugLoader,
     CollectionChannelListingByCollectionIdLoader,
@@ -44,6 +45,7 @@ from .products import (
 __all__ = [
     "CategoryByIdLoader",
     "CategoryChildrenByCategoryIdLoader",
+    "CategoryWithAncestorsByIdLoader",
     "CollectionByIdLoader",
     "CollectionChannelListingByCollectionIdAndChannelSlugLoader",
     "CollectionChannelListingByCollectionIdLoader",

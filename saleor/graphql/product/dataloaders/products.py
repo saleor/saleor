@@ -710,6 +710,41 @@ class CategoryChildrenByCategoryIdLoader(DataLoader):
         return [parent_to_children_mapping.get(key, []) for key in keys]
 
 
+class CategoryWithAncestorsByIdLoader(DataLoader[int, list[Category]]):
+    """Load a category together with all its ancestors, ordered by pk.
+
+    Runs one query per tree level. Matching on tree position (`lft`/`rght`)
+    would take a single query, but the `(tree_id, lft)` index only narrows it
+    to everything left of a category in its tree, so that query still reads a
+    large part of the table.
+    """
+
+    context_key = "category_with_ancestors_by_id"
+
+    def batch_load(self, keys):
+        categories: dict[int, Category] = {}
+        missing = set(keys)
+        while missing:
+            loaded = Category.objects.using(self.database_connection_name).in_bulk(
+                missing
+            )
+            categories.update(loaded)
+            missing = {
+                category.parent_id for category in loaded.values() if category.parent_id
+            } - categories.keys()
+
+        def with_ancestors(category_id):
+            path: dict[int, Category] = {}
+            # Stopping at an already visited category keeps a parent cycle in
+            # the data from hanging the request.
+            while category_id in categories and category_id not in path:
+                path[category_id] = categories[category_id]
+                category_id = path[category_id].parent_id
+            return sorted(path.values(), key=lambda category: category.pk)
+
+        return [with_ancestors(key) for key in keys]
+
+
 class ThumbnailByCategoryIdSizeAndFormatLoader(BaseThumbnailBySizeAndFormatLoader):
     context_key = "thumbnail_by_category_size_and_format"
     model_name = "category"
