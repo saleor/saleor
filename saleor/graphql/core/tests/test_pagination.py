@@ -1,8 +1,8 @@
 import base64
+import json
 import math
 
 import graphene
-import orjson
 import pytest
 
 from ....tests.models import Book
@@ -153,6 +153,34 @@ def test_pagination_previous_page_using_last(books):
     assert first_page_edges_forward == first_page_edges_backward
 
 
+@pytest.mark.parametrize(
+    ("_case", "encoder", "decoder"),
+    [
+        ("builtin", "builtin", "builtin"),
+        ("meteorjson", "meteorjson", "meteorjson"),
+        ("builtin_to_meteorjson", "builtin", "meteorjson"),
+        ("meteorjson_to_builtin", "meteorjson", "builtin"),
+    ],
+)
+def test_pagination_cursor_round_trip(_case, encoder, decoder, settings, books):
+    # given
+    settings.JSON_ENCODER = encoder
+    settings.JSON_DECODER = decoder
+    first_page = schema.execute(QUERY_PAGINATION_TEST, variables={"first": 1})
+    assert first_page.errors is None
+    cursor = first_page.data["books"]["pageInfo"]["endCursor"]
+    assert json.loads(base64.b64decode(cursor)) == [str(books[0].pk)]
+
+    # when
+    second_page = schema.execute(
+        QUERY_PAGINATION_TEST, variables={"first": 1, "after": cursor}
+    )
+
+    # then
+    assert second_page.errors is None
+    assert second_page.data["books"]["edges"] == [{"node": {"name": books[1].name}}]
+
+
 def test_pagination_forward_first_page_info(books):
     variables = {"first": 5, "after": None}
     result = schema.execute(QUERY_PAGINATION_TEST, variables=variables)
@@ -267,7 +295,7 @@ def test_pagination_invalid_cursor_and_valid_base64(books):
 
 
 def test_pagination_cursor_decodes_to_non_list(books):
-    cursor = base64.b64encode(orjson.dumps({"id": "abc"})).decode("utf-8")
+    cursor = base64.b64encode(json.dumps({"id": "abc"}).encode("utf-8")).decode("utf-8")
     variables = {"first": 5, "after": cursor}
 
     result = schema.execute(QUERY_PAGINATION_TEST, variables=variables)

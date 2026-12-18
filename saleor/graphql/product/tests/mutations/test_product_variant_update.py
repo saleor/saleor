@@ -4124,3 +4124,58 @@ def test_update_product_variant_data_and_metadata_changed_legacy_webhook_off(
     assert variant.sku == new_sku
     product_variant_updated_mock.assert_called_once_with(variant)
     product_variant_metadata_updated_mock.assert_called_once_with(variant)
+
+
+PRODUCT_VARIANT_UPDATE_WITH_ASSIGNED_ATTRIBUTE_MUTATION = """
+mutation updateVariant($id: ID!, $sku: String!, $attrSlug: String!) {
+  productVariantUpdate(id: $id, input: { sku: $sku }) {
+    productVariant {
+      assignedAttribute(slug: $attrSlug) {
+        attribute {
+          slug
+        }
+        ... on AssignedSingleChoiceAttribute {
+          value {
+            slug
+          }
+        }
+      }
+    }
+    errors {
+      field
+      message
+    }
+  }
+}
+"""
+
+
+def test_update_variant_returns_assigned_attribute(
+    staff_api_client, variant, permission_manage_products
+):
+    # given
+    variant_attribute = variant.product.product_type.variant_attributes.get()
+    expected_value = variant_attribute.values.first()
+    associate_attribute_values_to_instance(
+        variant, {variant_attribute.pk: [expected_value]}
+    )
+    variables = {
+        "id": graphene.Node.to_global_id("ProductVariant", variant.pk),
+        "sku": "new-sku",
+        "attrSlug": variant_attribute.slug,
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_VARIANT_UPDATE_WITH_ASSIGNED_ATTRIBUTE_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productVariantUpdate"]
+    assert data["errors"] == []
+    assigned_attribute = data["productVariant"]["assignedAttribute"]
+    assert assigned_attribute["attribute"]["slug"] == variant_attribute.slug
+    assert assigned_attribute["value"]["slug"] == expected_value.slug

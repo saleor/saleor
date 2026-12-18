@@ -1264,6 +1264,42 @@ def test_search_products_on_root_level(
     assert returned_attrs == {product_list[index].slug for index in indexes}
 
 
+@pytest.mark.parametrize(
+    ("_case", "search", "expected_count"),
+    [
+        ("control", "tee", 1),
+        ("quoted_word", '"tee\\"', 1),
+        ("quoted_phrase", '"a b\\"', 1),
+        ("unquoted_word", "tee\\", 1),
+        ("prefix", "te\\", 1),
+        ("only_backslash", "\\", 0),
+        ("quoted_backslash", '"\\"', 0),
+    ],
+)
+def test_search_products_with_backslashes(
+    _case, search: str, expected_count: int, api_client, product, channel_USD
+):
+    """Search terms with special characters shouldn't crash + return correct results."""
+    # given
+    product.name = "tee a b"
+    product.search_vector = FlatConcatSearchVector(
+        *prepare_product_search_vector_value(product)
+    )
+    product.save(update_fields=("name", "search_vector"))
+    variables = {"search": search, "channel": channel_USD.slug, "first": 5}
+
+    # when
+    response = api_client.post_graphql(PRODUCT_SEARCH_QUERY, variables)
+
+    # then
+    content = get_graphql_content(response)
+    nodes = content["data"]["products"]["edges"]
+    assert len(nodes) == expected_count
+    assert [edge["node"] for edge in nodes] == [
+        {"name": product.name, "slug": product.slug}
+    ] * expected_count
+
+
 def test_search_product_using_search_argument_with_sort_by(
     user_api_client, product_list, product, channel_USD
 ):

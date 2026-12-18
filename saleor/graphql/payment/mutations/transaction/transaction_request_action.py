@@ -24,7 +24,6 @@ from .....permission.enums import PaymentPermissions
 from ....app.dataloaders import get_app_promise
 from ....checkout.types import Checkout
 from ....core import ResolveInfo
-from ....core.descriptions import ADDED_IN_322
 from ....core.doc_category import DOC_CATEGORY_PAYMENTS
 from ....core.mutations import BaseMutation
 from ....core.scalars import UUID, PositiveDecimal
@@ -70,11 +69,11 @@ class TransactionRequestAction(BaseMutation):
             required=False,
         )
         refund_reason = graphene.String(
-            description="Reason of the refund" + ADDED_IN_322,
+            description="Reason of the refund",
             required=False,
         )
         refund_reason_reference = graphene.ID(
-            description="ID of a `Page` (Model) to reference in reason." + ADDED_IN_322,
+            description="ID of a `Page` (Model) to reference in reason.",
             required=False,
         )
 

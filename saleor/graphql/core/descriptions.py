@@ -10,7 +10,6 @@ DEPRECATED_IN_3X_TYPE = "\n\nDEPRECATED: this type will be removed."
 
 DEPRECATED_IN_3X_EVENT = "\n\nDEPRECATED: this event will be removed."
 
-ADDED_IN_322 = "\n\nAdded in Saleor 3.22."
 ADDED_IN_323 = "\n\nAdded in Saleor 3.23."
 ADDED_IN_324 = "\n\nAdded in Saleor 3.24."
 

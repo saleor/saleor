@@ -10,6 +10,12 @@ If you believe you've found a security issue, please contact us through one of t
 
 Whichever method you choose, you will be credited as the reporter once the announcement is published.
 
+> [!WARNING]
+> **Fake websites may impersonate Saleor** and promise payment for vulnerability
+> reports. **Only submit reports through the official channels listed above**.
+> Saleor has not authorized any other website or third party to accept
+> vulnerability reports or offer payments on its behalf.
+
 ## Guidelines
 
 A report must:
@@ -74,5 +80,5 @@ The following releases of Saleor are currently supported.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| ≥ 3.22  | :white_check_mark: |
-| < 3.22  | :x:                |
+| ≥ 3.23  | :white_check_mark: |
+| < 3.23  | :x:                |

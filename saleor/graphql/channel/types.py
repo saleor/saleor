@@ -18,7 +18,6 @@ from ...permission.enums import (
 from ..account.enums import CountryCodeEnum
 from ..core import ResolveInfo
 from ..core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     PREVIEW_FEATURE,
@@ -94,16 +93,14 @@ class CheckoutSettings(ObjectType):
         description=(
             "The time in minutes to wait after a checkout is fully paid "
             "before automatically completing it."
-        )
-        + ADDED_IN_322,
+        ),
     )
     automatic_completion_cut_off_date = DateTime(
         required=False,
         description=(
             "The date time defines the earliest checkout creation date on which "
             "fully paid checkouts can begin to be automatically completed. "
-        )
-        + ADDED_IN_322,
+        ),
     )
     allow_legacy_gift_card_use = graphene.Boolean(
         required=True,

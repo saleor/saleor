@@ -12,7 +12,7 @@ from .....payment.error_codes import (
     TransactionUpdateErrorCode,
 )
 from .....payment.interface import PaymentMethodDetails
-from ....core.descriptions import ADDED_IN_322, ADDED_IN_323
+from ....core.descriptions import ADDED_IN_323
 from ....core.types.base import BaseInputObjectType
 from ....core.validators import validate_one_of_args_is_in_mutation
 from ....error import pydantic_to_validation_error
@@ -99,7 +99,7 @@ class PaymentMethodDetailsInput(BaseInputObjectType):
     class Meta:
         description = (
             "Details of the payment method used for the transaction. "
-            "One of `card`, `other`, or `giftCard` is required." + ADDED_IN_322
+            "One of `card`, `other`, or `giftCard` is required."
         )
 
 

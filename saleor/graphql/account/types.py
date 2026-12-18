@@ -57,7 +57,6 @@ from ..core.context import (
     get_database_connection_name,
 )
 from ..core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_LEGACY_PAYMENTS,
     PREVIEW_FEATURE,
@@ -511,7 +510,7 @@ class User(ModelObjectType[models.User]):
     orders = FilterConnectionField(
         "saleor.graphql.order.types.OrderCountableConnection",
         where=CustomerOrderWhereInput(
-            description="Where filtering options for orders." + ADDED_IN_322
+            description="Where filtering options for orders."
         ),
         description=(
             "List of user's orders. The query will not initiate any external requests, "

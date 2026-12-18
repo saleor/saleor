@@ -2157,6 +2157,61 @@ def test_checkout_with_voucher_complete(
 
 
 @pytest.mark.parametrize(
+    ("prices_entered_with_tax", "expected_net", "expected_gross"),
+    [
+        # entered prices are gross, the tax is included in them
+        (True, 32.52, 40.00),
+        # entered prices are net, the tax is added on top of them
+        (False, 40.00, 49.20),
+    ],
+)
+def test_checkout_with_voucher_complete_undiscounted_total_with_taxes(
+    prices_entered_with_tax,
+    expected_net,
+    expected_gross,
+    user_api_client,
+    checkout_with_voucher_percentage,
+    address,
+    shipping_method,
+    checkout_delivery,
+    transaction_events_generator,
+    transaction_item_generator,
+    tax_configuration_flat_rates,
+):
+    # given
+    # entered prices: line 30.00 and shipping 10.00, both taxed with 23%,
+    # the 10% voucher discounts the line only
+    tax_configuration_flat_rates.prices_entered_with_tax = prices_entered_with_tax
+    tax_configuration_flat_rates.save(update_fields=["prices_entered_with_tax"])
+
+    checkout = prepare_checkout_for_test(
+        checkout_with_voucher_percentage,
+        address,
+        address,
+        checkout_delivery(checkout_with_voucher_percentage, shipping_method),
+        transaction_item_generator,
+        transaction_events_generator,
+    )
+
+    variables = {
+        "id": to_global_id_or_none(checkout),
+        "redirectUrl": "https://www.example.com",
+    }
+
+    # when
+    response = user_api_client.post_graphql(MUTATION_CHECKOUT_COMPLETE, variables)
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["checkoutComplete"]
+    assert not data["errors"]
+    # taxed undiscounted prices of the line and of the shipping
+    undiscounted_total = data["order"]["undiscountedTotal"]
+    assert undiscounted_total["net"]["amount"] == expected_net
+    assert undiscounted_total["gross"]["amount"] == expected_gross
+
+
+@pytest.mark.parametrize(
     (
         "legacy_propagation",
         "expected_unit_discount_amount",

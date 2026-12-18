@@ -29,7 +29,9 @@ def resolve_orders(
         return qs.filter(user_id=requesting_user.id)
 
     if get_app_promise(info.context).get():
-        return qs
+        if requestor_has_access_to_all:
+            return qs
+        return qs.none()
 
     accessible_channels = get_user_accessible_channels(info, info.context.user)
     if channel_slug and channel_slug not in [
