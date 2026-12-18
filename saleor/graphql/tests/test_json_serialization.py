@@ -19,6 +19,11 @@ pytestmark = pytest.mark.parametrize(
         ("meteorjson", "meteorjson", "meteorjson"),
         ("builtin_to_meteorjson", "builtin", "meteorjson"),
         ("meteorjson_to_builtin", "meteorjson", "builtin"),
+        ("pydantic_core_to_builtin", "pydantic_core", "builtin"),
+        ("builtin_to_jiter", "builtin", "jiter"),
+        ("meteorjson_to_jiter", "meteorjson", "jiter"),
+        ("pydantic_core_to_meteorjson", "pydantic_core", "meteorjson"),
+        ("pydantic_core_to_jiter", "pydantic_core", "jiter"),
     ],
 )
 

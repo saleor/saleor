@@ -56,7 +56,7 @@ NOT_EXISTS_IDS_CATEGORIES_QUERY = """
 """
 
 
-@pytest.mark.parametrize("backend", ["builtin", "meteorjson"])
+@pytest.mark.parametrize("backend", ["builtin", "meteorjson", "pydantic_core"])
 def test_categories_query_ids_not_exists(backend, settings, user_api_client, category):
     settings.JSON_ENCODER = backend
     query = NOT_EXISTS_IDS_CATEGORIES_QUERY
