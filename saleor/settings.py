@@ -481,8 +481,9 @@ AUTH_PASSWORD_VALIDATORS = [
     }
 ]
 
-# One of: "builtin" (recommended) or "meteorjson"
+# One of: "builtin" (recommended), "pydantic_core", or "meteorjson" (discouraged)
 JSON_ENCODER = os.environ.get("JSON_ENCODER", "builtin")
+# One of: "builtin" (recommended), "jiter", or "meteorjson" (discouraged)
 JSON_DECODER = os.environ.get("JSON_DECODER", "builtin")
 
 DEFAULT_COUNTRY: str = os.environ.get("DEFAULT_COUNTRY", "US")

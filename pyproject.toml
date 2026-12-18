@@ -82,6 +82,7 @@ dependencies = [
     "nh3>=0.2.20",
     "idna>=3.18",
     "meteorjson>=3.13.0",
+    "jiter>=0.19.0"
 ]
 
 [project.urls]

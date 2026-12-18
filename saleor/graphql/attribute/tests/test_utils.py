@@ -2644,7 +2644,7 @@ def test_has_input_modified_attribute_values_with_changes_plain_text(
     assert result is True
 
 
-@pytest.mark.parametrize("backend", ["builtin", "meteorjson"])
+@pytest.mark.parametrize("backend", ["builtin", "meteorjson", "pydantic_core"])
 def test_has_input_modified_attribute_values_no_changes_rich_text(
     backend, settings, variant, rich_text_attribute
 ):
@@ -2678,7 +2678,7 @@ def test_has_input_modified_attribute_values_no_changes_rich_text(
     assert result is False
 
 
-@pytest.mark.parametrize("backend", ["builtin", "meteorjson"])
+@pytest.mark.parametrize("backend", ["builtin", "meteorjson", "pydantic_core"])
 def test_has_input_modified_attribute_values_with_changes_rich_text(
     backend, settings, variant, rich_text_attribute
 ):
