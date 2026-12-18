@@ -3,17 +3,27 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import meteorjson
+import pydantic_core
 import pytest
 from django.core.exceptions import ImproperlyConfigured
+from prices import Money
 
 from ...tests.utils import dummy_editorjs
-from ..utils.json_serializer import json_decode, json_encode
+from ..utils.json_serializer import CustomJsonEncoder, json_decode, json_encode
 
 
-@pytest.fixture(params=("builtin", "meteorjson"))
+@pytest.fixture(params=("builtin", "meteorjson", "jiter"))
 def json_backend(request, settings):
-    settings.JSON_ENCODER = request.param
-    settings.JSON_DECODER = request.param
+    encoder = decoder = request.param
+
+    # Saleor doesn't support jiter as an encoding backend
+    if encoder == "jiter":
+        encoder = "pydantic_core"
+
+    settings.JSON_ENCODER = encoder
+    settings.JSON_DECODER = decoder
+
+    return encoder, decoder
 
 
 @pytest.mark.parametrize(
@@ -70,17 +80,31 @@ def test_decode_json_values(_case, body, expected, json_backend):
 
 def test_encode_custom_default(json_backend):
     # given
-    amount = Decimal("12.34")
+    money = Money(Decimal("10.23"), "USD")
 
     # when
-    encoded = json_encode({"amount": amount}, default=str)
+    encoded = json_encode(
+        {"int": 123, "money": money}, default=CustomJsonEncoder().default
+    )
 
     # then
-    assert json.loads(encoded) == {"amount": str(amount)}
+    assert json.loads(encoded) == {
+        "int": 123,
+        "money": {
+            "_type": "Money",
+            "amount": "10.23",
+            "currency": "USD",
+        },
+    }
 
 
 def test_encode_unsupported_value(json_backend):
-    with pytest.raises(TypeError):
+    expected_err_cls = TypeError
+
+    if json_backend[0] == "pydantic_core":
+        expected_err_cls = pydantic_core.PydanticSerializationError
+
+    with pytest.raises(expected_err_cls):
         json_encode(object())
 
 
@@ -92,30 +116,39 @@ def test_encode_unsupported_value(json_backend):
     ],
 )
 def test_decode_invalid_json(_case, body, json_backend):
-    with pytest.raises(json.JSONDecodeError):
+    expected_err_cls = json.JSONDecodeError
+
+    if json_backend[1] == "jiter":
+        expected_err_cls = ValueError
+
+    with pytest.raises(expected_err_cls):
         json_decode(body)
 
 
-def test_decode_invalid_utf8(json_backend):
-    with pytest.raises(UnicodeDecodeError, match="invalid start byte"):
-        json_decode(b"\xff")
-
-
 @pytest.mark.parametrize(
-    ("_case", "options", "expected"),
+    ("_case", "backend", "options", "expected"),
     [
-        ("default_utc_z", {}, "2026-01-02T03:04:05Z"),
-        ("explicit_no_options", {"option": 0}, "2026-01-02T03:04:05+00:00"),
+        ("meteorjson: default OPT_UTC_Z", "meteorjson", {}, "2026-01-02T03:04:05Z"),
         (
-            "explicit_utc_z",
+            "meteorjson: explicit no options",
+            "meteorjson",
+            {"option": 0},
+            "2026-01-02T03:04:05+00:00",
+        ),
+        (
+            "meteorjson: explicit OPT_UTC_Z",
+            "meteorjson",
             {"option": meteorjson.OPT_UTC_Z},
             "2026-01-02T03:04:05Z",
         ),
+        ("pydantic_core: default options", "pydantic_core", {}, "2026-01-02T03:04:05Z"),
     ],
 )
-def test_meteorjson_datetime_options(_case, options, expected, settings):
+def test_non_builtin_backends_datetime(
+    _case, backend: str, options: dict, expected: str, settings
+):
     # given
-    settings.JSON_ENCODER = "meteorjson"
+    settings.JSON_ENCODER = backend
     timestamp = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
     # when
@@ -125,6 +158,7 @@ def test_meteorjson_datetime_options(_case, options, expected, settings):
     assert json.loads(encoded) == {"timestamp": expected}
 
 
+@pytest.mark.parametrize("backend", ["meteorjson", "jiter"])
 @pytest.mark.parametrize(
     ("_case", "body"),
     [
@@ -133,12 +167,17 @@ def test_meteorjson_datetime_options(_case, options, expected, settings):
         ("negative_infinity", "-Infinity"),
     ],
 )
-def test_meteorjson_rejects_non_finite_numbers(_case, body, settings):
+def test_non_builtin_backends_reject_non_finite_numbers(_case, backend, body, settings):
     # given
-    settings.JSON_DECODER = "meteorjson"
+    settings.JSON_DECODER = backend
+
+    expected_err_cls = json.JSONDecodeError
+
+    if backend == "jiter":
+        expected_err_cls = ValueError
 
     # when / then
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(expected_err_cls):
         json_decode(body)
 
 

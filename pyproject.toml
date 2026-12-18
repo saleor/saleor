@@ -90,6 +90,7 @@ dependencies = [
   # Needed by razorpay or it will raise `ModuleNotFoundError: No module named 'pkg_resources'`
   # when dev dependencies aren't installed
   "setuptools>=78.1.1",
+  "jiter>=0.19.0"
 ]
 
   [[project.authors]]
