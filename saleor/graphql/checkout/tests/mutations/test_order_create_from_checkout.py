@@ -129,7 +129,7 @@ def test_order_from_checkout_rejects_empty_private_metadata_key(
     response = app_api_client.post_graphql(
         MUTATION_ORDER_CREATE_FROM_CHECKOUT,
         variables,
-        permissions=[permission_handle_checkouts, permission_manage_checkouts],
+        permissions=[permission_handle_checkouts],
     )
 
     # then
