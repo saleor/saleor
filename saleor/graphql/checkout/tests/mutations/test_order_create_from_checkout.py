@@ -113,7 +113,6 @@ def test_order_from_checkout_rejects_empty_private_metadata_key(
     app_api_client,
     checkout_with_item,
     permission_handle_checkouts,
-    permission_manage_checkouts,
 ):
     # given
     checkout = checkout_with_item
