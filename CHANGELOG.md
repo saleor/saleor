@@ -78,11 +78,11 @@ All notable, unreleased changes to this project will be documented in this file.
 
 ### Fixes
 
-- Fixed `update_variant_relations_for_active_promotion_rules_task` failing with `ValueError: Subqueries aren't allowed across different databases` for catalogue promotion rules whose `variantPredicate` filters by `attributes`, or matches no variants (for example an unknown attribute slug). The rule stayed marked as dirty, so the task kept failing and stopped updating the variants and discounted prices of the other dirty catalogue rules in the same batch.
 - Fixed `update_discounted_prices_for_promotion` recalculating the discounted prices of every channel listing of the given products when `only_dirty_products` is set. The `discounted_price_dirty` filter was built but never applied, so listings that were not marked dirty were recalculated too.
 - Fixed migration `account.0103_create_default_customer_type` to respect `POPULATE_DEFAULTS`; the default customer type is no longer created when defaults are disabled, and the post-migration assignment task skips when none exists.
 - Fixed `appCreate` and `appUpdate` failing with an unhandled error when `permissions` was `null` or omitted. `appCreate` now creates an app with no permissions, and `appUpdate` leaves the app's existing permissions untouched. Passing an empty list to `appUpdate` still clears them.
 - Fixed the `set_user_search_document_values` data migration task failing with a statement timeout on large user tables.
 - Fixed orders being completed with untaxed totals when a concurrent modification drops the tax calculation. The pre-tax prices used to qualify order promotions are now stored in dedicated `base_subtotal_amount` and `base_total_amount` columns instead of overwriting `subtotal` and `total`, and `draftOrderComplete` returns a `TAX_ERROR` instead of finalizing an order whose recalculated prices could not be stored because another process modified it in the meantime. Retrying the mutation succeeds.
+- Fixed `update_variant_relations_for_active_promotion_rules_task` failing with `ValueError: Subqueries aren't allowed across different databases` for catalogue promotion rules whose `variantPredicate` filters by `attributes`, or contains a filter that resolves to an empty queryset (for example an unknown attribute slug or an empty `sku.oneOf` list). The rule stayed marked as dirty, so the task kept failing and stopped updating the variants and discounted prices of the other dirty catalogue rules in the same batch.
 
 ### Deprecations
