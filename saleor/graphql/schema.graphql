@@ -16104,6 +16104,12 @@ enum PageTypeSortField @doc(category: "Pages") {
 }
 
 input PageTypeFilterInput @doc(category: "Pages") {
+  """
+  Filter by page type IDs.
+  
+  Added in Saleor 3.23.
+  """
+  ids: [ID!]
   search: String
   slugs: [String!]
 }
