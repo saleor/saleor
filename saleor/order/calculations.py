@@ -16,6 +16,7 @@ from ..core.db.connection import (
 )
 from ..core.prices import quantize_price
 from ..core.taxes import (
+    TaxCalculationSkipped,
     TaxData,
     TaxDataError,
     TaxDataErrorMessage,
@@ -286,8 +287,18 @@ def promise_calculate_taxes_with_error_handling(
     database_connection_name: str,
 ) -> Promise[None]:
     def process_error(e: Exception):
+        """Store the tax error on the order.
+
+        A skipped calculation is not an error: the order keeps the base prices
+        assigned by `calculate_prices`, with zero tax rates to match them.
+        """
         if not isinstance(e, TaxDataError):
             raise e
+        if isinstance(e, TaxCalculationSkipped):
+            order.shipping_tax_rate = Decimal("0.00")
+            for line in lines:
+                line.tax_rate = Decimal("0.00")
+            return
         if str(e) != TaxDataErrorMessage.EMPTY:
             extra = order_info_for_logs(order, lines)
             if getattr(e, "errors", None):
@@ -460,7 +471,7 @@ def _get_promised_taxes_for_order(
     from .webhooks import order_calculate_taxes
 
     def process_error(e: Exception):
-        if isinstance(e, TaxDataError):
+        if isinstance(e, TaxDataError) and not isinstance(e, TaxCalculationSkipped):
             log_address_if_validation_skipped_for_order(order, logger)
         return Promise.reject(e)
 
