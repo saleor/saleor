@@ -6,7 +6,6 @@ from opentelemetry import context as otel_context
 from opentelemetry.propagate import extract, inject
 from opentelemetry.trace import (
     INVALID_SPAN,
-    INVALID_SPAN_CONTEXT,
     Link,
     Span,
     SpanKind,
@@ -53,11 +52,17 @@ class Tracer:
     def extract_context(
         self, carrier: Mapping[str, str | list[str]] | None = None
     ) -> Iterator[otel_context.Context | None]:
+        """Continue the trace context from the carrier, unless a span is already active.
+
+        A span opened earlier for the same request, such as the one the ASGI telemetry
+        middleware opens, already continues the carrier's context, so extracting it
+        again would make the new span its sibling instead of its child. The check reads
+        the OpenTelemetry context directly and not `get_current_span()`, which a
+        subclass may override to return a span with an invalid context even while a
+        span is active.
+        """
         token = context = None
-        if (
-            carrier is not None
-            and self.get_current_span().get_span_context() is INVALID_SPAN_CONTEXT
-        ):
+        if carrier is not None and not get_current_span().get_span_context().is_valid:
             context = extract(carrier)
             token = otel_context.attach(context)
         try:

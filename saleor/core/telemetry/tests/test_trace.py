@@ -1,10 +1,26 @@
 from unittest.mock import MagicMock, patch
 
-from opentelemetry.trace import INVALID_SPAN, Span, SpanKind
+from opentelemetry.trace import INVALID_SPAN, Span, SpanKind, get_current_span
 
 from .. import saleor_attributes, tracer
 from ..trace import Tracer, TracerProxy
 from ..utils import Scope
+from . import TestTracer
+
+TRACE_ID = "0af7651916cd43dd8448eb211c80319c"
+PARENT_SPAN_ID = "b7ad6b7169203331"
+TRACEPARENT = f"00-{TRACE_ID}-{PARENT_SPAN_ID}-01"
+
+
+class InvalidCurrentSpanTracer(TestTracer):
+    """Tracer whose `get_current_span()` never reports the active span.
+
+    Like a tracer that returns a wrapper span with an invalid context for spans it
+    does not export everywhere.
+    """
+
+    def get_current_span(self) -> Span:
+        return INVALID_SPAN
 
 
 @patch("saleor.core.telemetry.trace.get_tracer")
@@ -269,3 +285,32 @@ def test_span_override_operation_name(get_test_spans):
     assert (
         spans[0].attributes[saleor_attributes.OPERATION_NAME] == custom_operation_name
     )
+
+
+def test_tracer_extract_context_without_current_span():
+    # given
+    test_tracer = TestTracer("1.0.0")
+
+    # when
+    with test_tracer.extract_context({"traceparent": TRACEPARENT}) as context:
+        extracted_span_context = get_current_span(context).get_span_context()
+
+    # then
+    assert extracted_span_context.trace_id == int(TRACE_ID, 16)
+    assert extracted_span_context.span_id == int(PARENT_SPAN_ID, 16)
+
+
+def test_tracer_extract_context_skipped_with_current_span():
+    # given
+    test_tracer = InvalidCurrentSpanTracer("1.0.0")
+
+    # when
+    with (
+        test_tracer.start_as_current_span("request") as request_span,
+        test_tracer.extract_context({"traceparent": TRACEPARENT}) as context,
+    ):
+        current_span_context = get_current_span().get_span_context()
+
+    # then
+    assert context is None
+    assert current_span_context == request_span.get_span_context()
