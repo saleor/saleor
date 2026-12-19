@@ -10,7 +10,10 @@ from promise import Promise
 
 from ...shipping.interface import ExcludedShippingMethod, ShippingMethodData
 from ...shipping.models import ShippingMethod
-from ...shipping.utils import convert_shipping_method_data_to_checkout_delivery
+from ...shipping.utils import (
+    convert_checkout_delivery_to_shipping_method_data,
+    convert_shipping_method_data_to_checkout_delivery,
+)
 from ...webhook.transport.shipping_helpers import to_shipping_app_id
 from ..delivery_context import (
     DeliveryMethodBase,
@@ -41,9 +44,8 @@ def _assert_built_in_shipping_method(
     assert checkout_delivery.name == available_shipping_method.name
     assert checkout_delivery.price_amount == shipping_listing.price_amount
     assert checkout_delivery.currency == shipping_listing.price.currency
-    assert str(checkout_delivery.description) == str(
-        available_shipping_method.description
-    )
+    method = convert_checkout_delivery_to_shipping_method_data(checkout_delivery)
+    assert method.description == available_shipping_method.description
     assert (
         checkout_delivery.minimum_delivery_days
         == available_shipping_method.minimum_delivery_days

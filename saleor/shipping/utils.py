@@ -1,3 +1,5 @@
+import ast
+import json
 import logging
 from typing import TYPE_CHECKING, Optional
 
@@ -65,13 +67,32 @@ def convert_to_shipping_method_data(
     )
 
 
+def _decode_cached_rich_text(description: str) -> dict[str, object] | str:
+    """Return the rich-text dict cached for a built-in method, or the text unchanged.
+
+    Deliveries cached before descriptions were stored as JSON hold the Python repr
+    of the dict, which `ast.literal_eval` reads without evaluating code.
+    """
+    for decode in (json.loads, ast.literal_eval):
+        try:
+            decoded = decode(description)
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+            continue
+        if isinstance(decoded, dict):
+            return decoded
+    return description
+
+
 def convert_checkout_delivery_to_shipping_method_data(
     checkout_delivery: CheckoutDelivery,
 ) -> "ShippingMethodData":
+    description: dict[str, object] | str | None = checkout_delivery.description
+    if not checkout_delivery.is_external and checkout_delivery.description:
+        description = _decode_cached_rich_text(checkout_delivery.description)
     return ShippingMethodData(
         id=checkout_delivery.shipping_method_id,
         name=checkout_delivery.name,
-        description=checkout_delivery.description,
+        description=description,
         maximum_delivery_days=checkout_delivery.maximum_delivery_days,
         minimum_delivery_days=checkout_delivery.minimum_delivery_days,
         metadata=checkout_delivery.metadata,
@@ -107,12 +128,17 @@ def convert_shipping_method_data_to_checkout_delivery(
         shipping_method_data.id if shipping_method_is_external else None
     )
 
+    description = shipping_method_data.description
+    # CheckoutDelivery stores the rich text in a TextField.
+    stored_description = (
+        json.dumps(description) if isinstance(description, dict) else description
+    )
     return CheckoutDelivery(
         checkout=checkout,
         external_shipping_method_id=external_shipping_method_id,
         built_in_shipping_method_id=built_in_shipping_method_id,
         name=shipping_method_data.name or "",
-        description=shipping_method_data.description,
+        description=stored_description,
         price_amount=shipping_method_data.price.amount,
         currency=shipping_method_data.price.currency,
         maximum_delivery_days=shipping_method_data.maximum_delivery_days,
