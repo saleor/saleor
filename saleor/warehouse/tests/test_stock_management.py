@@ -1710,3 +1710,74 @@ def test_deallocate_stock_for_orders_skips_channel_event_when_legacy_flag_enable
 
     # then
     mocked_trigger.assert_not_called()
+
+
+def _prepare_fully_allocated_lines(order):
+    lines_data = []
+    expected_stock_ids = set()
+    for line in order.lines.all():
+        Allocation.objects.filter(order_line=line).delete()
+        stock = Stock.objects.filter(product_variant=line.variant).first()
+        Stock.objects.filter(product_variant=line.variant).exclude(pk=stock.pk).delete()
+        stock.quantity = line.quantity
+        stock.quantity_allocated = line.quantity
+        stock.save(update_fields=["quantity", "quantity_allocated"])
+        Allocation.objects.create(
+            order_line=line, stock=stock, quantity_allocated=line.quantity
+        )
+        expected_stock_ids.add(stock.pk)
+        lines_data.append(
+            OrderLineInfo(
+                line=line,
+                variant=line.variant,
+                quantity=line.quantity,
+                warehouse_pk=stock.warehouse_id,
+            )
+        )
+    return lines_data, expected_stock_ids
+
+
+@mock.patch("saleor.warehouse.management.trigger_product_variant_back_in_stock")
+def test_deallocate_stock_back_in_stock_webhook_triggered_for_each_stock(
+    trigger_back_in_stock_mock,
+    order_with_lines,
+    django_capture_on_commit_callbacks,
+    site_settings,
+):
+    # given
+    lines_data, expected_stock_ids = _prepare_fully_allocated_lines(order_with_lines)
+    assert len(expected_stock_ids) > 1
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        deallocate_stock(lines_data, site_settings=site_settings, requestor=None)
+
+    # then
+    notified_stock_ids = {
+        call.args[0].pk for call in trigger_back_in_stock_mock.call_args_list
+    }
+    assert notified_stock_ids == expected_stock_ids
+
+
+@mock.patch("saleor.warehouse.management.trigger_product_variant_back_in_stock")
+def test_deallocate_stock_for_orders_back_in_stock_webhook_triggered_for_each_stock(
+    trigger_back_in_stock_mock,
+    order_with_lines,
+    django_capture_on_commit_callbacks,
+    site_settings,
+):
+    # given
+    _, expected_stock_ids = _prepare_fully_allocated_lines(order_with_lines)
+    assert len(expected_stock_ids) > 1
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        deallocate_stock_for_orders(
+            [order_with_lines.pk], site_settings=site_settings, requestor=None
+        )
+
+    # then
+    notified_stock_ids = {
+        call.args[0].pk for call in trigger_back_in_stock_mock.call_args_list
+    }
+    assert notified_stock_ids == expected_stock_ids
