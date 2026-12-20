@@ -2,7 +2,6 @@ import logging
 from typing import Any
 
 import graphene
-from django.contrib.sites.models import Site
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 
 from .....account import models
@@ -24,6 +23,7 @@ from ....core.mutations import BaseMutation
 from ....core.types import AccountError
 from ....core.utils import WebhookEventInfo
 from ....plugins.dataloaders import get_plugin_manager_promise
+from ....site.dataloaders import get_site_promise
 from ...types import User
 
 INVALID_TOKEN = "Invalid or expired token."
@@ -179,9 +179,7 @@ class ConfirmAccount(BaseMutation):
         cls.maybe_merge_account(
             request=info.context,
             user=user,
-            # Note: doesn't use Site.objects.get_current().settings as it will
-            # retrieve stale data (in-memory cache)
-            site_settings=SiteSettings.objects.get(site=Site.objects.get_current()),
+            site_settings=get_site_promise(info.context).get().settings,
             data=data,
         )
 

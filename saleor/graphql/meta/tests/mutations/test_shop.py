@@ -1,7 +1,6 @@
 from unittest import mock
 
 import graphene
-from django.contrib.sites.models import Site
 
 from ....shop.types import SHOP_ID
 from ....tests.utils import get_graphql_content
@@ -71,10 +70,12 @@ def test_shop_settings_update_metadata(
 
 @mock.patch("saleor.plugins.manager.PluginsManager.shop_metadata_updated")
 def test_shop_settings_update_metadata_does_not_trigger_webhook_when_metadata_unchanged(
-    mock_shop_metadata_updated, staff_api_client, permission_manage_settings
+    mock_shop_metadata_updated,
+    staff_api_client,
+    permission_manage_settings,
+    site_settings,
 ):
     # given
-    site_settings = Site.objects.get_current().settings
     site_settings.metadata = {PUBLIC_KEY: PUBLIC_VALUE}
     site_settings.save(update_fields=["metadata"])
 
@@ -94,9 +95,10 @@ def test_shop_settings_update_metadata_does_not_trigger_webhook_when_metadata_un
     mock_shop_metadata_updated.assert_not_called()
 
 
-def test_delete_private_metadata_for_shop(staff_api_client, permission_manage_settings):
+def test_delete_private_metadata_for_shop(
+    staff_api_client, permission_manage_settings, site_settings
+):
     # given
-    site_settings = Site.objects.get_current().settings
     shop_id = graphene.Node.to_global_id("Shop", SHOP_ID)
 
     # when
@@ -115,9 +117,10 @@ def test_delete_private_metadata_for_shop(staff_api_client, permission_manage_se
     )
 
 
-def test_delete_public_metadata_for_shop(staff_api_client, permission_manage_settings):
+def test_delete_public_metadata_for_shop(
+    staff_api_client, permission_manage_settings, site_settings
+):
     # given
-    site_settings = Site.objects.get_current().settings
     shop_id = graphene.Node.to_global_id("Shop", SHOP_ID)
 
     # when
@@ -136,9 +139,10 @@ def test_delete_public_metadata_for_shop(staff_api_client, permission_manage_set
     )
 
 
-def test_add_public_metadata_for_shop(staff_api_client, permission_manage_settings):
+def test_add_public_metadata_for_shop(
+    staff_api_client, permission_manage_settings, site_settings
+):
     # given
-    site_settings = Site.objects.get_current().settings
     shop_id = graphene.Node.to_global_id("Shop", SHOP_ID)
 
     # when
@@ -155,9 +159,10 @@ def test_add_public_metadata_for_shop(staff_api_client, permission_manage_settin
     )
 
 
-def test_add_private_metadata_for_shop(staff_api_client, permission_manage_settings):
+def test_add_private_metadata_for_shop(
+    staff_api_client, permission_manage_settings, site_settings
+):
     # given
-    site_settings = Site.objects.get_current().settings
     shop_id = graphene.Node.to_global_id("Shop", SHOP_ID)
 
     # when

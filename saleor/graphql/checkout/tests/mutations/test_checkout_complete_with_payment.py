@@ -5,7 +5,6 @@ from unittest.mock import ANY, patch
 import graphene
 import pytest
 from django.conf import settings
-from django.contrib.sites.models import Site
 from django.db.models.aggregates import Sum
 from django.test import override_settings
 from django.utils import timezone
@@ -928,7 +927,6 @@ def test_checkout_complete_requires_confirmation(
     channel = checkout_ready_to_complete.channel
     channel.automatically_confirm_all_new_orders = False
     channel.save()
-    Site.objects.clear_cache()
     payment = payment_dummy
     payment.checkout = checkout_ready_to_complete
     payment.save()

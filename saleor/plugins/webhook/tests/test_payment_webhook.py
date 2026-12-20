@@ -5,7 +5,6 @@ from unittest import mock
 
 import pytest
 from django.conf import settings
-from django.contrib.sites.models import Site
 from django.utils import timezone
 from requests import RequestException, TooManyRedirects
 from requests_hardened import HTTPSession
@@ -180,13 +179,13 @@ def test_send_webhook_request_sync_successful_attempt(
 @mock.patch("saleor.webhook.observability.report_event_delivery_attempt")
 @mock.patch.object(HTTPSession, "request", side_effect=RequestException)
 def test_send_webhook_request_sync_request_exception(
-    mock_post, mock_observability, app, event_delivery
+    mock_post, mock_observability, app, event_delivery, site_settings
 ):
     # given
     event_payload = event_delivery.payload
     data = event_payload.get_payload()
     webhook = event_delivery.webhook
-    domain = Site.objects.get_current().domain
+    domain = site_settings.site.domain
     message = data.encode("utf-8")
     signature = signature_for_payload(message, webhook.secret_key)
     expected_request_headers = generate_request_headers(

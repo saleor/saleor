@@ -6,6 +6,7 @@ from ..core.scalars import DateTime
 from ..core.types import Job, ModelObjectType
 from ..meta.types import ObjectWithMetadata
 from ..order.dataloaders import OrderByIdLoader
+from ..site.dataloaders import build_absolute_uri_promise
 
 
 class Invoice(ModelObjectType[models.Invoice]):
@@ -32,6 +33,12 @@ class Invoice(ModelObjectType[models.Invoice]):
         description = "Represents an Invoice."
         interfaces = [ObjectWithMetadata, Job, graphene.relay.Node]
         model = models.Invoice
+
+    @staticmethod
+    def resolve_url(root: models.Invoice, info):
+        if root.invoice_file:
+            return build_absolute_uri_promise(info.context, root.invoice_file.url)
+        return root.external_url
 
     @staticmethod
     def resolve_order(root: models.Invoice, info):

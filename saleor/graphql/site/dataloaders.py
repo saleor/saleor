@@ -7,8 +7,12 @@ from django.contrib.sites.models import Site
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Q
 from django.http.request import split_domain_port
+from measurement.measures import Weight
 from promise import Promise
 
+from ...core.utils import build_absolute_uri, get_domain
+from ...core.weight import convert_weight_to_default_weight_unit
+from ...site.utils import get_site_lookup
 from ..core.dataloaders import DataLoader
 
 
@@ -33,15 +37,35 @@ class SiteByHostLoader(DataLoader[str, Site]):
 
 
 def get_site_promise(request) -> Promise[Site]:
-    if getattr(settings, "SITE_ID", ""):
-        site_id = settings.SITE_ID
-        return SiteByIdLoader(request).load(site_id)
+    lookup = get_site_lookup(request)
+    if lookup.host is None:
+        return SiteByIdLoader(request).load(lookup.site_id)
 
-    host = request.get_host()
     return (
         SiteByHostLoader(request)
-        .load(host)
-        .then(partial(ensure_that_site_is_not_none, request, host))
+        .load(lookup.host)
+        .then(partial(ensure_that_site_is_not_none, request, lookup.host))
+    )
+
+
+def get_domain_promise(request) -> Promise[str]:
+    """Resolve the API domain, skipping the site lookup when `PUBLIC_URL` is set."""
+    if settings.PUBLIC_URL:
+        return Promise.resolve(get_domain())
+    return get_site_promise(request).then(get_domain)
+
+
+def build_absolute_uri_promise(request, location: str) -> Promise[str]:
+    return get_domain_promise(request).then(partial(build_absolute_uri, location))
+
+
+def convert_weight_to_default_weight_unit_promise(
+    request, weight: Weight | None
+) -> Promise[Weight | None]:
+    return get_site_promise(request).then(
+        lambda site: convert_weight_to_default_weight_unit(
+            weight, site.settings.default_weight_unit
+        )
     )
 
 

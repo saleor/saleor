@@ -2,7 +2,6 @@ import graphene
 from django.db.models import QuerySet
 from graphene import relay
 
-from ...core.weight import convert_weight_to_default_weight_unit
 from ...permission.auth_filters import AuthorizationFilters
 from ...permission.enums import ShippingPermissions
 from ...product import models as product_models
@@ -33,6 +32,7 @@ from ..core.types import (
 from ..core.types.context import ChannelContextType
 from ..meta.types import ObjectWithMetadata
 from ..shipping.resolvers import resolve_price_range, resolve_shipping_translation
+from ..site.dataloaders import convert_weight_to_default_weight_unit_promise
 from ..tax.dataloaders import TaxClassByIdLoader
 from ..tax.types import TaxClass
 from ..translations.fields import TranslationField
@@ -208,20 +208,20 @@ class ShippingMethodType(ChannelContextType):
         )
 
     @staticmethod
-    def resolve_maximum_order_weight(
-        root: ChannelContext[models.ShippingMethod], _info
-    ):
-        return convert_weight_to_default_weight_unit(root.node.maximum_order_weight)
+    def resolve_maximum_order_weight(root: ChannelContext[models.ShippingMethod], info):
+        return convert_weight_to_default_weight_unit_promise(
+            info.context, root.node.maximum_order_weight
+        )
 
     @staticmethod
     def resolve_postal_code_rules(root: ChannelContext[models.ShippingMethod], info):
         return PostalCodeRulesByShippingMethodIdLoader(info.context).load(root.node.id)
 
     @staticmethod
-    def resolve_minimum_order_weight(
-        root: ChannelContext[models.ShippingMethod], _info
-    ):
-        return convert_weight_to_default_weight_unit(root.node.minimum_order_weight)
+    def resolve_minimum_order_weight(root: ChannelContext[models.ShippingMethod], info):
+        return convert_weight_to_default_weight_unit_promise(
+            info.context, root.node.minimum_order_weight
+        )
 
     @staticmethod
     def resolve_channel_listings(root: ChannelContext[models.ShippingMethod], info):
@@ -408,12 +408,16 @@ class ShippingMethod(BaseObjectType):
         return root.graphql_id
 
     @staticmethod
-    def resolve_maximum_order_weight(root: ShippingMethodData, _info):
-        return convert_weight_to_default_weight_unit(root.maximum_order_weight)
+    def resolve_maximum_order_weight(root: ShippingMethodData, info):
+        return convert_weight_to_default_weight_unit_promise(
+            info.context, root.maximum_order_weight
+        )
 
     @staticmethod
-    def resolve_minimum_order_weight(root: ShippingMethodData, _info):
-        return convert_weight_to_default_weight_unit(root.minimum_order_weight)
+    def resolve_minimum_order_weight(root: ShippingMethodData, info):
+        return convert_weight_to_default_weight_unit_promise(
+            info.context, root.minimum_order_weight
+        )
 
 
 class ShippingZoneCountableConnection(CountableConnection):

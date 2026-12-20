@@ -3,7 +3,6 @@ import logging
 from collections import Counter
 
 from django.conf import settings
-from django.contrib.sites.models import Site
 from django.db.models import Exists, F, Func, OuterRef, Subquery, Value
 from django.db.models.functions import Greatest
 from django.utils import timezone
@@ -17,6 +16,7 @@ from ..core.tracing import traced_atomic_transaction
 from ..discount.models import Voucher, VoucherCode, VoucherCustomer
 from ..payment.models import Payment, TransactionItem
 from ..plugins.manager import get_plugins_manager
+from ..site.utils import fetch_current_site_settings
 from ..warehouse.management import deallocate_stock_for_orders
 from ..webhook.event_types import WebhookEventAsyncType, WebhookEventSyncType
 from ..webhook.utils import get_webhooks_for_multiple_events
@@ -175,7 +175,7 @@ def _expire_orders(manager, now, site_settings):
 def expire_orders_task():
     now = timezone.now()
     manager = get_plugins_manager(allow_replica=True)
-    site_settings = Site.objects.get_current().settings
+    site_settings = fetch_current_site_settings()
     _expire_orders(manager, now, site_settings)
 
 

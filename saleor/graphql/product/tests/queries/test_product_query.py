@@ -4,7 +4,6 @@ from unittest.mock import MagicMock
 
 import graphene
 import pytest
-from django.contrib.sites.models import Site
 from django.core.files import File
 from django.utils import timezone
 from measurement.measures import Weight
@@ -897,7 +896,6 @@ def test_product_query_by_id_weight_returned_in_default_unit(
 
     site_settings.default_weight_unit = WeightUnits.LB
     site_settings.save(update_fields=["default_weight_unit"])
-    Site.objects.clear_cache()
 
     variables = {
         "id": graphene.Node.to_global_id("Product", product.pk),

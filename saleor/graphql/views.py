@@ -35,6 +35,7 @@ from .. import __version__ as saleor_version
 from ..core.exceptions import PermissionDenied
 from ..core.telemetry import Scope, SpanKind, saleor_attributes, tracer
 from ..core.utils.json_serializer import json_decode, json_encode
+from ..site.utils import current_site_cache
 from ..webhook import observability
 from . import GraphQLOperationResult
 from .api import API_PATH, schema
@@ -257,6 +258,7 @@ class GraphQLView(View):
                 request.path, scope=Scope.SERVICE, kind=SpanKind.SERVER, context=context
             ) as span,
             record_request_duration() as request_duration_attrs,
+            current_site_cache(),
         ):
             span.set_attribute(saleor_attributes.COMPONENT, "http")
             span.set_attribute(saleor_attributes.OPERATION_NAME, "http")

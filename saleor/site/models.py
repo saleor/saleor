@@ -16,9 +16,6 @@ from ..core.utils.translations import Translation
 from ..permission.enums import SitePermissions
 from . import AccountConfirmMode, GiftCardSettingsExpiryType, PasswordLoginMode
 from .error_codes import SiteErrorCode
-from .patch_sites import patch_contrib_sites
-
-patch_contrib_sites()
 
 DEFAULT_LIMIT_QUANTITY_PER_CHECKOUT: Final[int] = 50
 

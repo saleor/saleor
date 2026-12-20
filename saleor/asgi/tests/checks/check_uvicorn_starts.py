@@ -38,7 +38,6 @@ def initialize_site() -> None:
         defaults={"name": "example.com", "domain": "example.com"},
     )
     SiteSettings.objects.get_or_create(site=site)
-    Site.objects.clear_cache()
 
 
 def run_uvicorn(server_socket: socket.socket) -> None:

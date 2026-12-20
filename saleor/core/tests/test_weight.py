@@ -38,15 +38,9 @@ def test_get_default_weight_unit(site_settings):
         (WeightUnits.OZ, Weight(oz=35.274)),
     ],
 )
-def test_convert_weight_to_default_weight_unit(
-    default_weight_unit, expected_value, site_settings
-):
-    # given
-    site_settings.default_weight_unit = default_weight_unit
-    site_settings.save(update_fields=["default_weight_unit"])
-
+def test_convert_weight_to_default_weight_unit(default_weight_unit, expected_value):
     # when
-    result = convert_weight_to_default_weight_unit(Weight(kg=1))
+    result = convert_weight_to_default_weight_unit(Weight(kg=1), default_weight_unit)
 
     # then
     assert result == expected_value
