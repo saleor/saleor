@@ -328,7 +328,7 @@ def _handle_checkout_predicate(
     predicate_data = _predicate_to_snake_case(predicate_data)
     if predicate := predicate_data.get("discounted_object_predicate"):
         checkouts = where_filter_qs(
-            Checkout.objects.filter(pk__in=base_qs.values("pk")),
+            Checkout.objects.using(base_qs.db).filter(pk__in=base_qs.values("pk")),
             {"currency": currency} if currency else {},
             CheckoutDiscountedObjectWhere,
             predicate,
@@ -351,7 +351,7 @@ def _handle_order_predicate(
     predicate_data = _predicate_to_snake_case(predicate_data)
     if predicate := predicate_data.get("discounted_object_predicate"):
         orders = where_filter_qs(
-            Order.objects.filter(pk__in=base_qs.values("pk")),
+            Order.objects.using(base_qs.db).filter(pk__in=base_qs.values("pk")),
             {"currency": currency} if currency else {},
             OrderDiscountedObjectWhere,
             predicate,
