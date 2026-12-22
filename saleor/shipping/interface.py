@@ -20,7 +20,7 @@ class ShippingMethodData:
     id: str
     price: Money
     name: str | None = None
-    description: str | None = None
+    description: dict[str, object] | str | None = None
     type: str | None = None
     maximum_order_price: Money | None = None
     minimum_order_price: Money | None = None

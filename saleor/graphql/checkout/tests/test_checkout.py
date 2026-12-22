@@ -460,7 +460,7 @@ def test_checkout_available_shipping_methods(
     )
     assert data[field][0]["name"] == shipping_method.name
     assert data[field][0]["type"] is None
-    assert raw_description in data[field][0]["description"]
+    assert json.loads(data[field][0]["description"]) == description
     assert data[field][0]["active"]
     assert data[field][0]["message"] == ""
     assert data[field][0]["minimumDeliveryDays"] is None
