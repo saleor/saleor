@@ -202,6 +202,7 @@ def add_variants_to_checkout(
     Otherwise, quantity will be added or replaced (if replace argument is True).
     When `raise_error_for_missing_lines` is set to True, raise error when any line from
     the input is not assigned to provided checkout.
+    The `line_id` of each lines data that created a line is set to the new line.
     """
     country_code = checkout.get_country()
     with transaction.atomic():
@@ -386,6 +387,7 @@ def _append_line_to_create(
             checkout_line.store_value_in_metadata(
                 {data.key: data.value for data in line_data.metadata_list}
             )
+        line_data.line_id = str(checkout_line.pk)
         to_create.append(checkout_line)
 
 

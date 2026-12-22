@@ -34,10 +34,10 @@ from ..types import Checkout
 from .checkout_create import CheckoutAddressValidationRules
 from .utils import (
     ERROR_CC_ADDRESS_CHANGE_FORBIDDEN,
-    check_lines_quantity,
     get_checkout,
     mark_checkout_deliveries_as_stale_if_needed,
 )
+from .utils_quantity_availability_adjustment import check_lines_quantity
 
 if TYPE_CHECKING:
     from ....checkout.fetch import DeliveryMethodBase
