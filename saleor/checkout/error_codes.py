@@ -42,6 +42,7 @@ class OrderCreateFromCheckoutErrorCode(Enum):
     CHECKOUT_NOT_FOUND = "checkout_not_found"
     CHANNEL_INACTIVE = "channel_inactive"
     INSUFFICIENT_STOCK = "insufficient_stock"
+    REQUIRED = "required"
     VOUCHER_NOT_APPLICABLE = "voucher_not_applicable"
     GIFT_CARD_NOT_APPLICABLE = "gift_card_not_applicable"
     TAX_ERROR = "tax_error"
