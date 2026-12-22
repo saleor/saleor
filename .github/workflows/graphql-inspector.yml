@@ -2,6 +2,7 @@ name: GraphQL Inspector
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths: ["**.graphql"]
 
 permissions: {}
@@ -9,14 +10,38 @@ permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Breaking changes that are intended are approved with this label. The action's own
+    # approve-label check cannot see the labels of pull requests from forks, because it
+    # finds the pull request through GET /commits/{sha}/pulls, which returns nothing for
+    # commits that live in a fork.
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'approved-breaking-change') }}
 
+    # Read-only on purpose: pull requests from forks always get a read-only token, so the
+    # check must not need to write anything.
     permissions:
       contents: read
-      checks: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: graphql-hive/graphql-inspector@8733c10560f98b868d3eb4db1325c8edf64936b3 # @graphql-inspector/action@5.0.21
+      # create-action-check: false stops the action from creating a check run, which
+      # needs checks: write and fails on pull requests from forks. The job result carries
+      # the outcome instead.
+      - uses: graphql-hive/graphql-inspector@b753b40a3cb33fa8393be4482733a699174d9bad # @graphql-inspector/action@6.2.11
+        id: inspector
         with:
           schema: "${{ github.event.pull_request.base.sha }}:saleor/graphql/schema.graphql"
+          create-action-check: false
+
+      # Without a check run the action only exposes the changes as step outputs, so print
+      # them where reviewers can see them.
+      - name: List breaking changes
+        if: ${{ failure() && steps.inspector.outputs.breaking-changes != '' }}
+        env:
+          BREAKING_CHANGES: ${{ steps.inspector.outputs.breaking-changes }}
+        run: |
+          echo "### Breaking changes in saleor/graphql/schema.graphql" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '.[] | "- " + .' <<< "$BREAKING_CHANGES" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "If these changes are intended, a maintainer can approve them with the approved-breaking-change label." | tee -a "$GITHUB_STEP_SUMMARY"
