@@ -91,14 +91,17 @@ def get_variants_for_promotion(
 def _handle_product_predicate(
     predicate_data: dict[str, dict | list], variant_qs: QuerySet[ProductVariant]
 ) -> ProductVariantQueryset:
+    database_connection_name = variant_qs.db
     product_qs = where_filter_qs(
-        Product.objects.filter(Exists(variant_qs.filter(product_id=OuterRef("id")))),
+        Product.objects.using(database_connection_name).filter(
+            Exists(variant_qs.filter(product_id=OuterRef("id")))
+        ),
         {},
         ProductWhere,
         predicate_data,
         None,
     )
-    return ProductVariant.objects.filter(
+    return ProductVariant.objects.using(database_connection_name).filter(
         Exists(product_qs.filter(id=OuterRef("product_id")))
     )
 
@@ -107,7 +110,9 @@ def _handle_variant_predicate(
     predicate_data: dict[str, dict | list], variant_qs: QuerySet[ProductVariant]
 ) -> ProductVariantQueryset:
     return where_filter_qs(
-        ProductVariant.objects.filter(id__in=variant_qs.values("id")),
+        ProductVariant.objects.using(variant_qs.db).filter(
+            id__in=variant_qs.values("id")
+        ),
         {},
         ProductVariantWhere,
         predicate_data,
@@ -118,11 +123,12 @@ def _handle_variant_predicate(
 def _handle_collection_predicate(
     predicate_data: dict[str, dict | list], variant_qs: QuerySet[ProductVariant]
 ) -> ProductVariantQueryset:
-    collection_products = CollectionProduct.objects.filter(
-        product_id__in=variant_qs.values("product_id")
-    )
+    database_connection_name = variant_qs.db
+    collection_products = CollectionProduct.objects.using(
+        database_connection_name
+    ).filter(product_id__in=variant_qs.values("product_id"))
     collection_qs = where_filter_qs(
-        Collection.objects.filter(
+        Collection.objects.using(database_connection_name).filter(
             Exists(collection_products.filter(collection_id=OuterRef("id")))
         ),
         {},
@@ -130,10 +136,10 @@ def _handle_collection_predicate(
         predicate_data,
         None,
     )
-    collection_products = CollectionProduct.objects.filter(
-        Exists(collection_qs.filter(id=OuterRef("collection_id")))
-    )
-    return ProductVariant.objects.filter(
+    collection_products = CollectionProduct.objects.using(
+        database_connection_name
+    ).filter(Exists(collection_qs.filter(id=OuterRef("collection_id"))))
+    return ProductVariant.objects.using(database_connection_name).filter(
         Exists(collection_products.filter(product_id=OuterRef("product_id")))
     )
 
@@ -141,18 +147,23 @@ def _handle_collection_predicate(
 def _handle_category_predicate(
     predicate_data: dict[str, dict | list], variant_qs
 ) -> ProductVariantQueryset:
-    products = Product.objects.filter(id__in=variant_qs.values("product_id"))
+    database_connection_name = variant_qs.db
+    products = Product.objects.using(database_connection_name).filter(
+        id__in=variant_qs.values("product_id")
+    )
     category_qs = where_filter_qs(
-        Category.objects.filter(Exists(products.filter(category_id=OuterRef("id")))),
+        Category.objects.using(database_connection_name).filter(
+            Exists(products.filter(category_id=OuterRef("id")))
+        ),
         {},
         CategoryWhere,
         predicate_data,
         None,
     )
-    products = Product.objects.filter(
+    products = Product.objects.using(database_connection_name).filter(
         Exists(category_qs.filter(id=OuterRef("category_id")))
     )
-    return ProductVariant.objects.filter(
+    return ProductVariant.objects.using(database_connection_name).filter(
         Exists(products.filter(id=OuterRef("product_id")))
     )
 
@@ -171,7 +182,7 @@ def get_variants_for_catalogue_predicate(
     database_connection_name: str = settings.DATABASE_CONNECTION_DEFAULT_NAME,
 ):
     if not predicate:
-        return ProductVariant.objects.none()
+        return ProductVariant.objects.using(database_connection_name).none()
     if queryset is None:
         queryset = ProductVariant.objects.using(database_connection_name).all()
     return filter_qs_by_predicate(predicate, queryset, PredicateObjectType.CATALOGUE)
@@ -197,7 +208,7 @@ def filter_qs_by_predicate(
 
     """
     if not predicate:
-        return base_qs.model.objects.none()
+        return base_qs.none()
 
     if result_qs is None:
         result_qs = base_qs
@@ -252,7 +263,7 @@ def _handle_or_data(
     predicate_type: PredicateObjectType,
     currency: str | None = None,
 ) -> QuerySet:
-    qs = result_qs.model.objects.none()
+    qs = result_qs.none()
     for predicate_data in data:
         if contains_filter_operator(predicate_data):
             qs |= filter_qs_by_predicate(
@@ -317,7 +328,7 @@ def _handle_checkout_predicate(
     predicate_data = _predicate_to_snake_case(predicate_data)
     if predicate := predicate_data.get("discounted_object_predicate"):
         checkouts = where_filter_qs(
-            Checkout.objects.filter(pk__in=base_qs.values("pk")),
+            Checkout.objects.using(base_qs.db).filter(pk__in=base_qs.values("pk")),
             {"currency": currency} if currency else {},
             CheckoutDiscountedObjectWhere,
             predicate,
@@ -340,7 +351,7 @@ def _handle_order_predicate(
     predicate_data = _predicate_to_snake_case(predicate_data)
     if predicate := predicate_data.get("discounted_object_predicate"):
         orders = where_filter_qs(
-            Order.objects.filter(pk__in=base_qs.values("pk")),
+            Order.objects.using(base_qs.db).filter(pk__in=base_qs.values("pk")),
             {"currency": currency} if currency else {},
             OrderDiscountedObjectWhere,
             predicate,

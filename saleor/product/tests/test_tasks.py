@@ -5,12 +5,14 @@ from decimal import Decimal
 from io import BytesIO
 from unittest.mock import MagicMock, patch
 
+import graphene
 import pytest
 from django.utils import timezone
 from faker import Faker
 from PIL import Image
 from requests.exceptions import HTTPError, InvalidSchema, RequestException
 
+from ...attribute.utils import associate_attribute_values_to_instance
 from ...discount import PromotionType, RewardValueType
 from ...discount.models import Promotion, PromotionRule
 from ...thumbnail.exceptions import ImageTooLargeError
@@ -124,6 +126,84 @@ def test_update_variant_relations_for_active_promotion_rules_task(
         PromotionRuleVariant.objects.values_list("promotionrule_id", flat=True)
     ) == set(PromotionRule.objects.values_list("id", flat=True))
     assert update_variant_relations_for_active_promotion_rules_task_mock.called
+
+
+@pytest.mark.parametrize(
+    ("operator", "expects_all_product_variants"), [("AND", False), ("OR", True)]
+)
+@patch(
+    "saleor.product.tasks.update_variant_relations_for_active_promotion_rules_task."
+    "delay"
+)
+def test_update_variant_relations_for_active_promotion_rules_task_variant_attributes(
+    update_variant_relations_for_active_promotion_rules_task_mock,
+    operator,
+    expects_all_product_variants,
+    product_variant_list,
+    weight_attribute,
+    channel_USD,
+):
+    """Process a rule whose variant attribute filter is evaluated on the replica.
+
+    Building the predicate subqueries on a different database than the replica
+    raised `Subqueries aren't allowed across different databases` and left the
+    rule marked as dirty.
+    """
+    # given
+    variant = product_variant_list[0]
+    variant.product.product_type.variant_attributes.add(weight_attribute)
+    attribute_value = weight_attribute.values.first()
+    associate_attribute_values_to_instance(
+        variant, {weight_attribute.pk: [attribute_value]}
+    )
+
+    promotion = Promotion.objects.create(
+        name="Promotion",
+        type=PromotionType.CATALOGUE,
+        end_date=timezone.now() + datetime.timedelta(days=30),
+    )
+    rule = promotion.rules.create(
+        name="Percentage promotion rule",
+        reward_value_type=RewardValueType.PERCENTAGE,
+        reward_value=Decimal(10),
+        catalogue_predicate={
+            operator: [
+                {
+                    "variantPredicate": {
+                        "attributes": [
+                            {
+                                "slug": weight_attribute.slug,
+                                "value": {"slug": {"eq": attribute_value.slug}},
+                            }
+                        ]
+                    }
+                },
+                {
+                    "productPredicate": {
+                        "ids": [
+                            graphene.Node.to_global_id("Product", variant.product_id)
+                        ]
+                    }
+                },
+            ]
+        },
+        variants_dirty=True,
+    )
+    rule.channels.add(channel_USD)
+
+    # when
+    update_variant_relations_for_active_promotion_rules_task()
+
+    # then
+    rule.refresh_from_db(fields=["variants_dirty"])
+    assert rule.variants_dirty is False
+    expected_variant_pks = (
+        set(variant.product.variants.values_list("pk", flat=True))
+        if expects_all_product_variants
+        else {variant.pk}
+    )
+    assert set(rule.variants.values_list("pk", flat=True)) == expected_variant_pks
+    update_variant_relations_for_active_promotion_rules_task_mock.assert_called_once_with()
 
 
 @patch(
