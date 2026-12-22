@@ -883,7 +883,9 @@ def test_decrease_stock(allocation, site_settings):
 
 
 @pytest.mark.parametrize(("quantity", "expected_allocated"), [(50, 30), (200, 0)])
-def test_decrease_allocations(quantity, expected_allocated, allocation, site_settings):
+def test_decrease_allocations(
+    quantity, expected_allocated, allocation, site_settings, caplog
+):
     stock = allocation.stock
     stock.quantity = 100
     stock.quantity_allocated = 80
@@ -910,6 +912,12 @@ def test_decrease_allocations(quantity, expected_allocated, allocation, site_set
     assert stock.quantity_allocated == expected_allocated
     allocation.refresh_from_db()
     assert allocation.quantity_allocated == expected_allocated
+    if expected_allocated == 0:
+        assert "Allocations for order lines" in caplog.text
+        assert str(allocation.order_line_id) in caplog.text
+        assert str(allocation.order_line.order_id) in caplog.text
+    else:
+        assert "Allocations for order lines" not in caplog.text
 
 
 def test_decrease_stock_multiple_lines(allocations, site_settings):
