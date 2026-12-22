@@ -225,9 +225,14 @@ def test_send_webhook_request_async_fails_when_exception_raised_by_webhooks_otel
 def test_send_webhook_request_async_when_google_cloud_pubsub_publish_fails(
     thrown_exception,
     event_delivery,
-    monkeypatch,
+    mocker,
+    settings,
+    google_service_account_file,
 ):
     # given
+    settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS = str(
+        google_service_account_file()
+    )
     assert EventDeliveryAttempt.objects.count() == 0
 
     webhook = event_delivery.webhook
@@ -239,9 +244,9 @@ def test_send_webhook_request_async_when_google_cloud_pubsub_publish_fails(
 
     mocked_publisher = MagicMock(spec=google.cloud.pubsub_v1.PublisherClient)
     mocked_publisher.publish.return_value = mocked_future
-    monkeypatch.setattr(
+    mocker.patch(
         "saleor.webhook.transport.utils.pubsub_v1.PublisherClient",
-        lambda: mocked_publisher,
+        return_value=mocked_publisher,
     )
 
     # when
@@ -251,7 +256,9 @@ def test_send_webhook_request_async_when_google_cloud_pubsub_publish_fails(
         )
 
     # then
-    mocked_future.result.assert_called_once()
+    mocked_future.result.assert_called_once_with(
+        timeout=settings.WEBHOOK_WAITING_FOR_RESPONSE_TIMEOUT
+    )
 
     event_delivery.refresh_from_db()
     assert event_delivery.status == EventDeliveryStatus.PENDING
@@ -289,7 +296,7 @@ def test_send_webhook_request_async_when_aws_sqs_send_message_fails(
     mocked_client = MagicMock()
     mocked_client.send_message.side_effect = thrown_exception
     monkeypatch.setattr(
-        "saleor.webhook.transport.utils.boto3.client",
+        "saleor.webhook.transport.utils.boto3.session.Session.client",
         lambda *args, **kwargs: mocked_client,
     )
 

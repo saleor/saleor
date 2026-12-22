@@ -3,6 +3,7 @@ import datetime
 import hashlib
 import json
 import logging
+import warnings
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from typing import Optional
 from urllib.parse import unquote, urlparse, urlunparse
 from uuid import UUID
 
-import boto3
+import boto3.session
 import botocore.exceptions
 import google.api_core.exceptions
 from botocore.config import Config as BotoConfig
@@ -26,12 +27,14 @@ from django.utils.text import slugify
 from google.api_core import exceptions as google_exceptions
 from google.api_core import retry as google_retry
 from google.cloud import pubsub_v1
+from google.oauth2 import service_account
 from requests import RequestException
 from requests_hardened.ip_filter import InvalidIPAddress
 
 from ...app.headers import AppHeaders, DeprecatedAppHeaders
 from ...app.models import App
 from ...core.db.connection import allow_writer
+from ...core.deprecations import SaleorDeprecationWarning
 from ...core.http_client import HTTPClient
 from ...core.models import (
     EventDelivery,
@@ -54,6 +57,10 @@ from . import signature_for_payload
 
 logger = logging.getLogger(__name__)
 task_logger = get_task_logger(f"{__name__}.celery")
+
+
+class InvalidWebhookConfigException(Exception):
+    pass
 
 
 class WebhookSchemes(str, Enum):
@@ -291,7 +298,25 @@ def send_webhook_using_aws_sqs(
     target_url, message, domain, signature, event_type, **kwargs
 ) -> WebhookResponse:
     parts = urlparse(target_url)
-    client = get_boto3_sqs_client(parts)
+    try:
+        client = get_boto3_sqs_client(parts)
+    except InvalidWebhookConfigException as exc:
+        logger.warning(
+            "Invalid configuration: %s",
+            exc,
+            extra={
+                "webhook": {
+                    "target_url": sanitize_url_for_logging(target_url),
+                }
+            },
+        )
+        return WebhookResponse(
+            # Hide the underneath error, this shouldn't occur at runtime, instead
+            # Saleor should reject the invalid configuration when the user configures
+            # the webhook using Saleor Dashboard
+            content="Invalid configuration",
+            status=EventDeliveryStatus.FAILED,
+        )
     message_kwargs = get_boto3_sqs_message_kwargs(
         parts, message, domain, signature, event_type
     )
@@ -315,7 +340,21 @@ def send_webhook_using_google_cloud_pubsub(
     parts = urlparse(target_url)
     topic_name = parts.path[1:]  # drop the leading slash
 
-    client, retry_config = get_google_pubsub_client_and_retry_config()
+    try:
+        client, retry_config = get_google_pubsub_client_and_retry_config()
+    except InvalidWebhookConfigException as exc:
+        logger.warning(
+            "Invalid Pub/Sub webhook configuration: %s",
+            exc,
+            extra={
+                "webhook": {
+                    "target_url": sanitize_url_for_logging(target_url),
+                }
+            },
+        )
+        return WebhookResponse(
+            content="Invalid configuration", status=EventDeliveryStatus.FAILED
+        )
     with catch_duration_time() as duration:
         try:
             future = client.publish(
@@ -362,7 +401,6 @@ def send_webhook_using_scheme_method(
     }
 
     if send_method := scheme_matrix.get(parts.scheme.lower()):
-        # try:
         return send_method(
             target_url,
             message,
@@ -726,6 +764,21 @@ def get_sqs_message_group_id(domain: str, app: App | None = None) -> str:
     return group_id[:128]  # SQS MessageGroupId max length is 128 chars
 
 
+class NoCredsProvider:
+    def load_credentials(self):
+        raise InvalidWebhookConfigException("Refused to load default credentials")
+
+
+def _create_boto3_session() -> boto3.session.Session:
+    botocore_sess = botocore.session.Session()
+
+    if settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS is False:
+        # Disable the default credential loader
+        botocore_sess.register_component("credential_provider", NoCredsProvider())
+
+    return boto3.session.Session(botocore_session=botocore_sess)
+
+
 def get_boto3_sqs_client(parts):
     region = "us-east-1"
     hostname_parts = parts.hostname.split(".")
@@ -733,13 +786,19 @@ def get_boto3_sqs_client(parts):
     if len(hostname_parts) == 4 and hostname_parts[0] == "sqs":
         region = hostname_parts[1]
 
-    return boto3.client(
+    user: str | None = parts.username
+    passw: str | None = unquote(parts.password) if parts.password else None
+
+    if settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS is False:
+        # Note: we willingly do not accept both empty and null values
+        if not user or not passw:
+            raise InvalidWebhookConfigException("Missing AWS SQS credentials")
+
+    return _create_boto3_session().client(
         "sqs",
         region_name=region,
-        aws_access_key_id=parts.username,
-        aws_secret_access_key=(
-            unquote(parts.password) if parts.password else parts.password
-        ),
+        aws_access_key_id=user,
+        aws_secret_access_key=passw,
         # Default Boto config allows internal retries which can take minutes.
         # The intention is to set timeouts resembling sending HTTP(S) and Google PubSub webhooks.
         # Boto timeouts can only be configured per attempt therefore internal Boto3 retries are
@@ -791,7 +850,31 @@ def get_boto3_sqs_message_kwargs(parts, message, domain, signature, event_type):
 
 
 def get_google_pubsub_client_and_retry_config():
-    client = pubsub_v1.PublisherClient()
+    """Prefer dedicated credentials, allowing ADC only for an explicit migration."""
+    credentials_file = settings.GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS
+    credentials = None
+    if credentials_file:
+        try:
+            credentials = service_account.Credentials.from_service_account_file(
+                credentials_file
+            )
+        except (OSError, ValueError) as exc:
+            raise InvalidWebhookConfigException(str(exc)) from exc
+    elif settings.LEGACY_WEBHOOKS_GCP_PUBSUB_ALLOW_DEFAULT_CREDENTIALS:
+        warnings.warn(
+            "Using default Google credentials for Pub/Sub webhooks is deprecated. "
+            "Set GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS to a dedicated "
+            "service-account file and disable "
+            "LEGACY_WEBHOOKS_GCP_PUBSUB_ALLOW_DEFAULT_CREDENTIALS.",
+            category=SaleorDeprecationWarning,
+            stacklevel=2,
+        )
+    else:
+        raise InvalidWebhookConfigException(
+            "Missing GOOGLE_APPLICATION_CREDENTIALS_WEBHOOKS"
+        )
+
+    client = pubsub_v1.PublisherClient(credentials=credentials)
 
     # Copy-pasted default retry predicate BUT with different timeout.
     # https://github.com/googleapis/google-cloud-python/blob/7bfa41a6746c43125f3534104aaaa7e8b18758ec/packages/google-cloud-pubsub/google/pubsub_v1/services/publisher/transports/base.py#L183-L196
