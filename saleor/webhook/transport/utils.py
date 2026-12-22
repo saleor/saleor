@@ -772,7 +772,7 @@ class NoCredsProvider:
 def _create_boto3_session() -> boto3.session.Session:
     botocore_sess = botocore.session.Session()
 
-    if settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS is True:
+    if settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS is False:
         # Disable the default credential loader
         botocore_sess.register_component("credential_provider", NoCredsProvider())
 
@@ -789,7 +789,7 @@ def get_boto3_sqs_client(parts):
     user: str | None = parts.username
     passw: str | None = unquote(parts.password) if parts.password else None
 
-    if settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS is True:
+    if settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS is False:
         # Note: we willingly do not accept both empty and null values
         if not user or not passw:
             raise InvalidWebhookConfigException("Missing AWS SQS credentials")

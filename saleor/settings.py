@@ -1175,8 +1175,8 @@ WEBHOOK_SYNC_TIMEOUT = (REQUESTS_CONN_EST_TIMEOUT, WEBHOOK_WAITING_FOR_RESPONSE_
 # We recommend disabling it if you do not intent to use AWS SQS for webhooks, or if
 # you are going to be including the credentials inside the webhook config (not
 # recommended, IMDS is recommended instead).
-WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = get_bool_from_env(
-    "WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS", True
+WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS = get_bool_from_env(
+    "WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS", False
 )
 
 # Dedicated service-account file for Pub/Sub webhooks.

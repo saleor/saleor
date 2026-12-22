@@ -37,11 +37,11 @@ def isolated_aws_credentials(monkeypatch, tmp_path):
 @pytest.mark.parametrize(
     "credential_source", ["imds", "environment", "credentials_file", "config_file"]
 )
-@pytest.mark.parametrize("disable_default_credentials", [True, False])
+@pytest.mark.parametrize("enable_default_credentials", [True, False])
 def test_session_default_credentials(
     mocker,
     credential_source,
-    disable_default_credentials,
+    enable_default_credentials,
     isolated_aws_credentials,
     monkeypatch,
     settings,
@@ -59,7 +59,7 @@ def test_session_default_credentials(
     in a crash (InvalidWebhookConfigException)
     """
     # given
-    settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = disable_default_credentials
+    settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS = enable_default_credentials
 
     access_key = "default_access_key"
     secret_key = "default_secret_key"
@@ -94,7 +94,7 @@ def test_session_default_credentials(
     session = _create_boto3_session()
 
     # then
-    if disable_default_credentials:
+    if not enable_default_credentials:
         # Saleor should reject
         with pytest.raises(
             InvalidWebhookConfigException,
@@ -137,7 +137,7 @@ def test_client_rejects_missing_credentials(
     should_reject: bool,
 ):
     # given
-    settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = True
+    settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS = False
     parts = Mock(
         hostname="sqs.us-east-1.amazonaws.com", username=username, password=password
     )
@@ -163,7 +163,7 @@ def test_client_uses_session_with_default_credentials_disabled(
 ):
     """The client returned by ``get_boto3_sqs_client`` should use a custom session."""
     # given
-    settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = True
+    settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS = False
     access_key = "webhook_access_key"
     secret_key = "webhook+/secret"
     region = "eu-west-1"
@@ -203,7 +203,7 @@ def test_client_uses_session_with_default_credentials_disabled(
 
 def test_send_webhook_using_aws_sqs_without_credentials(settings):
     # given
-    settings.WEBHOOKS_AWS_SQS_DISABLE_DEFAULT_CREDENTIALS = True
+    settings.WEBHOOKS_AWS_SQS_ENABLE_DEFAULT_CREDENTIALS = False
     target_url = "awssqs://sqs.us-east-1.amazonaws.com/account_id/queue_name"
 
     # when
