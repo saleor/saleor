@@ -10,7 +10,6 @@ from ....webhook.event_types import WebhookEventAsyncType
 from ...account.enums import CountryCodeEnum
 from ...core import ResolveInfo
 from ...core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     PREVIEW_FEATURE,
@@ -122,8 +121,7 @@ class CheckoutSettingsInput(BaseInputObjectType):
         )
     )
     automatic_completion = CheckoutAutoCompleteInput(
-        description="Settings for automatic completion of fully paid checkouts."
-        + ADDED_IN_322,
+        description="Settings for automatic completion of fully paid checkouts.",
         required=False,
     )
     allow_legacy_gift_card_use = graphene.Boolean(

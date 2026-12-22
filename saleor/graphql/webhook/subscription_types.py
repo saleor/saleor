@@ -51,7 +51,6 @@ from ..core.context import (
     get_database_connection_name,
 )
 from ..core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     ADDED_IN_324,
     DEPRECATED_EXPORT_MUTATIONS,
@@ -1118,7 +1117,6 @@ class ProductVariantDiscountedPriceUpdated(SubscriptionObjectType):
         interfaces = (Event,)
         description = (
             "Event sent when product variant discounted price is recalculated."
-            + ADDED_IN_322
         )
         doc_category = DOC_CATEGORY_PRODUCTS
 
@@ -3043,7 +3041,6 @@ class Subscription(SubscriptionObjectType):
         ProductVariantDiscountedPriceUpdated,
         description=(
             "Event sent when product variant discounted price is recalculated."
-            + ADDED_IN_322
             + PREVIEW_FEATURE
         ),
         resolver=default_channel_filterable_resolver,

@@ -9,7 +9,6 @@ from promise import Promise
 
 from ...core.exceptions import PermissionDenied
 from ...graphql.core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_LEGACY_PAYMENTS,
     DEPRECATED_LEGACY_PAYMENTS_TYPE_DESCRIPTION,
@@ -359,7 +358,7 @@ class TransactionEvent(ModelObjectType[models.TransactionEvent]):
     reason_reference = graphene.Field(
         Page,
         required=False,
-        description="Reason model of the transaction refund." + ADDED_IN_322,
+        description="Reason model of the transaction refund.",
     )
     external_url = graphene.String(
         description=(
@@ -477,9 +476,7 @@ class PaymentMethodDetails(graphene.Interface):
     name = graphene.String(required=True, description="Name of the payment method.")
 
     class Meta:
-        description = (
-            "Represents a payment method used for a transaction." + ADDED_IN_322
-        )
+        description = "Represents a payment method used for a transaction."
 
     @classmethod
     def resolve_type(cls, instance, info: graphene.ResolveInfo):
@@ -513,9 +510,7 @@ class CardPaymentMethodDetails(BaseObjectType):
     )
 
     class Meta:
-        description = (
-            "Represents a card payment method used for a transaction." + ADDED_IN_322
-        )
+        description = "Represents a card payment method used for a transaction."
         interfaces = [PaymentMethodDetails]
 
     @staticmethod
@@ -543,9 +538,7 @@ class OtherPaymentMethodDetails(BaseObjectType):
     name = graphene.String(required=True, description="Name of the payment method.")
 
     class Meta:
-        description = (
-            "Represents a payment method used for a transaction." + ADDED_IN_322
-        )
+        description = "Represents a payment method used for a transaction."
         interfaces = [PaymentMethodDetails]
 
 
@@ -766,14 +759,14 @@ class TransactionItem(ModelObjectType[models.TransactionItem]):
 
     payment_method_details = graphene.Field(
         PaymentMethodDetails,
-        description="The payment method used for this transaction." + ADDED_IN_322,
+        description="The payment method used for this transaction.",
     )
 
-    reason = graphene.String(description="Reason of the refund." + ADDED_IN_322)
+    reason = graphene.String(description="Reason of the refund.")
     reason_reference = graphene.Field(
         Page,
         required=False,
-        description="Reason `Page` (Model) for refund." + ADDED_IN_322,
+        description="Reason `Page` (Model) for refund.",
     )
 
     class Meta:

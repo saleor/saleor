@@ -32,7 +32,7 @@ from ..core import ResolveInfo, SaleorContext
 from ..core.connection import CountableConnection
 from ..core.context import get_database_connection_name
 from ..core.dataloaders import DataLoader
-from ..core.descriptions import ADDED_IN_322, ADDED_IN_323
+from ..core.descriptions import ADDED_IN_323
 from ..core.doc_category import DOC_CATEGORY_APPS
 from ..core.federation import federated_entity, resolve_federation_references
 from ..core.fields import PermissionsField
@@ -126,20 +126,18 @@ class AppManifestExtension(BaseObjectType):
     )
 
     mount_name = graphene.String(
-        description="Name of the extension mount point in the dashboard. Value returned in UPPERCASE."
-        + ADDED_IN_322,
+        description="Name of the extension mount point in the dashboard. Value returned in UPPERCASE.",
         required=True,
     )
 
     target_name = graphene.String(
-        description="Name of the extension target in the dashboard. Value returned in UPPERCASE."
-        + ADDED_IN_322,
+        description="Name of the extension target in the dashboard. Value returned in UPPERCASE.",
         required=True,
     )
 
     settings = graphene.Field(
         JSON,
-        description="App extension settings." + ADDED_IN_322,
+        description="App extension settings.",
         required=True,
     )
 
@@ -561,15 +559,13 @@ class AppToken(BaseObjectType):
 class AppProblemDismissed(graphene.ObjectType):
     by = AppProblemDismissedByEnum(
         required=True,
-        description=(
-            "Whether the problem was dismissed by an App or a User." + ADDED_IN_322
-        ),
+        description="Whether the problem was dismissed by an App or a User.",
     )
     user = PermissionsField(
         "saleor.graphql.account.types.User",
         description=(
             "The user who dismissed this problem. "
-            "Null if dismissed by an app or the user was deleted." + ADDED_IN_322
+            "Null if dismissed by an app or the user was deleted."
         ),
         permissions=[AccountPermissions.MANAGE_STAFF],
     )
@@ -577,13 +573,13 @@ class AppProblemDismissed(graphene.ObjectType):
         graphene.String,
         description=(
             "Email of the user who dismissed this problem. "
-            "Preserved even if the user is deleted." + ADDED_IN_322
+            "Preserved even if the user is deleted."
         ),
         permissions=[AuthorizationFilters.AUTHENTICATED_STAFF_USER],
     )
 
     class Meta:
-        description = "Dismissal information for an app problem." + ADDED_IN_322
+        description = "Dismissal information for an app problem."
         doc_category = DOC_CATEGORY_APPS
 
     @staticmethod
@@ -608,46 +604,39 @@ class AppProblemDismissed(graphene.ObjectType):
 class AppProblem(ModelObjectType[models.AppProblem]):
     id = graphene.GlobalID(
         required=True,
-        description="The ID of the app problem." + ADDED_IN_322,
+        description="The ID of the app problem.",
     )
     created_at = DateTime(
         required=True,
-        description="The date and time when the problem was created." + ADDED_IN_322,
+        description="The date and time when the problem was created.",
     )
     updated_at = DateTime(
         required=True,
-        description="The date and time when the problem was last updated."
-        + ADDED_IN_322,
+        description="The date and time when the problem was last updated.",
     )
-    count = graphene.Int(
-        required=True, description="Number of occurrences." + ADDED_IN_322
-    )
+    count = graphene.Int(required=True, description="Number of occurrences.")
     is_critical = graphene.Boolean(
         required=True,
-        description="Whether the problem has reached critical threshold."
-        + ADDED_IN_322,
+        description="Whether the problem has reached critical threshold.",
     )
     dismissed = PermissionsField(
         AppProblemDismissed,
         description=(
             "Dismissal information. Null if the problem has not been dismissed."
-            + ADDED_IN_322
         ),
         permissions=[
             AuthorizationFilters.AUTHENTICATED_APP,
             AppPermission.MANAGE_APPS,
         ],
     )
-    message = graphene.String(
-        required=True, description="The problem message." + ADDED_IN_322
-    )
+    message = graphene.String(required=True, description="The problem message.")
     key = graphene.String(
         required=True,
-        description="Key identifying the type of problem." + ADDED_IN_322,
+        description="Key identifying the type of problem.",
     )
 
     class Meta:
-        description = "Represents a problem associated with an app." + ADDED_IN_322
+        description = "Represents a problem associated with an app."
         doc_category = DOC_CATEGORY_APPS
         interfaces = [graphene.relay.Node]
         model = models.AppProblem
@@ -731,7 +720,7 @@ class App(ModelObjectType[models.App]):
     )
     problems = PermissionsField(
         NonNullList(AppProblem),
-        description="List of problems associated with this app." + ADDED_IN_322,
+        description="List of problems associated with this app.",
         permissions=[
             AuthorizationFilters.AUTHENTICATED_APP,
             AppPermission.MANAGE_APPS,

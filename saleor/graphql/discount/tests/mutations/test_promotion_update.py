@@ -654,3 +654,91 @@ def test_promotion_update_events(
     assert PromotionEvent.objects.count() == event_count + 2
     assert PromotionEvents.PROMOTION_UPDATED.upper() in event_types
     assert PromotionEvents.PROMOTION_STARTED.upper() in event_types
+
+
+def test_update_with_metadata(
+    staff_api_client, catalogue_promotion, permission_manage_discounts, mocker
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.promotion_updated")
+    catalogue_promotion.store_value_in_metadata({"existing-key": "existing-value"})
+    catalogue_promotion.store_value_in_private_metadata(
+        {"existing-private-key": "value"}
+    )
+    catalogue_promotion.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Promotion", catalogue_promotion.pk),
+        "input": {
+            "metadata": [{"key": "public-key", "value": "public-value"}],
+            "privateMetadata": [{"key": "private-key", "value": "private-value"}],
+        },
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PROMOTION_UPDATE_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["promotionUpdate"]
+    assert data["errors"] == []
+    catalogue_promotion.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert catalogue_promotion.metadata == {
+        "existing-key": "existing-value",
+        "public-key": "public-value",
+    }
+    assert catalogue_promotion.private_metadata == {
+        "existing-private-key": "value",
+        "private-key": "private-value",
+    }
+    webhook.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("_case", "input_field"),
+    [
+        ("public", "metadata"),
+        ("private", "privateMetadata"),
+    ],
+)
+def test_update_with_empty_metadata_key(
+    _case,
+    input_field,
+    staff_api_client,
+    catalogue_promotion,
+    permission_manage_discounts,
+    mocker,
+):
+    # given
+    webhook = mocker.patch("saleor.plugins.manager.PluginsManager.promotion_updated")
+    original_metadata = {"existing-key": "existing-value"}
+    catalogue_promotion.store_value_in_metadata(original_metadata)
+    catalogue_promotion.store_value_in_private_metadata(original_metadata)
+    catalogue_promotion.save(update_fields=["metadata", "private_metadata"])
+    variables = {
+        "id": graphene.Node.to_global_id("Promotion", catalogue_promotion.pk),
+        "input": {input_field: [{"key": "", "value": "value"}]},
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PROMOTION_UPDATE_MUTATION,
+        variables,
+        permissions=[permission_manage_discounts],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["promotionUpdate"]
+    assert data["errors"] == [
+        {
+            "field": input_field,
+            "code": PromotionUpdateErrorCode.REQUIRED.name,
+            "message": "Metadata key cannot be empty.",
+        }
+    ]
+    catalogue_promotion.refresh_from_db(fields=("metadata", "private_metadata"))
+    assert catalogue_promotion.metadata == original_metadata
+    assert catalogue_promotion.private_metadata == original_metadata
+    webhook.assert_not_called()

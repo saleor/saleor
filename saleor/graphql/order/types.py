@@ -76,7 +76,6 @@ from ..checkout.utils import prevent_sync_event_circular_query
 from ..core.connection import CountableConnection
 from ..core.context import ChannelContext
 from ..core.descriptions import (
-    ADDED_IN_322,
     ADDED_IN_323,
     DEPRECATED_IN_3X_INPUT,
     DEPRECATED_LEGACY_PAYMENTS,
@@ -323,11 +322,11 @@ class OrderGrantedRefund(
     created_at = DateTime(required=True, description="Time of creation.")
     updated_at = DateTime(required=True, description="Time of last update.")
     amount = graphene.Field(Money, required=True, description="Refund amount.")
-    reason = graphene.String(description="Reason of the refund." + ADDED_IN_322)
+    reason = graphene.String(description="Reason of the refund.")
     reason_reference = graphene.Field(
         Page,
         required=False,
-        description="Reason Model (Page) reference for refund." + ADDED_IN_322,
+        description="Reason Model (Page) reference for refund.",
     )
     user = graphene.Field(
         User,
@@ -359,7 +358,7 @@ class OrderGrantedRefund(
     )
     transaction_events = NonNullList(
         TransactionEvent,
-        description=("List of refund events associated with the granted refund."),
+        description="List of refund events associated with the granted refund.",
     )
 
     transaction = graphene.Field(
