@@ -5,7 +5,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from prices import Money
 
 from ...channel.models import Channel
@@ -25,9 +25,14 @@ from ..models import (
     VariantChannelListingPromotionRule,
 )
 
+PRICE_LISTING_BATCH_SIZE = 100
+
 
 def update_discounted_prices_for_promotion(
-    products: ProductsQueryset, only_dirty_products: bool = False
+    products: ProductsQueryset,
+    only_dirty_products: bool = False,
+    *,
+    listing_ids: set[int] | None = None,
 ) -> list[VariantDiscountedPriceChange]:
     """Update Products and ProductVariants discounted prices.
 
@@ -43,15 +48,79 @@ def update_discounted_prices_for_promotion(
     Returns a list of VariantDiscountedPriceChange for variants whose discounted price
     changed.
     """
+    changed_variant_prices: list[VariantDiscountedPriceChange] = []
+    product_channel_listings = (
+        ProductChannelListing.objects.using(settings.DATABASE_CONNECTION_REPLICA_NAME)
+        .filter(Exists(products.filter(id=OuterRef("product_id"))))
+        .select_related("channel")
+    )
+    if only_dirty_products:
+        product_channel_listings = product_channel_listings.filter(
+            discounted_price_dirty=True
+        )
+
+    if listing_ids is not None:
+        product_channel_listings = product_channel_listings.filter(pk__in=listing_ids)
+
+    # Bound the number of product/channel pairs loaded at once, even when a
+    # product has thousands of channel listings.
+    batch: list[ProductChannelListing] = []
+    for listing in product_channel_listings.order_by("channel_id", "pk").iterator(
+        chunk_size=PRICE_LISTING_BATCH_SIZE
+    ):
+        if len(batch) >= PRICE_LISTING_BATCH_SIZE:
+            changed_variant_prices.extend(
+                _update_discounted_prices_batch(products, batch)
+            )
+            batch = []
+        batch.append(listing)
+    if batch:
+        changed_variant_prices.extend(_update_discounted_prices_batch(products, batch))
+    return changed_variant_prices
+
+
+def _update_discounted_prices_batch(
+    products: ProductsQueryset, product_channel_listings: list[ProductChannelListing]
+) -> list[VariantDiscountedPriceChange]:
+    product_ids = {listing.product_id for listing in product_channel_listings}
+    channel_ids = {listing.channel_id for listing in product_channel_listings}
+
+    channels_by_product: dict[int, list[int]] = defaultdict(list)
+    for listing in product_channel_listings:
+        channels_by_product[listing.product_id].append(listing.channel_id)
+
+    products_by_channels: dict[tuple[int, ...], list[int]] = defaultdict(list)
+    for product_id, selected_channels in channels_by_product.items():
+        products_by_channels[tuple(sorted(selected_channels))].append(product_id)
+
+    selected_pairs = Q()
+    for selected_channels, selected_products in products_by_channels.items():
+        selected_pairs |= Q(
+            variant__product_id__in=selected_products,
+            channel_id__in=selected_channels,
+        )
     variant_qs = ProductVariant.objects.using(
         settings.DATABASE_CONNECTION_REPLICA_NAME
-    ).filter(Exists(products.filter(id=OuterRef("product_id"))))
-    rules_info_per_variant = get_variants_to_promotion_rules_map(variant_qs)
+    ).filter(
+        Exists(products.filter(id=OuterRef("product_id"))), product_id__in=product_ids
+    )
+    rules_info_per_variant = get_variants_to_promotion_rules_map(
+        variant_qs, channel_ids=channel_ids
+    )
     product_to_variant_listings_per_channel_map = (
-        _get_product_to_variant_channel_listings_per_channel_map(variant_qs)
+        _get_product_to_variant_channel_listings_per_channel_map(
+            variant_qs, selected_pairs=selected_pairs
+        )
     )
     variant_listing_to_listing_rule_per_rule_map = (
-        _get_variant_listings_to_listing_rule_per_rule_id_map(variant_qs)
+        _get_variant_listings_to_listing_rule_per_rule_id_map(
+            [
+                listing.id
+                for channels in product_to_variant_listings_per_channel_map.values()
+                for listings in channels.values()
+                for listing in listings
+            ]
+        )
     )
 
     changed_products_listings_to_update = []
@@ -61,16 +130,6 @@ def update_discounted_prices_for_promotion(
     changed_variant_listing_promotion_rule_to_update = []
 
     changed_variant_prices: list[VariantDiscountedPriceChange] = []
-
-    product_channel_listings = (
-        ProductChannelListing.objects.using(settings.DATABASE_CONNECTION_REPLICA_NAME)
-        .filter(Exists(products.filter(id=OuterRef("product_id"))))
-        .prefetch_related("channel")
-    )
-    if only_dirty_products:
-        product_channel_listings = product_channel_listings.filter(
-            discounted_price_dirty=True
-        )
 
     for product_channel_listing in product_channel_listings:
         product_id = product_channel_listing.product_id
@@ -200,15 +259,25 @@ def _create_variant_listing_promotion_rule(variant_listing_promotion_rule_to_cre
 
 def _get_product_to_variant_channel_listings_per_channel_map(
     variants: ProductVariantQueryset,
+    channel_id: int | None = None,
+    *,
+    selected_pairs: Q | None = None,
 ):
     variant_channel_listings = ProductVariantChannelListing.objects.sellable().filter(
         Exists(variants.filter(id=OuterRef("variant_id")))
     )
+    if channel_id is not None:
+        variant_channel_listings = variant_channel_listings.filter(
+            channel_id=channel_id
+        )
+    if selected_pairs is not None:
+        variant_channel_listings = variant_channel_listings.filter(selected_pairs)
+
     variant_to_product_id = dict(
         variants.values_list("id", "product_id").iterator(chunk_size=1000)
     )
 
-    price_data: dict[int, dict[int, list[Money]]] = defaultdict(
+    price_data: dict[int, dict[int, list[ProductVariantChannelListing]]] = defaultdict(
         lambda: defaultdict(list)
     )
     for variant_channel_listing in variant_channel_listings.iterator(chunk_size=1000):
@@ -223,32 +292,21 @@ def _get_product_to_variant_channel_listings_per_channel_map(
 
 
 def _get_variant_listings_to_listing_rule_per_rule_id_map(
-    variants: ProductVariantQueryset,
+    listing_ids: list[int],
 ):
-    """Return map for fetching VariantChannelListingPromotionRule per listing per rule.
-
-    The map is in the format:
-    {
-        variant_channel_listing_id: {
-            rule_id: variant_channel_listing_promotion_rule
-        }
-    }
-    """
+    """Fetch promotion associations for the selected variant listings."""
     variant_listing_rule_data: dict[
         int, dict[UUID, VariantChannelListingPromotionRule]
     ] = defaultdict(dict)
-    variant_channel_listings = ProductVariantChannelListing.objects.sellable().filter(
-        Exists(variants.filter(id=OuterRef("variant_id")))
+
+    rules = VariantChannelListingPromotionRule.objects.filter(
+        variant_channel_listing_id__in=listing_ids
     )
-    variant_listing_promotion_rules = VariantChannelListingPromotionRule.objects.filter(
-        Exists(
-            variant_channel_listings.filter(id=OuterRef("variant_channel_listing_id"))
-        )
-    )
-    for variant_listing_promotion_rule in variant_listing_promotion_rules:
-        listing_id = variant_listing_promotion_rule.variant_channel_listing_id
-        rule_id = variant_listing_promotion_rule.promotion_rule_id
-        variant_listing_rule_data[listing_id][rule_id] = variant_listing_promotion_rule
+
+    for rule in rules.iterator(chunk_size=1000):
+        variant_listing_rule_data[rule.variant_channel_listing_id][
+            rule.promotion_rule_id
+        ] = rule
 
     return variant_listing_rule_data
 
@@ -274,6 +332,8 @@ def _get_discounted_variants_prices_for_promotions(
         VariantChannelListingPromotionRule
     ] = []
     variant_price_changes: list[VariantDiscountedPriceChange] = []
+
+    stale_rule_listing_ids: dict[UUID | None, list[int]] = defaultdict(list)
 
     for variant_listing in variant_listings:
         applied_discount = calculate_discounted_price_for_promotions(
@@ -324,11 +384,14 @@ def _get_discounted_variants_prices_for_promotions(
 
             # delete variant listing - promotion rules relations that are not valid
             # anymore
-            VariantChannelListingPromotionRule.objects.filter(
-                variant_channel_listing_id=variant_listing.id
-            ).exclude(promotion_rule_id=rule_id).delete()
+            stale_rule_listing_ids[rule_id].append(variant_listing.id)
 
         discounted_variants_price.append(discounted_variant_price)
+
+    for rule_id, listing_ids in stale_rule_listing_ids.items():
+        VariantChannelListingPromotionRule.objects.filter(
+            variant_channel_listing_id__in=listing_ids
+        ).exclude(promotion_rule_id=rule_id).delete()
 
     return (
         discounted_variants_price,
