@@ -6,7 +6,11 @@ import graphene
 import pytest
 
 from ....tests.models import Book
-from ..connection import CountableConnection, create_connection_slice
+from ..connection import (
+    CountableConnection,
+    create_connection_slice,
+    create_connection_slice_from_pk_ordered_list,
+)
 from ..fields import ConnectionField
 
 
@@ -520,3 +524,13 @@ def test_list_pagination_backward_last_page_info():
     page_info = result.data["books"]["pageInfo"]
     assert page_info["hasNextPage"]
     assert page_info["hasPreviousPage"] is False
+
+
+@pytest.mark.parametrize("cursor_argument", ["after", "before"])
+def test_pk_ordered_list_pagination_rejects_cursors(cursor_argument):
+    # given
+    args = {"first": 1, cursor_argument: "WyIxIl0="}
+
+    # when & then
+    with pytest.raises(ValueError, match="does not support cursors"):
+        create_connection_slice_from_pk_ordered_list([], None, args, None)

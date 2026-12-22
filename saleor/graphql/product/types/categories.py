@@ -17,6 +17,7 @@ from ...channel.utils import get_default_channel_slug_or_graphql_error
 from ...core.connection import (
     CountableConnection,
     create_connection_slice,
+    create_connection_slice_from_pk_ordered_list,
     filter_connection_queryset,
 )
 from ...core.context import ChannelQsContext, get_database_connection_name
@@ -34,6 +35,7 @@ from ...utils import get_user_or_app_from_context
 from ..dataloaders import (
     CategoryByIdLoader,
     CategoryChildrenByCategoryIdLoader,
+    CategoryWithAncestorsByIdLoader,
     ThumbnailByCategoryIdSizeAndFormatLoader,
 )
 from ..filters.product import ProductFilterInput, ProductWhereInput
@@ -109,12 +111,27 @@ class Category(ModelObjectType[models.Category]):
 
     @staticmethod
     def resolve_ancestors(root: models.Category, info, **kwargs):
-        database_connection_name = get_database_connection_name(info.context)
-        return create_connection_slice(
-            root.get_ancestors().using(database_connection_name),
-            info,
-            kwargs,
-            CategoryCountableConnection,
+        if kwargs.get("after") or kwargs.get("before"):
+            database_connection_name = get_database_connection_name(info.context)
+            return create_connection_slice(
+                root.get_ancestors().using(database_connection_name),
+                info,
+                kwargs,
+                CategoryCountableConnection,
+            )
+
+        def slice_ancestors(ancestors):
+            return create_connection_slice_from_pk_ordered_list(
+                ancestors, info, kwargs, CategoryCountableConnection
+            )
+
+        if root.is_root_node():
+            return slice_ancestors([])
+
+        return (
+            CategoryWithAncestorsByIdLoader(info.context)
+            .load(root.parent_id)
+            .then(slice_ancestors)
         )
 
     @staticmethod
