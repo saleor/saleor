@@ -13,6 +13,7 @@ from .....order import OrderEvents
 from .....payment import TransactionAction, TransactionEventType
 from .....payment.interface import TransactionActionData
 from .....payment.models import TransactionEvent, TransactionItem
+from .....tests import race_condition
 from .....tests.e2e.utils import assign_permissions
 from .....webhook.event_types import WebhookEventSyncType
 from ....core.enums import TransactionRequestActionErrorCode
@@ -1594,6 +1595,72 @@ def test_transaction_request_refund_for_order_gift_card_charge(
     assert Decimal(gift_card_event.parameters["balance"]["old_current_balance"]) == (
         Decimal(0)
     )
+
+
+def test_transaction_request_refund_for_order_gift_card_charge_concurrent_requests(
+    order_with_lines,
+    gift_card_created_by_staff,
+    transaction_item_generator,
+    staff_api_client,
+    permission_manage_payments,
+):
+    # given
+    assign_permissions(staff_api_client, [permission_manage_payments])
+
+    gift_card = gift_card_created_by_staff
+    gift_card.current_balance_amount = Decimal(0)
+    gift_card.save(update_fields=["current_balance_amount"])
+
+    transaction = transaction_item_generator(
+        app_identifier=GIFT_CARD_PAYMENT_GATEWAY_ID,
+        order_id=order_with_lines.pk,
+        gift_card=gift_card,
+        charged_value=Decimal(10),
+        available_actions=[TransactionAction.REFUND],
+    )
+
+    variables = {
+        "id": graphene.Node.to_global_id("TransactionItem", transaction.token),
+        "action_type": TransactionActionEnum.REFUND.name,
+    }
+
+    def refund_in_another_request(*args, **kwargs):
+        response = staff_api_client.post_graphql(
+            MUTATION_TRANSACTION_REQUEST_ACTION, variables
+        )
+        content = get_graphql_content(response)
+        assert content["data"]["transactionRequestAction"]["errors"] == []
+
+    # when
+    # The second request refunds the whole charge after the first one has read the
+    # charged value, but before it credits the gift card.
+    with race_condition.RunBefore(
+        "saleor.graphql.payment.mutations.transaction.transaction_request_action"
+        ".refund_gift_card_transaction",
+        refund_in_another_request,
+    ):
+        response = staff_api_client.post_graphql(
+            MUTATION_TRANSACTION_REQUEST_ACTION, variables
+        )
+
+    # then
+    get_graphql_content(response)
+
+    gift_card.refresh_from_db()
+    transaction.refresh_from_db()
+
+    assert gift_card.current_balance_amount == Decimal(10)
+    assert transaction.charged_value == Decimal(0)
+    assert transaction.refunded_value == Decimal(10)
+    assert (
+        GiftCardEvent.objects.filter(
+            gift_card=gift_card, type=GiftCardEvents.REFUNDED_IN_ORDER
+        ).count()
+        == 1
+    )
+    assert TransactionEvent.objects.filter(
+        transaction=transaction, type=TransactionEventType.REFUND_FAILURE
+    ).exists()
 
 
 def test_transaction_request_refund_for_order_gift_card_charge_when_gift_card_does_not_exist_anymore(
