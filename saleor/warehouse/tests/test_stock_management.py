@@ -1710,3 +1710,87 @@ def test_deallocate_stock_for_orders_skips_channel_event_when_legacy_flag_enable
 
     # then
     mocked_trigger.assert_not_called()
+
+
+@mock.patch("saleor.warehouse.management.trigger_product_variant_out_of_stock")
+def test_allocate_stocks_out_of_stock_webhook_triggered_for_each_stock(
+    trigger_out_of_stock_mock,
+    order_with_lines,
+    channel_USD,
+    site_settings,
+    django_capture_on_commit_callbacks,
+):
+    # given
+    lines = list(order_with_lines.lines.all())
+    assert len({line.variant_id for line in lines}) > 1
+    lines_data = []
+    for line in lines:
+        Allocation.objects.filter(order_line=line).delete()
+        Stock.objects.filter(product_variant=line.variant).update(
+            quantity=line.quantity, quantity_allocated=0
+        )
+        lines_data.append(
+            OrderLineInfo(line=line, variant=line.variant, quantity=line.quantity)
+        )
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        allocate_stocks(
+            lines_data,
+            COUNTRY_CODE,
+            channel_USD,
+            site_settings=site_settings,
+            requestor=None,
+            calculate_stocks_with_shipping_zones=True,
+        )
+
+    # then
+    notified_stock_ids = {
+        call.args[0].pk for call in trigger_out_of_stock_mock.call_args_list
+    }
+    expected_stock_ids = set(
+        Allocation.objects.filter(order_line__in=lines).values_list(
+            "stock_id", flat=True
+        )
+    )
+    assert len(expected_stock_ids) > 1
+    assert notified_stock_ids == expected_stock_ids
+
+
+@mock.patch("saleor.warehouse.management.trigger_product_variant_out_of_stock")
+def test_decrease_stock_out_of_stock_webhook_triggered_for_each_stock(
+    trigger_out_of_stock_mock,
+    order_with_lines,
+    django_capture_on_commit_callbacks,
+    site_settings,
+):
+    # given
+    lines_data = []
+    expected_stock_ids = set()
+    for line in order_with_lines.lines.all():
+        Allocation.objects.filter(order_line=line).delete()
+        stock = Stock.objects.filter(product_variant=line.variant).first()
+        Stock.objects.filter(product_variant=line.variant).exclude(pk=stock.pk).delete()
+        stock.quantity = line.quantity
+        stock.quantity_allocated = 0
+        stock.save(update_fields=["quantity", "quantity_allocated"])
+        expected_stock_ids.add(stock.pk)
+        lines_data.append(
+            OrderLineInfo(
+                line=line,
+                variant=line.variant,
+                quantity=line.quantity,
+                warehouse_pk=stock.warehouse_id,
+            )
+        )
+    assert len(expected_stock_ids) > 1
+
+    # when
+    with django_capture_on_commit_callbacks(execute=True):
+        decrease_stock(lines_data, site_settings=site_settings, requestor=None)
+
+    # then
+    notified_stock_ids = {
+        call.args[0].pk for call in trigger_out_of_stock_mock.call_args_list
+    }
+    assert notified_stock_ids == expected_stock_ids
