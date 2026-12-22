@@ -1710,3 +1710,29 @@ def test_deallocate_stock_for_orders_skips_channel_event_when_legacy_flag_enable
 
     # then
     mocked_trigger.assert_not_called()
+
+
+def test_allocate_stocks_check_reservations_respects_existing_allocations(
+    order_line, stock, channel_USD, site_settings
+):
+    # given
+    stock.quantity = 10
+    stock.save(update_fields=["quantity"])
+    Allocation.objects.create(order_line=order_line, stock=stock, quantity_allocated=8)
+    line_data = OrderLineInfo(line=order_line, variant=order_line.variant, quantity=5)
+
+    # when
+    with pytest.raises(InsufficientStock):
+        allocate_stocks(
+            [line_data],
+            COUNTRY_CODE,
+            channel_USD,
+            site_settings=site_settings,
+            requestor=None,
+            calculate_stocks_with_shipping_zones=True,
+            check_reservations=True,
+        )
+
+    # then
+    allocation = Allocation.objects.get(order_line=order_line, stock=stock)
+    assert allocation.quantity_allocated == 8
