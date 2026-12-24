@@ -248,6 +248,36 @@ def test_calculations_calculate_order_undiscounted_total(
     )
 
 
+@pytest.mark.parametrize("use_weighted_tax_for_shipping", [True, False])
+def test_calculations_calculate_order_undiscounted_total_with_100_percent_discount(
+    order_with_lines_untaxed, use_weighted_tax_for_shipping
+):
+    # given
+    order = order_with_lines_untaxed
+    prices_entered_with_tax = True
+    _enable_flat_rates(order, prices_entered_with_tax, use_weighted_tax_for_shipping)
+    lines = order.lines.all()
+
+    order.discounts.create(
+        type=DiscountType.MANUAL,
+        value_type=DiscountValueType.FIXED,
+        value=80,
+        name="StaffDiscount",
+        translated_name="StaffDiscountPL",
+        currency=order.currency,
+        amount_value=80,
+    )
+
+    # when
+    update_order_prices_with_flat_rates(order, lines, prices_entered_with_tax)
+
+    # then
+    assert order.total == TaxedMoney(net=Money("0", "USD"), gross=Money("0", "USD"))
+    assert order.undiscounted_total == TaxedMoney(
+        net=Money("65.04", "USD"), gross=Money("80.00", "USD")
+    )
+
+
 def test_calculations_calculate_order_total_use_product_type_tax_class(
     order_with_lines_untaxed,
 ):
