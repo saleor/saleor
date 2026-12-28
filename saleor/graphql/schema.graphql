@@ -1165,6 +1165,20 @@ type Query {
     """Filtering options for vouchers."""
     filter: VoucherFilterInput
 
+    """
+    Where filtering options for vouchers.
+    
+    Added in Saleor 3.23.
+    """
+    where: VoucherWhereInput
+
+    """
+    Search vouchers by name or code.
+    
+    Added in Saleor 3.23.
+    """
+    search: String
+
     """Sort voucher."""
     sortBy: VoucherSortingInput
 
@@ -16941,6 +16955,66 @@ enum VoucherDiscountType @doc(category: "Discounts") {
   FIXED
   PERCENTAGE
   SHIPPING
+}
+
+"""
+Where filtering options for vouchers.
+
+Added in Saleor 3.23.
+"""
+input VoucherWhereInput @doc(category: "Discounts") {
+  """Filter by metadata fields."""
+  metadata: MetadataFilterInput
+  ids: [ID!]
+
+  """Filter by external reference."""
+  externalReference: StringFilterInput
+
+  """Filter by voucher status."""
+  status: DiscountStatusEnumFilterInput
+
+  """Filter by discount type."""
+  discountType: VoucherDiscountTypeEnumFilterInput
+
+  """Filter by the date and time when the voucher starts."""
+  startDate: DateTimeFilterInput
+
+  """
+  Filter by the number of times the voucher has been used, summed over all its codes.
+  """
+  timesUsed: IntFilterInput
+
+  """List of conditions that must be met."""
+  AND: [VoucherWhereInput!]
+
+  """A list of conditions of which at least one must be met."""
+  OR: [VoucherWhereInput!]
+}
+
+"""
+Define the filtering options for discount status fields.
+
+Added in Saleor 3.23.
+"""
+input DiscountStatusEnumFilterInput @doc(category: "Discounts") {
+  """The value equal to."""
+  eq: DiscountStatusEnum
+
+  """The value included in."""
+  oneOf: [DiscountStatusEnum!]
+}
+
+"""
+Define the filtering options for voucher discount type fields.
+
+Added in Saleor 3.23.
+"""
+input VoucherDiscountTypeEnumFilterInput @doc(category: "Discounts") {
+  """The value equal to."""
+  eq: VoucherDiscountType
+
+  """The value included in."""
+  oneOf: [VoucherDiscountType!]
 }
 
 input VoucherSortingInput @doc(category: "Discounts") {

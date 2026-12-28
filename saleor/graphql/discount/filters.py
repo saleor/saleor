@@ -2,6 +2,7 @@ import decimal
 
 import django_filters
 from django.db.models import Exists, OuterRef, Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from ...discount import DiscountValueType
@@ -12,6 +13,7 @@ from ...discount.models import (
     VoucherCode,
     VoucherQueryset,
 )
+from ..core.descriptions import ADDED_IN_323
 from ..core.doc_category import DOC_CATEGORY_DISCOUNTS
 from ..core.filters import (
     BooleanWhereFilter,
@@ -25,10 +27,12 @@ from ..core.filters import (
     OperationObjectTypeWhereFilter,
     WhereFilterSet,
 )
+from ..core.filters.where_filters import MetadataWhereBase
 from ..core.filters.where_input import (
     DateTimeFilterInput,
     DecimalFilterInput,
     FilterInputDescriptions,
+    IntFilterInput,
     StringFilterInput,
     WhereInputObjectType,
 )
@@ -42,6 +46,7 @@ from ..utils.filters import (
     filter_by_id,
     filter_by_ids,
     filter_range_field,
+    filter_where_by_numeric_field,
     filter_where_by_value_field,
     filter_where_range_field_with_conditions,
 )
@@ -146,6 +151,118 @@ class VoucherFilter(MetadataFilterBase):
     class Meta:
         model = Voucher
         fields = ["status", "times_used", "discount_type", "started", "search"]
+
+
+class DiscountStatusEnumFilterInput(BaseInputObjectType):
+    eq = DiscountStatusEnum(description=FilterInputDescriptions.EQ, required=False)
+    one_of = NonNullList(
+        DiscountStatusEnum,
+        description=FilterInputDescriptions.ONE_OF,
+        required=False,
+    )
+
+    class Meta:
+        doc_category = DOC_CATEGORY_DISCOUNTS
+        description = (
+            "Define the filtering options for discount status fields." + ADDED_IN_323
+        )
+
+
+class VoucherDiscountTypeEnumFilterInput(BaseInputObjectType):
+    eq = VoucherDiscountType(description=FilterInputDescriptions.EQ, required=False)
+    one_of = NonNullList(
+        VoucherDiscountType,
+        description=FilterInputDescriptions.ONE_OF,
+        required=False,
+    )
+
+    class Meta:
+        doc_category = DOC_CATEGORY_DISCOUNTS
+        description = (
+            "Define the filtering options for voucher discount type fields."
+            + ADDED_IN_323
+        )
+
+
+def get_enum_filter_values(value: dict | None) -> list:
+    """Return the enum values requested with either `eq` or `one_of`."""
+    if not value:
+        return []
+    if eq := value.get("eq"):
+        return [eq]
+    return value.get("one_of") or []
+
+
+class VoucherWhere(MetadataWhereBase):
+    ids = GlobalIDMultipleChoiceWhereFilter(method=filter_by_ids("Voucher"))
+    external_reference = OperationObjectTypeWhereFilter(
+        input_class=StringFilterInput,
+        method="filter_external_reference",
+        help_text="Filter by external reference.",
+    )
+    status = OperationObjectTypeWhereFilter(
+        input_class=DiscountStatusEnumFilterInput,
+        method="filter_by_status",
+        help_text="Filter by voucher status.",
+    )
+    discount_type = OperationObjectTypeWhereFilter(
+        input_class=VoucherDiscountTypeEnumFilterInput,
+        method="filter_by_discount_type",
+        help_text="Filter by discount type.",
+    )
+    start_date = OperationObjectTypeWhereFilter(
+        input_class=DateTimeFilterInput,
+        method="filter_start_date",
+        help_text="Filter by the date and time when the voucher starts.",
+    )
+    times_used = OperationObjectTypeWhereFilter(
+        input_class=IntFilterInput,
+        method="filter_by_times_used",
+        help_text=(
+            "Filter by the number of times the voucher has been used, "
+            "summed over all its codes."
+        ),
+    )
+
+    @staticmethod
+    def filter_external_reference(qs, _, value):
+        return filter_where_by_value_field(qs, "external_reference", value)
+
+    @staticmethod
+    def filter_by_status(qs, name, value):
+        statuses = get_enum_filter_values(value)
+        return filter_status(qs, name, statuses) if statuses else qs.none()
+
+    @staticmethod
+    def filter_by_discount_type(qs, name, value):
+        discount_types = get_enum_filter_values(value)
+        if not discount_types:
+            return qs.none()
+        return filter_discount_type(qs, name, discount_types)
+
+    @staticmethod
+    def filter_start_date(qs, _, value):
+        return filter_where_range_field_with_conditions(qs, "start_date", value)
+
+    @staticmethod
+    def filter_by_times_used(qs, _, value):
+        """Filter by total usage without annotating the main queryset.
+
+        The `AND` and `OR` operators combine querysets, which does not preserve
+        aggregates, so the aggregation is kept inside a subquery.
+        """
+        vouchers = Voucher.objects.using(qs.db).annotate(
+            total_used=Coalesce(Sum("codes__used"), 0)
+        )
+        vouchers = filter_where_by_numeric_field(vouchers, "total_used", value)
+        return qs.filter(Exists(vouchers.filter(pk=OuterRef("pk"))))
+
+
+class VoucherWhereInput(WhereInputObjectType):
+    class Meta:
+        doc_category = DOC_CATEGORY_DISCOUNTS
+        description = "Where filtering options for vouchers." + ADDED_IN_323
+        filterset_class = VoucherWhere
 
 
 class SaleFilter(MetadataFilterBase):
