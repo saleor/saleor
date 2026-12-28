@@ -11,7 +11,8 @@ from ....core.doc_category import DOC_CATEGORY_PRODUCTS
 from ....core.mutations import BaseMutation
 from ....core.types import CollectionError, NonNullList
 from ....plugins.dataloaders import get_plugin_manager_promise
-from ...types import Collection, Product
+from ...types import Collection
+from .utils import get_products_by_ids_or_external_references
 
 
 class CollectionAddProducts(BaseMutation):
@@ -27,7 +28,20 @@ class CollectionAddProducts(BaseMutation):
             required=False, description=f"External ID of a collection.{ADDED_IN_323}"
         )
         products = NonNullList(
-            graphene.ID, required=True, description="List of product IDs."
+            graphene.ID,
+            required=False,
+            description=(
+                "List of product IDs. Can't be combined with "
+                "`productExternalReferences`."
+            ),
+        )
+        product_external_references = NonNullList(
+            graphene.String,
+            required=False,
+            description=(
+                "List of product external references. Can't be combined with "
+                "`products`." + ADDED_IN_323
+            ),
         )
 
     class Meta:
@@ -38,7 +52,7 @@ class CollectionAddProducts(BaseMutation):
         error_type_field = "collection_errors"
 
     @classmethod
-    def perform_mutation(  # type: ignore[override]
+    def perform_mutation(
         cls,
         _root,
         info: ResolveInfo,
@@ -46,7 +60,8 @@ class CollectionAddProducts(BaseMutation):
         *,
         collection_id=None,
         collection_external_reference=None,
-        products,
+        products=None,
+        product_external_references=None,
     ):
         collection = cls.get_node_by_id_or_external_reference(
             info,
@@ -56,11 +71,8 @@ class CollectionAddProducts(BaseMutation):
             id_field="collection_id",
             external_reference_field="collection_external_reference",
         )
-        products = cls.get_nodes_or_error(
-            products,
-            "products",
-            Product,
-            qs=models.Product.objects.all(),
+        products = get_products_by_ids_or_external_references(
+            products, product_external_references
         )
         manager = get_plugin_manager_promise(info.context).get()
         with traced_atomic_transaction():

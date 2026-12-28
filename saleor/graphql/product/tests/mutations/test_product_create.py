@@ -17,7 +17,7 @@ from .....graphql.tests.utils import (
 )
 from .....plugins.manager import PluginsManager
 from .....product.error_codes import ProductErrorCode
-from .....product.models import Product
+from .....product.models import Collection, Product
 from .....tests.utils import dummy_editorjs
 
 CREATE_PRODUCT_MUTATION = """
@@ -3827,3 +3827,173 @@ def test_create_product_with_non_unique_external_reference(
     assert error["field"] == "externalReference"
     assert error["code"] == ProductErrorCode.UNIQUE.name
     assert error["message"] == "Product with this External reference already exists."
+
+
+PRODUCT_CREATE_WITH_REFERENCES_MUTATION = """
+    mutation createProduct($input: ProductCreateInput!) {
+        productCreate(input: $input) {
+            product {
+                id
+                category {
+                    id
+                }
+                collections {
+                    id
+                }
+            }
+            errors {
+                field
+                code
+                message
+            }
+        }
+    }
+"""
+
+
+def test_create_with_category_and_collection_external_references(
+    staff_api_client,
+    product_type,
+    category,
+    collection_list,
+    permission_manage_products,
+):
+    # given
+    category.external_reference = "category-ext-ref"
+    category.save(update_fields=["external_reference"])
+    for index, collection in enumerate(collection_list):
+        collection.external_reference = f"collection-ext-ref-{index}"
+    Collection.objects.bulk_update(collection_list, ["external_reference"])
+    assigned_collections = collection_list[:2]
+    name = "Product with references"
+    variables = {
+        "input": {
+            "productType": graphene.Node.to_global_id("ProductType", product_type.pk),
+            "name": name,
+            "categoryExternalReference": category.external_reference,
+            "collectionExternalReferences": [
+                collection.external_reference for collection in assigned_collections
+            ],
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_CREATE_WITH_REFERENCES_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productCreate"]
+    assert data["errors"] == []
+    product = Product.objects.get(name=name)
+    assert product.category_id == category.pk
+    assert set(product.collections.all()) == set(assigned_collections)
+    assert data["product"]["category"] == {
+        "id": graphene.Node.to_global_id("Category", category.pk)
+    }
+    assert sorted(
+        collection["id"] for collection in data["product"]["collections"]
+    ) == sorted(
+        graphene.Node.to_global_id("Collection", collection.pk)
+        for collection in assigned_collections
+    )
+
+
+@pytest.mark.parametrize(
+    ("_case", "references_input", "error_field", "error_code", "messages"),
+    [
+        (
+            "category_both",
+            {"category": True, "categoryExternalReference": "category-ext-ref"},
+            "categoryExternalReference",
+            ProductErrorCode.INVALID,
+            ["Argument 'category' cannot be combined with 'categoryExternalReference'"],
+        ),
+        (
+            "category_not_found",
+            {"categoryExternalReference": "missing-category"},
+            "categoryExternalReference",
+            ProductErrorCode.NOT_FOUND,
+            ["Couldn't resolve to a node: missing-category"],
+        ),
+        (
+            "collections_both",
+            {
+                "collections": True,
+                "collectionExternalReferences": ["collection-ext-ref"],
+            },
+            "collectionExternalReferences",
+            ProductErrorCode.INVALID,
+            [
+                "Argument 'collections' cannot be combined with "
+                "'collectionExternalReferences'"
+            ],
+        ),
+        (
+            "collections_not_found",
+            {
+                "collectionExternalReferences": [
+                    "collection-ext-ref",
+                    "missing-1",
+                    "missing-2",
+                ]
+            },
+            "collectionExternalReferences",
+            ProductErrorCode.NOT_FOUND,
+            [
+                "Couldn't resolve to a node: missing-1",
+                "Couldn't resolve to a node: missing-2",
+            ],
+        ),
+    ],
+)
+def test_create_with_invalid_category_or_collection_external_references(
+    _case,
+    references_input,
+    error_field,
+    error_code,
+    messages,
+    staff_api_client,
+    product_type,
+    category,
+    collection,
+    permission_manage_products,
+):
+    # given
+    category.external_reference = "category-ext-ref"
+    category.save(update_fields=["external_reference"])
+    collection.external_reference = "collection-ext-ref"
+    collection.save(update_fields=["external_reference"])
+    product_input = dict(references_input)
+    if product_input.get("category") is True:
+        product_input["category"] = graphene.Node.to_global_id("Category", category.pk)
+    if product_input.get("collections") is True:
+        product_input["collections"] = [
+            graphene.Node.to_global_id("Collection", collection.pk)
+        ]
+    name = "Product with invalid references"
+    variables = {
+        "input": {
+            "productType": graphene.Node.to_global_id("ProductType", product_type.pk),
+            "name": name,
+            **product_input,
+        }
+    }
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_CREATE_WITH_REFERENCES_MUTATION,
+        variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    data = get_graphql_content(response)["data"]["productCreate"]
+    assert data["product"] is None
+    assert data["errors"] == [
+        {"field": error_field, "code": error_code.name, "message": message}
+        for message in messages
+    ]
+    assert Product.objects.filter(name=name).exists() is False
