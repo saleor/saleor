@@ -28,14 +28,24 @@ def resolve_voucher_by_external_reference(info, external_reference, channel):
     return ChannelContext(node=voucher, channel_slug=channel) if voucher else None
 
 
-def resolve_vouchers(info, channel_slug, **kwargs) -> ChannelQsContext:
-    qs = models.Voucher.objects.using(get_database_connection_name(info.context)).all()
+def resolve_vouchers(info, channel_slug, search=None, **kwargs) -> ChannelQsContext:
+    connection_name = get_database_connection_name(info.context)
+    qs = models.Voucher.objects.using(connection_name).all()
     if channel_slug:
-        qs = qs.filter(channel_listings__channel__slug=channel_slug)
+        # Use subqueries instead of joins, as the `where` operators combine querysets,
+        # which would return a voucher once per each of its channel listings.
+        channels = Channel.objects.using(connection_name).filter(slug=channel_slug)
+        channel_listings = models.VoucherChannelListing.objects.using(
+            connection_name
+        ).filter(Exists(channels.filter(pk=OuterRef("channel_id"))))
+        qs = qs.filter(Exists(channel_listings.filter(voucher_id=OuterRef("pk"))))
 
     # DEPRECATED: remove filtering by `query` argument when it's removed from the schema
     if query := kwargs.get("query"):
         qs = filter_voucher_search(qs, None, query)
+
+    if search:
+        qs = filter_voucher_search(qs, None, search)
 
     return ChannelQsContext(qs=qs, channel_slug=channel_slug)
 

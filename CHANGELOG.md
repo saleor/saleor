@@ -85,6 +85,7 @@ permissions.
   - `categoryCreate` accepts `parentExternalReference` instead of `parent`.
   - `collectionAddProducts` and `collectionRemoveProducts` accept `productExternalReferences` instead of `products`; exactly one of them must be given, and `products` is no longer required.
   - Unknown references return a `NOT_FOUND` error on the external reference field, one per missing reference.
+- Added `where` and `search` arguments to the `vouchers` query, next to the existing `filter`. `where` supports `ids`, `externalReference`, `metadata`, `status`, `discountType`, `startDate` and `timesUsed`, which can be combined with `AND` / `OR`. `search` matches the voucher name or code, same as `filter.search`, and can be used together with `where`.
 
 ### Webhooks
 

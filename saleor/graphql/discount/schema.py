@@ -18,7 +18,12 @@ from ..translations.mutations import (
     SaleTranslate,
     VoucherTranslate,
 )
-from .filters import PromotionWhereInput, SaleFilter, VoucherFilter
+from .filters import (
+    PromotionWhereInput,
+    SaleFilter,
+    VoucherFilter,
+    VoucherWhereInput,
+)
 from .mutations import (
     PromotionBulkDelete,
     PromotionCreate,
@@ -130,6 +135,12 @@ class DiscountQueries(graphene.ObjectType):
     vouchers = FilterConnectionField(
         VoucherCountableConnection,
         filter=VoucherFilterInput(description="Filtering options for vouchers."),
+        where=VoucherWhereInput(
+            description="Where filtering options for vouchers." + ADDED_IN_323
+        ),
+        search=graphene.String(
+            description="Search vouchers by name or code." + ADDED_IN_323
+        ),
         sort_by=VoucherSortingInput(description="Sort voucher."),
         query=graphene.String(
             description=(
@@ -204,8 +215,10 @@ class DiscountQueries(graphene.ObjectType):
         return resolve_voucher_by_external_reference(info, external_reference, channel)
 
     @staticmethod
-    def resolve_vouchers(_root, info: ResolveInfo, *, channel=None, **kwargs):
-        qs = resolve_vouchers(info, channel_slug=channel, **kwargs)
+    def resolve_vouchers(
+        _root, info: ResolveInfo, *, channel=None, search=None, **kwargs
+    ):
+        qs = resolve_vouchers(info, channel_slug=channel, search=search, **kwargs)
         kwargs["channel"] = channel
         qs = filter_connection_queryset(
             qs, kwargs, allow_replica=info.context.allow_replica
