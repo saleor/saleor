@@ -13,6 +13,7 @@ from ....discount.utils.promotion import mark_active_catalogue_promotion_rules_a
 from ....permission.enums import ProductPermissions
 from ....product import models
 from ....product.error_codes import ProductVariantBulkErrorCode
+from ....product.utils.variants import is_valid_publication_window
 from ....warehouse import models as warehouse_models
 from ....webhook.event_types import WebhookEventAsyncType
 from ....webhook.utils import get_webhooks_for_event
@@ -86,6 +87,39 @@ def clean_price(
                 "index": variant_index,
             }
             errors[field_name].append(error)
+
+
+def clean_publication_window(
+    published_at,
+    unpublished_at,
+    channel_id,
+    variant_index,
+    listing_index,
+    errors,
+    index_error_map,
+    path_prefix,
+):
+    if is_valid_publication_window(published_at, unpublished_at):
+        return
+    message = "The unpublishedAt date must be later than publishedAt."
+    code = ProductVariantBulkErrorCode.INVALID.value
+    index_error_map[variant_index].append(
+        ProductVariantBulkError(
+            field="unpublishedAt",
+            path=f"{path_prefix}.{listing_index}.unpublishedAt",
+            message=message,
+            code=code,
+            channels=[channel_id],
+        )
+    )
+    if errors is not None:
+        errors["unpublished_at"].append(
+            ValidationError(
+                message,
+                code=code,
+                params={"channels": [channel_id], "index": variant_index},
+            )
+        )
 
 
 def get_results(instances_data_with_errors_list, reject_everything=False):
@@ -479,6 +513,16 @@ class ProductVariantBulkCreate(BaseMutation):
                 index_error_map,
                 path_prefix,
             )
+            clean_publication_window(
+                channel_listing.get("published_at"),
+                channel_listing.get("unpublished_at"),
+                channel_id,
+                variant_index,
+                listing_index,
+                errors,
+                index_error_map,
+                path_prefix,
+            )
 
             if len(index_error_map[variant_index]) > errors_count_before_prices:
                 continue
@@ -822,6 +866,8 @@ class ProductVariantBulkCreate(BaseMutation):
                 currency=listing_data["channel"].currency_code,
                 preorder_quantity_threshold=listing_data.get("preorder_threshold"),
                 is_available_for_purchase=get_new_listing_availability(listing_data),
+                published_at=listing_data.get("published_at"),
+                unpublished_at=listing_data.get("unpublished_at"),
             )
             for listing_data in listings_input
         ]

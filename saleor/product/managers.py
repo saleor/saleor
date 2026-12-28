@@ -277,6 +277,33 @@ def sellable_listing_q(prefix: str = "") -> Q:
             f"{prefix}price_amount__isnull": False,
             f"{prefix}is_available_for_purchase": True,
         }
+    ) & published_listing_q(prefix)
+
+
+def published_listing_q(prefix: str = "") -> Q:
+    """Q matching a variant channel listing within its publication window.
+
+    In-SQL twin of `ProductVariantChannelListing.is_published`; keep the two in sync.
+    """
+    now = datetime.datetime.now(tz=datetime.UTC)
+    return (
+        Q(**{f"{prefix}published_at__isnull": True})
+        | Q(**{f"{prefix}published_at__lte": now})
+    ) & (
+        Q(**{f"{prefix}unpublished_at__isnull": True})
+        | Q(**{f"{prefix}unpublished_at__gt": now})
+    )
+
+
+def publication_notification_pending_q(date_field: str) -> Q:
+    """Q matching listings whose `date_field` change hasn't been notified yet.
+
+    `date_field` is `published_at` or `unpublished_at`. The condition doesn't depend
+    on the current time, so it also serves as a partial index predicate.
+    """
+    return Q(**{f"{date_field}__isnull": False}) & (
+        Q(last_notification_scheduled_at__isnull=True)
+        | Q(last_notification_scheduled_at__lt=F(date_field))
     )
 
 

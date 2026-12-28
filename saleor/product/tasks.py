@@ -1,3 +1,4 @@
+import datetime
 import logging
 from collections import defaultdict
 from collections.abc import Iterable
@@ -27,13 +28,18 @@ from ..warehouse.management import deactivate_preorder_for_variant
 from ..webhook.event_types import WebhookEventAsyncType
 from ..webhook.utils import get_webhooks_for_event
 from .interface import VariantDiscountedPriceChange
-from .lock_objects import product_qs_select_for_update
+from .lock_objects import (
+    product_qs_select_for_update,
+    product_variant_channel_listing_qs_select_for_update_skip_locked,
+)
+from .managers import publication_notification_pending_q
 from .models import (
     Product,
     ProductChannelListing,
     ProductMedia,
     ProductType,
     ProductVariant,
+    ProductVariantChannelListing,
 )
 from .search import update_products_search_vector
 from .utils.product import mark_products_in_channels_as_dirty
@@ -61,6 +67,8 @@ VARIANTS_UPDATE_BATCH = 500
 DISCOUNTED_PRODUCT_BATCH = 2000
 # Results in update time ~2s when 600 channels exist
 PROMOTION_RULE_BATCH_SIZE = 50
+
+VARIANT_PUBLICATION_WINDOW_BATCH_SIZE = 500
 
 
 def _variants_in_batches(variants_qs):
@@ -334,6 +342,80 @@ def _get_preorder_variants_to_clean():
     return ProductVariant.objects.filter(
         is_preorder=True, preorder_end_date__lt=timezone.now()
     )
+
+
+def _variant_listings_with_passed_publication_date_q(
+    now: datetime.datetime,
+) -> Q:
+    """Q matching listings whose publication window opened or closed unnotified."""
+    return (
+        Q(published_at__lte=now) & publication_notification_pending_q("published_at")
+    ) | (
+        Q(unpublished_at__lte=now)
+        & publication_notification_pending_q("unpublished_at")
+    )
+
+
+@app.task(expires=settings.BEAT_VARIANT_PUBLICATION_WINDOW_SCHEDULE)
+@allow_writer()
+def handle_variant_publication_window_task():
+    """Handle variant channel listings whose publication window opened or closed.
+
+    Customers see the change at once, since a listing is checked against the
+    current time, but nothing is written when `published_at` or `unpublished_at`
+    passes. For such listings, mark the products' discounted prices as dirty, so
+    the stored product price follows the variants customers can buy, and send
+    `PRODUCT_VARIANT_UPDATED` so apps can refresh their copy of the variant.
+    """
+    now = datetime.datetime.now(tz=datetime.UTC)
+    passed_q = _variant_listings_with_passed_publication_date_q(now)
+    # The replica is enough to find candidates: claiming them below re-checks the
+    # condition on the writer.
+    listings = list(
+        ProductVariantChannelListing.objects.using(
+            settings.DATABASE_CONNECTION_REPLICA_NAME
+        )
+        .filter(passed_q)
+        .values_list("pk", "channel_id", "variant__product_id")[
+            :VARIANT_PUBLICATION_WINDOW_BATCH_SIZE
+        ]
+    )
+    if not listings:
+        return
+
+    # Marking prices dirty is idempotent, so it runs before the listings are
+    # claimed: a run that stops after this step is simply repeated.
+    channel_to_product_ids: dict[int, set[int]] = defaultdict(set)
+    for _, channel_id, product_id in listings:
+        channel_to_product_ids[channel_id].add(product_id)
+    mark_products_in_channels_as_dirty(channel_to_product_ids)
+
+    # Claim the listings so a concurrent run doesn't notify about them again.
+    with transaction.atomic():
+        claimed = list(
+            product_variant_channel_listing_qs_select_for_update_skip_locked()
+            .filter(passed_q, pk__in=[pk for pk, _, _ in listings])
+            .values_list("pk", "variant_id")
+        )
+        ProductVariantChannelListing.objects.filter(
+            pk__in=[pk for pk, _ in claimed]
+        ).update(last_notification_scheduled_at=now)
+
+    if claimed:
+        manager = get_plugins_manager(allow_replica=False)
+        webhooks = get_webhooks_for_event(WebhookEventAsyncType.PRODUCT_VARIANT_UPDATED)
+        variants = ProductVariant.objects.filter(
+            pk__in={variant_id for _, variant_id in claimed}
+        )
+        for variant in variants:
+            call_event(manager.product_variant_updated, variant, webhooks=webhooks)
+        task_logger.info(
+            "Handled the publication window change of %s variant channel listings.",
+            len(claimed),
+        )
+
+    if len(listings) == VARIANT_PUBLICATION_WINDOW_BATCH_SIZE:
+        handle_variant_publication_window_task.delay()
 
 
 @app.task

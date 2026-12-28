@@ -22,7 +22,7 @@ from ...core.descriptions import ADDED_IN_323, DEPRECATED_PREORDER_INPUT
 from ...core.doc_category import DOC_CATEGORY_PRODUCTS
 from ...core.enums import ErrorPolicyEnum
 from ...core.mutations import BaseMutation, DeprecatedModelMutation
-from ...core.scalars import PositiveDecimal
+from ...core.scalars import DateTime, PositiveDecimal
 from ...core.types import BaseInputObjectType, NonNullList, ProductVariantBulkError
 from ...core.utils import get_duplicated_values
 from ...meta.inputs import MetadataInput
@@ -41,6 +41,7 @@ from .product_variant_bulk_create import (
     ProductVariantBulkCreateInput,
     ProductVariantBulkResult,
     clean_price,
+    clean_publication_window,
     get_results,
 )
 
@@ -79,6 +80,17 @@ class ChannelListingUpdateInput(BaseInputObjectType):
     is_available_for_purchase = graphene.Boolean(
         description="Determines whether the variant can be bought in this channel. "
         "When omitted, the current value is kept." + ADDED_IN_323
+    )
+    published_at = DateTime(
+        description="Date and time from which the variant is visible to customers and "
+        "can be bought in this channel. When omitted, the current value is kept; "
+        "`null` removes the start date." + ADDED_IN_323
+    )
+    unpublished_at = DateTime(
+        description="Date and time from which the variant is no longer visible to "
+        "customers and can no longer be bought in this channel. Must be later than "
+        "`publishedAt`. When omitted, the current value is kept; `null` removes the "
+        "end date." + ADDED_IN_323
     )
 
     class Meta:
@@ -282,6 +294,16 @@ class ProductVariantBulkUpdate(BaseMutation):
                     variant_index,
                     index,
                     index_error_map,
+                )
+                clean_publication_window(
+                    listing_data.get("published_at", channel_listing.published_at),
+                    listing_data.get("unpublished_at", channel_listing.unpublished_at),
+                    graphene.Node.to_global_id("Channel", channel_id),
+                    variant_index,
+                    index,
+                    None,
+                    index_error_map,
+                    "channelListings.update",
                 )
 
                 if len(index_error_map[variant_index]) > errors_count_before_prices:
@@ -654,6 +676,8 @@ class ProductVariantBulkUpdate(BaseMutation):
                     is_available_for_purchase=get_new_listing_availability(
                         listing_data
                     ),
+                    published_at=listing_data.get("published_at"),
+                    unpublished_at=listing_data.get("unpublished_at"),
                 )
                 for listing_data in listings_data
             ]
@@ -678,6 +702,10 @@ class ProductVariantBulkUpdate(BaseMutation):
                     listing.is_available_for_purchase = listing_data[
                         "is_available_for_purchase"
                     ]
+                if "published_at" in listing_data:
+                    listing.published_at = listing_data["published_at"]
+                if "unpublished_at" in listing_data:
+                    listing.unpublished_at = listing_data["unpublished_at"]
                 listings_to_update.append(listing)
 
     @classmethod
@@ -755,6 +783,8 @@ class ProductVariantBulkUpdate(BaseMutation):
                 "prior_price_amount",
                 "preorder_quantity_threshold",
                 "is_available_for_purchase",
+                "published_at",
+                "unpublished_at",
             ],
         )
         if stocks_to_remove:

@@ -553,6 +553,17 @@ class ProductVariantChannelListing(models.Model):
 
     is_available_for_purchase = models.BooleanField(default=True, db_default=True)
 
+    published_at = models.DateTimeField(null=True, blank=True)
+    unpublished_at = models.DateTimeField(null=True, blank=True)
+    last_notification_scheduled_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            "When the last notification about the listing's publication window "
+            "opening or closing was scheduled."
+        ),
+    )
+
     objects = managers.ProductVariantChannelListingManager()
 
     class Meta:
@@ -560,6 +571,19 @@ class ProductVariantChannelListing(models.Model):
         ordering = ("pk",)
         indexes = [
             GinIndex(fields=["price_amount", "channel_id"]),
+            # Partial indexes holding only the listings whose publication window
+            # change hasn't been notified yet, so the periodic task finds them
+            # without scanning every listing.
+            BTreeIndex(
+                fields=["published_at"],
+                name="variant_listing_pub_pending",
+                condition=managers.publication_notification_pending_q("published_at"),
+            ),
+            BTreeIndex(
+                fields=["unpublished_at"],
+                name="variant_listing_unpub_pending",
+                condition=managers.publication_notification_pending_q("unpublished_at"),
+            ),
         ]
 
     @property
@@ -568,7 +592,25 @@ class ProductVariantChannelListing(models.Model):
 
         In-Python twin of `managers.sellable_listing_q`; keep the two in sync.
         """
-        return self.price_amount is not None and self.is_available_for_purchase
+        return (
+            self.price_amount is not None
+            and self.is_available_for_purchase
+            and self.is_published
+        )
+
+    @property
+    def is_published(self) -> bool:
+        """Whether the current time falls within the listing's publication window.
+
+        `published_at` is inclusive and `unpublished_at` exclusive; a missing date
+        leaves that side of the window open.
+        """
+        now = datetime.datetime.now(tz=datetime.UTC)
+        if self.published_at is not None and self.published_at > now:
+            return False
+        if self.unpublished_at is not None and self.unpublished_at <= now:
+            return False
+        return True
 
 
 class VariantChannelListingPromotionRule(models.Model):

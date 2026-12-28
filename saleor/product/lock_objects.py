@@ -16,6 +16,19 @@ def product_variant_channel_listing_qs_select_for_update() -> QuerySet[
     )
 
 
+def product_variant_channel_listing_qs_select_for_update_skip_locked() -> QuerySet[
+    ProductVariantChannelListing
+]:
+    """Lock listings, skipping rows already locked by another transaction.
+
+    No ordering is needed: a transaction that skips locked rows never waits for
+    a lock, so it cannot deadlock.
+    """
+    return ProductVariantChannelListing.objects.select_for_update(
+        of=["self"], skip_locked=True
+    )
+
+
 def category_qs_select_for_update() -> QuerySet[Category]:
     return Category.objects.order_by("pk").select_for_update(of=["self"])
 

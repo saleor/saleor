@@ -21,6 +21,7 @@ from ....product.models import (
 from ....product.models import Product as ProductModel
 from ....product.models import ProductVariant as ProductVariantModel
 from ....product.utils.product import mark_products_in_channels_as_dirty
+from ....product.utils.variants import is_valid_publication_window
 from ...channel.mutations import BaseChannelListingMutation
 from ...channel.types import Channel
 from ...core import ResolveInfo
@@ -431,6 +432,17 @@ class ProductVariantChannelListingAddInput(BaseInputObjectType):
         description="Determines whether the variant can be bought in this channel. "
         "When omitted on an existing listing, the current value is kept." + ADDED_IN_323
     )
+    published_at = DateTime(
+        description="Date and time from which the variant is visible to customers and "
+        "can be bought in this channel. When omitted on an existing listing, the "
+        "current value is kept; `null` removes the start date." + ADDED_IN_323
+    )
+    unpublished_at = DateTime(
+        description="Date and time from which the variant is no longer visible to "
+        "customers and can no longer be bought in this channel. Must be later than "
+        "`publishedAt`. When omitted on an existing listing, the current value is "
+        "kept; `null` removes the end date." + ADDED_IN_323
+    )
 
     class Meta:
         doc_category = DOC_CATEGORY_PRODUCTS
@@ -555,6 +567,41 @@ class ProductVariantChannelListingUpdate(VariantLookupMixin, BaseMutation):
         return cleaned_input
 
     @classmethod
+    def clean_publication_windows(
+        cls, variant: "ProductVariantModel", cleaned_input: list, errors: ErrorType
+    ):
+        """Validate the window a listing will have once the input is applied.
+
+        A date omitted from the input keeps its stored value, so it's checked
+        together with the dates of the existing listing.
+        """
+        stored_windows = {
+            channel_id: (published_at, unpublished_at)
+            for channel_id, published_at, unpublished_at in (
+                ProductVariantChannelListing.objects.filter(
+                    variant=variant,
+                    channel__in=[data["channel"] for data in cleaned_input],
+                ).values_list("channel_id", "published_at", "unpublished_at")
+            )
+        }
+        for channel_listing_data in cleaned_input:
+            stored_published_at, stored_unpublished_at = stored_windows.get(
+                channel_listing_data["channel"].pk, (None, None)
+            )
+            published_at = channel_listing_data.get("published_at", stored_published_at)
+            unpublished_at = channel_listing_data.get(
+                "unpublished_at", stored_unpublished_at
+            )
+            if not is_valid_publication_window(published_at, unpublished_at):
+                errors["unpublished_at"].append(
+                    ValidationError(
+                        "The unpublishedAt date must be later than publishedAt.",
+                        code=ProductErrorCode.INVALID.value,
+                        params={"channels": [channel_listing_data["channel_id"]]},
+                    )
+                )
+
+    @classmethod
     def save(
         cls, info: ResolveInfo, variant: "ProductVariantModel", cleaned_input: list
     ):
@@ -583,6 +630,9 @@ class ProductVariantChannelListingUpdate(VariantLookupMixin, BaseMutation):
                     defaults["is_available_for_purchase"] = channel_listing_data[
                         "is_available_for_purchase"
                     ]
+                for field in ("published_at", "unpublished_at"):
+                    if field in channel_listing_data:
+                        defaults[field] = channel_listing_data[field]
                 ProductVariantChannelListing.objects.update_or_create(
                     variant=variant,
                     channel=channel,
@@ -624,6 +674,7 @@ class ProductVariantChannelListingUpdate(VariantLookupMixin, BaseMutation):
         cleaned_input = cls.clean_channels(info, input, errors)
         cls.validate_product_assigned_to_channel(variant, cleaned_input, errors)
         cleaned_input = cls.clean_prices(info, cleaned_input, errors)
+        cls.clean_publication_windows(variant, cleaned_input, errors)
 
         if errors:
             raise ValidationError(errors)

@@ -7504,6 +7504,20 @@ type ProductVariantChannelListing implements Node @doc(category: "Products") {
   isAvailableForPurchase: Boolean!
 
   """
+  Date and time from which the variant is visible to customers and can be bought in this channel. Before that, the variant behaves as if `isAvailableForPurchase` were `false`. When `null`, the variant isn't limited by a start date.
+  
+  Added in Saleor 3.23.
+  """
+  publishedAt: DateTime
+
+  """
+  Date and time from which the variant is no longer visible to customers and can no longer be bought in this channel. When `null`, the variant isn't limited by an end date.
+  
+  Added in Saleor 3.23.
+  """
+  unpublishedAt: DateTime
+
+  """
   Gross margin percentage value.
   
   Requires one of the following permissions: MANAGE_PRODUCTS.
@@ -26039,6 +26053,20 @@ input ProductVariantChannelListingAddInput @doc(category: "Products") {
   Added in Saleor 3.23.
   """
   isAvailableForPurchase: Boolean
+
+  """
+  Date and time from which the variant is visible to customers and can be bought in this channel. When omitted on an existing listing, the current value is kept; `null` removes the start date.
+  
+  Added in Saleor 3.23.
+  """
+  publishedAt: DateTime
+
+  """
+  Date and time from which the variant is no longer visible to customers and can no longer be bought in this channel. Must be later than `publishedAt`. When omitted on an existing listing, the current value is kept; `null` removes the end date.
+  
+  Added in Saleor 3.23.
+  """
+  unpublishedAt: DateTime
 }
 
 """
@@ -26866,6 +26894,20 @@ input ChannelListingUpdateInput @doc(category: "Products") {
   Added in Saleor 3.23.
   """
   isAvailableForPurchase: Boolean
+
+  """
+  Date and time from which the variant is visible to customers and can be bought in this channel. When omitted, the current value is kept; `null` removes the start date.
+  
+  Added in Saleor 3.23.
+  """
+  publishedAt: DateTime
+
+  """
+  Date and time from which the variant is no longer visible to customers and can no longer be bought in this channel. Must be later than `publishedAt`. When omitted, the current value is kept; `null` removes the end date.
+  
+  Added in Saleor 3.23.
+  """
+  unpublishedAt: DateTime
 }
 
 """

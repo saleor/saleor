@@ -23,7 +23,11 @@ from .....core.exceptions import UnsupportedMediaProviderException
 from .....discount.utils.promotion import get_active_catalogue_promotion_rules
 from .....product import MEDIA_URL_CHAR_LIMIT
 from .....product.error_codes import ProductBulkCreateErrorCode
-from .....product.models import Collection, Product
+from .....product.models import (
+    Collection,
+    Product,
+    ProductVariantChannelListing,
+)
 from .....product.tests.utils import (
     create_image,
     create_image_without_extension,
@@ -3310,6 +3314,135 @@ def test_product_bulk_create_with_variants_and_channel_listings_with_wrong_price
     assert errors[1]["path"] == "variants.0.channelListings.0.costPrice"
     assert errors[1]["code"] == ProductBulkCreateErrorCode.INVALID_PRICE.name
     assert errors[1]["channels"] == [channel_id]
+
+
+def test_product_bulk_create_with_variant_publication_window(
+    staff_api_client,
+    product_type,
+    category,
+    size_attribute,
+    permission_manage_products,
+    channel_USD,
+):
+    # given
+    channel_id = graphene.Node.to_global_id("Channel", channel_USD.pk)
+    now = datetime.datetime.now(tz=datetime.UTC)
+    published_at = now + datetime.timedelta(days=1)
+    unpublished_at = now + datetime.timedelta(days=7)
+    sku = str(uuid4())[:12]
+    products = [
+        {
+            "productType": graphene.Node.to_global_id("ProductType", product_type.pk),
+            "category": graphene.Node.to_global_id("Category", category.pk),
+            "name": "Product with a publication window",
+            "channelListings": [{"channelId": channel_id, "isPublished": True}],
+            "variants": [
+                {
+                    "sku": sku,
+                    "attributes": [
+                        {
+                            "id": graphene.Node.to_global_id(
+                                "Attribute", size_attribute.pk
+                            ),
+                            "values": ["Publication"],
+                        }
+                    ],
+                    "channelListings": [
+                        {
+                            "price": 10.0,
+                            "channelId": channel_id,
+                            "publishedAt": published_at.isoformat(),
+                            "unpublishedAt": unpublished_at.isoformat(),
+                        }
+                    ],
+                }
+            ],
+        }
+    ]
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_BULK_CREATE_MUTATION, {"products": products}
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productBulkCreate"]
+    assert data["results"][0]["errors"] == []
+    assert data["count"] == 1
+    listing = ProductVariantChannelListing.objects.get(
+        variant__sku=sku, channel=channel_USD
+    )
+    assert listing.published_at == published_at
+    assert listing.unpublished_at == unpublished_at
+
+
+def test_product_bulk_create_with_invalid_variant_publication_window(
+    staff_api_client,
+    product_type,
+    category,
+    size_attribute,
+    permission_manage_products,
+    channel_USD,
+):
+    # given
+    channel_id = graphene.Node.to_global_id("Channel", channel_USD.pk)
+    now = datetime.datetime.now(tz=datetime.UTC)
+    products = [
+        {
+            "productType": graphene.Node.to_global_id("ProductType", product_type.pk),
+            "category": graphene.Node.to_global_id("Category", category.pk),
+            "name": "Product with an invalid publication window",
+            "channelListings": [{"channelId": channel_id, "isPublished": True}],
+            "variants": [
+                {
+                    "sku": str(uuid4())[:12],
+                    "attributes": [
+                        {
+                            "id": graphene.Node.to_global_id(
+                                "Attribute", size_attribute.pk
+                            ),
+                            "values": ["Publication"],
+                        }
+                    ],
+                    "channelListings": [
+                        {
+                            "price": 10.0,
+                            "channelId": channel_id,
+                            "publishedAt": (
+                                now + datetime.timedelta(days=2)
+                            ).isoformat(),
+                            "unpublishedAt": (
+                                now + datetime.timedelta(days=1)
+                            ).isoformat(),
+                        }
+                    ],
+                }
+            ],
+        }
+    ]
+    staff_api_client.user.user_permissions.add(permission_manage_products)
+
+    # when
+    response = staff_api_client.post_graphql(
+        PRODUCT_BULK_CREATE_MUTATION, {"products": products}
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["productBulkCreate"]
+    assert data["count"] == 0
+    assert data["results"][0]["product"] is None
+    errors = data["results"][0]["errors"]
+    assert len(errors) == 1
+    assert errors[0]["path"] == "variants.0.channelListings.0.unpublishedAt"
+    assert errors[0]["code"] == ProductBulkCreateErrorCode.INVALID.name
+    assert errors[0]["message"] == (
+        "The unpublishedAt date must be later than publishedAt."
+    )
+    assert errors[0]["channels"] == [channel_id]
+    assert Product.objects.exists() is False
 
 
 def test_product_bulk_create_with_collections_and_invalid_product_data(
