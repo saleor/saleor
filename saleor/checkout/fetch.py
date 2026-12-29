@@ -62,6 +62,9 @@ class CheckoutLineInfo(LineInfo):
 
     tax_class: Optional["TaxClass"] = field(default=None, repr=False)
 
+    def __repr__(self) -> str:
+        return f"CheckoutLineInfo(line_pk={self.line.pk})"
+
     @cached_property
     def variant_discounted_price(self) -> Money:
         """Return the discounted variant price.
@@ -129,6 +132,9 @@ class CheckoutInfo:
     database_connection_name: str = settings.DATABASE_CONNECTION_DEFAULT_NAME
 
     allow_sync_webhooks: bool = True
+
+    def __repr__(self) -> str:
+        return f"CheckoutInfo(channel_pk={self.channel.pk})"
 
     @cached_property
     def valid_pick_up_points(self) -> Iterable["Warehouse"]:
